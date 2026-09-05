@@ -1,64 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/svg+xml" href="./svg/Spy-06.svg">
-    <link rel="preconnect" href="https://rsms.me">
-    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
-    <title>Alexander Daly</title>
-    <link rel="stylesheet" href="./css/style.css">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Alexander Daly — developer and creative technologist exploring systems, simulations, and digital worlds.">
+<meta name="theme-color" content="#10120f">
+<title>Alexander Daly — Systems, simulations & worlds</title>
+<link rel="icon" type="image/svg+xml" href="./svg/Spy-06.svg">
+<link rel="preconnect" href="https://rsms.me"><link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+<link rel="stylesheet" href="./css/style.css"><link rel="stylesheet" href="./css/field-notes.css">
+<script defer src="./js/field-notes.js"></script>
 </head>
-
-<body>
-    <div class="container">
-        <header>
-            <a href="/" class="logo">Alexander Daly</a>
-            <nav>
-                <a href="./projects.html">Projects</a>
-                <a href="./blog.html">Blog</a>
-                <a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X (Twitter)</a>
-            </nav>
-        </header>
-
-        <main>
-            <section class="hero hero--landing">
-                <div class="hero-readout"><span class="dot"></span>Singularity sim &middot; online</div>
-                <h1>Alexander Daly</h1>
-                <p class="subtitle">
-                    Developer & Creative Technologist<br>
-                    Building digital experiences with passion and precision
-                </p>
-                <div class="hero-hint">Move to orbit the disk &middot; <span class="key">click</span> to drop a flare</div>
-            </section>
-
-            <section class="grid">
-                <a href="./projects.html" class="card">
-                    <div class="card-meta">Work</div>
-                    <h2 class="card-title">Projects</h2>
-                    <p class="card-excerpt">Explore my latest work in game development, AI, and creative coding.</p>
-                    <span class="card-link">View Projects &rarr;</span>
-                </a>
-
-                <a href="./blog.html" class="card">
-                    <div class="card-meta">Writing</div>
-                    <h2 class="card-title">Blog</h2>
-                    <p class="card-excerpt">Thoughts on code, design, and the digital landscape.</p>
-                    <span class="card-link">Read Blog &rarr;</span>
-                </a>
-            </section>
-        </main>
-
-        <footer>
-            <div class="copyright">&copy; 2025 Alexander Daly</div>
-            <div class="social-links">
-                <a href="https://github.com/alexanderdaly" target="_blank">GitHub</a>
-                <a href="https://x.com/0xHondo" target="_blank">X (Twitter)</a>
-            </div>
-        </footer>
-    </div>
-    <script type="module" src="./js/singularity.js"></script>
-</body>
-
-</html>
+<body class="home"><a class="skip-link" href="#main">Skip to content</a>
+<div class="container">
+<header><a href="./index.html" class="logo"><span class="monogram">ad.</span> Alexander Daly</a><nav aria-label="Main navigation"><a href="./projects.html">Experiments</a><a href="./blog.html">Writing</a><a href="https://github.com/alexanderdaly" target="_blank" rel="noopener noreferrer">GitHub ↗</a></nav></header>
+<main id="main">
+<section class="landing" aria-labelledby="landing-title">
+<div class="landing-top"><span class="eyebrow"><span class="status-dot"></span> Independent developer & creative technologist</span><span class="edition">FIELD NOTES / 2026</span></div>
+<div class="landing-composition"><div class="landing-copy"><h1 id="landing-title">Simple rules.<br>Complex<br><em>possibilities.</em></h1><p>I build systems, simulations, and digital worlds.<br>A collection of experiments in what happens next.</p><a class="pill" href="./projects.html">Explore the experiments <span>↗</span></a></div>
+<div class="field-art"><canvas id="field-canvas" aria-label="An animated three-dimensional particle attractor, tracing complex paths from simple mathematical rules" role="img"></canvas><div class="field-caption"><span>FIG. 01 — STRANGE ATTRACTOR</span><button id="motion-toggle" type="button" aria-pressed="false">Pause motion</button></div></div></div>
+<div class="landing-bottom"><span>CODE AS A WAY OF SEEING.</span><a href="#selected">Scroll to explore ↓</a><span>CHAOS / ORDER / EMERGENCE</span></div>
+</section>
+<section id="selected" class="selected"><div class="section-heading"><div><span class="eyebrow">01 / THE LABORATORY</span><h2>Ideas you can <em>play with.</em></h2></div><a class="text-link" href="./projects.html">All experiments ↗</a></div>
+<div class="experiment-grid">
+<a class="experiment feature" href="./projects.html#vectors"><div class="experiment-art"><canvas data-art="flow" aria-hidden="true"></canvas><span class="art-label">INTERACTIVE / WEBGPU</span><span class="round-arrow">↗</span></div><div class="experiment-info"><span class="eyebrow">01 / COMPUTATIONAL PHYSICS</span><h3>GPU Force Field</h3><p>Thousands of particles. One invisible force. Take control of the field.</p></div></a>
+<a class="experiment" href="./projects.html#random-walk"><div class="experiment-art"><canvas data-art="walk" aria-hidden="true"></canvas><span class="art-label">INTERACTIVE / PROBABILITY</span><span class="round-arrow">↗</span></div><div class="experiment-info"><span class="eyebrow">02 / STOCHASTIC SYSTEMS</span><h3>A step into uncertainty.</h3><p>Explore random walks, directional bias, and the patterns chance leaves behind.</p></div></a>
+</div>
+<div class="more-experiments"><a href="./projects.html#ecosystem"><span>03</span> Ecosystem Drift Lab <span>Motion ↗</span></a><a href="./projects.html#uniform"><span>04</span> Uniform Distribution Lab <span>Sampling ↗</span></a></div>
+</section>
+<section class="writing-section"><div class="section-heading"><div><span class="eyebrow">02 / THINKING OUT LOUD</span><h2>Notes from <em>the process.</em></h2></div><a class="text-link" href="./blog.html">All writing ↗</a></div>
+<a class="journal-row" href="./posts/transition-rules-measure-constructors.html"><span class="journal-topic">MATHEMATICAL PHYSICS<br><small>June 2026 · 15 min</small></span><h3>Transition Rules as<br>Measure Constructors</h3><span class="journal-arrow">↗</span></a>
+<a class="journal-row" href="./posts/gundam-funnels-defensive-drones.html"><span class="journal-topic">SPECULATIVE ENGINEERING<br><small>May 2026 · 11 min</small></span><h3>Gundam’s Funnels Make More<br>Sense as Defensive Drones</h3><span class="journal-arrow">↗</span></a>
+<a class="journal-row" href="./posts/elegy-for-a-broken-build.html"><span class="journal-topic">DIGITAL POETRY</span><h3>Elegy for a Broken Build</h3><span class="journal-arrow">↗</span></a>
+</section>
+<section class="closing"><span class="eyebrow">ALWAYS CURIOUS. ALWAYS BUILDING.</span><h2>See what<br>happens <em>next.</em></h2><a class="pill" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">Follow along on X <span>↗</span></a></section>
+</main><footer><div>© 2026 Alexander Daly</div><span class="footer-note">SYSTEMS. SIMULATIONS. WORLDS.</span><div class="social-links"><a href="https://github.com/alexanderdaly" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X ↗</a></div></footer>
+</div></body></html>
