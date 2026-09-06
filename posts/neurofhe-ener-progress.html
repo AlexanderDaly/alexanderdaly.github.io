@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="A September 2026 research update on NeuroFHE Relay, encrypted neural computation, and the ENER patent draft: reference designs, verification, and the work ahead.">
+    <meta name="theme-color" content="#10120f">
+    <title>NeuroFHE &amp; ENER: From Idea to Reference Design - Alexander Daly</title>
+    <link rel="icon" type="image/svg+xml" href="../svg/Spy-06.svg">
+    <link rel="preconnect" href="https://rsms.me">
+    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+    <link rel="stylesheet" href="../css/style.css">
+    <link rel="stylesheet" href="../css/field-notes.css">
+    <script defer src="../js/field-notes.js"></script>
+</head>
+<body><a class="skip-link" href="#main">Skip to content</a>
+    <div class="container">
+        <header>
+            <a href="../index.html" class="logo"><span class="monogram">ad.</span> Alexander Daly</a>
+            <nav aria-label="Main navigation">
+                <a href="../projects.html">Experiments</a>
+                <a href="../blog.html" class="active">Writing</a>
+                <a href="https://github.com/alexanderdaly" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+            </nav>
+        </header>
+        <main id="main">
+            <article>
+                <div class="article-header">
+                    <div class="article-meta">Research notes &middot; <time datetime="2026-09-06">September 6, 2026</time> &middot; ~5 min</div>
+                    <h1 class="article-title">NeuroFHE &amp; ENER:<br>From idea to <em>reference design.</em></h1>
+                    <p class="subtitle">An update on encrypted neural computation, the hardware taking shape around it, and the ENER patent draft.</p>
+                </div>
+                <div class="article-content">
+                    <p>Much of my recent work has been on a question: how much useful computation can we move off a device while keeping its raw signals local? NeuroFHE Relay is where I am testing that question. ENER&mdash;Encrypted Neural Embedding Relay&mdash;is the related patent draft, focused on the architecture for privacy-preserving neuroinference.</p>
+                    <p>The recent milestone is a more concrete reference design: a defined split between local processing and encrypted evaluation, an FPGA implementation checked in software, and a coordinated set of circuit drawings and patent figures. There is now more to inspect, reproduce, and challenge.</p>
+                    <blockquote>This is a research progress update. NeuroFHE remains a research alpha; the ENER materials discussed here are a draft being prepared for review and filing.</blockquote>
+
+                    <h2>The idea in plain language</h2>
+                    <p>A neural or sensor stream can contain far more information than a particular computation needs. The relay design first turns that stream into a smaller set of features inside a trusted local environment. It then encrypts the selected features before sending them to an external evaluator. Homomorphic encryption lets that evaluator perform supported calculations on encrypted values; the result returns for local decryption and checking.</p>
+                    <p>The neuromorphic part concerns the event representation and local processing. The encryption part concerns what the external service can compute. Giving each a defined role makes the integration easier to reason about. That separation is the starting point in the <a href="https://github.com/AlexanderDaly/neurofhe-relay">NeuroFHE Relay research repository</a>.</p>
+                    <ol>
+                        <li><strong>Prepare locally.</strong> Acquire a signal window and encode its events or features.</li>
+                        <li><strong>Check and encrypt.</strong> Apply the local export policy and encrypt the approved representation.</li>
+                        <li><strong>Evaluate remotely.</strong> Compute supported scores on ciphertexts.</li>
+                        <li><strong>Return locally.</strong> Decrypt, validate the result, and apply the permitted local decision.</li>
+                    </ol>
+                    <p>The local host is part of the trust boundary: it still sees the raw input. Keeping that boundary explicit is essential to explaining what the design protects.</p>
+
+                    <h2>What has moved forward</h2>
+                    <p>The software work now includes a runnable JavaScript scaffold, native comparison paths using OpenFHE and TFHE-rs, and an evidence ledger that keeps different kinds of results separate. The lightweight demo uses educational toy encryption. The native runs provide a different class of evidence, with their own measurements and limitations.</p>
+                    <p>The recorded native evidence includes local, single-window runs, with ciphertext-size and memory measurements. An EEG-derived TFHE-rs example records agreement with its plaintext calculation for one window. Those are useful checkpoints for implementation correctness, but they do not establish accuracy across a dataset or predictable performance on a deployed device. The <a href="https://github.com/AlexanderDaly/neurofhe-relay/blob/main/docs/claim-evidence-ledger.md">claim evidence ledger</a> carries those distinctions.</p>
+                    <p>The September 5 reference-design package takes the hardware work further. It assigns local hosting and encryption to a Raspberry Pi, and event-processing logic to an iCE40 FPGA. The accompanying work includes synthesizable logic, pin assignments, a component list, circuit schematics, and a specification working copy that matches the new figures.</p>
+                    <p>The package records <strong>74 simulated frames, 14,262 input samples, and 4,736 counter comparisons</strong> for the encoder checks. The FPGA place-and-route run also meets its 16 MHz target. These are software simulation and implementation-tool results. The board has not been assembled, and device-specific acquisition and distributed encrypted evaluation still need integration and physical testing.</p>
+
+                    <h2>Where the ENER patent work stands</h2>
+                    <p>The ENER work is turning the architecture into a coherent draft package: a specification, proposed claim seeds, drawing descriptions, and a concrete reference embodiment. The latest design package contains <strong>16 patent figures and eight circuit sheets</strong>, with matching descriptions and component references.</p>
+                    <p>That effort has practical value beyond the documents themselves. A drawing forces decisions about where data lives, who holds the key, what crosses the network, and what happens when an input or result fails a check. Writing those decisions down also exposes the pieces that still need an experiment.</p>
+                    <p>As of this update, I am describing preparation work, not announcing a filed or granted patent. Prior-art review and the evidence supporting the proposed claims remain work in progress. The <a href="https://github.com/AlexanderDaly/neurofhe-relay/tree/main/patent">public ENER source materials</a> provide background; the September reference-design work described here is a later working package.</p>
+
+                    <h2>The questions that still matter</h2>
+                    <p>Smaller representations create an interesting tradeoff. Exposing which positions are active can save work, but those positions may themselves reveal patterns. Padding or encrypting a full window changes the cost and the information exposed. Compactness alone does not establish privacy, and the current synthetic reconstruction probes are not a privacy proof.</p>
+                    <p>The next useful progress is measurable: run the native paths across more windows, compare latency and memory under the different export modes, test reconstruction and identity-linkage risks, and connect the reference design to a real acquisition path. Physical electrical checks and end-to-end validation are still ahead.</p>
+                    <p>For now, the milestone is specificity. NeuroFHE has a clearer experimental path, and ENER has a more concrete design to review. I want the next update to show how those assumptions hold up when the components are tested together.</p>
+                    <hr>
+                    <p><strong>Follow the work:</strong> <a href="https://github.com/AlexanderDaly/neurofhe-relay">NeuroFHE Relay</a>, the <a href="https://github.com/AlexanderDaly/neurofhe-relay/blob/main/docs/claim-evidence-ledger.md">evidence ledger</a>, and the <a href="https://github.com/AlexanderDaly/neurofhe-relay/tree/main/patent">ENER draft materials</a>. This note reflects the repository documentation and September 5 reference-design package reviewed for this update.</p>
+                    <p><a href="../blog.html">&larr; Back to all writing</a></p>
+                </div>
+            </article>
+        </main>
+        <footer>
+            <div class="copyright">&copy; 2026 Alexander Daly</div>
+            <div class="social-links">
+                <a href="https://github.com/alexanderdaly" target="_blank" rel="noopener noreferrer">GitHub</a>
+                <a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X ↗</a>
+            </div>
+        </footer>
+    </div>
+</body>
+</html>
