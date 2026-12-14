@@ -48,7 +48,12 @@
     let walkers = [];
     let stepCount = 0;
     // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
-    let running = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    let running = !(motionQuery && motionQuery.matches);
+    // True while reduced motion, not the visitor, is what stopped the lab.
+    let calmed = false;
+    // The last answer from the IntersectionObserver, kept apart from tab and panel state.
+    let onScreen = true;
     let visible = projectActive && !document.hidden;
     let rafId = 0;
 
@@ -361,6 +366,7 @@
     if (ui.toggle) {
         ui.toggle.addEventListener('click', () => {
             running = !running;
+            calmed = false;
             updateReadouts();
             if (running && visible) startLoop();
             else stopLoop();
@@ -370,6 +376,7 @@
     if (ui.step) {
         ui.step.addEventListener('click', () => {
             running = false;
+            calmed = false;
             stopLoop();
             advance(1);
             render();
@@ -405,19 +412,22 @@
         });
     }
 
-    document.addEventListener('visibilitychange', () => {
-        visible = projectActive && !document.hidden;
+    // A lab can be out of sight for three unrelated reasons: the browser tab is in
+    // the background, the lab is scrolled away, or its panel is not the open one.
+    // Each is tracked on its own, so one of them coming back never overrides another.
+    function syncVisibility() {
+        visible = projectActive && onScreen && !document.hidden;
         if (visible && running) startLoop();
         else stopLoop();
         updateReadouts();
-    });
+    }
+
+    document.addEventListener('visibilitychange', syncVisibility);
 
     if ('IntersectionObserver' in window) {
         const observer = new IntersectionObserver((entries) => {
-            visible = projectActive && entries.some(entry => entry.isIntersecting) && !document.hidden;
-            if (visible && running) startLoop();
-            else stopLoop();
-            updateReadouts();
+            onScreen = entries[entries.length - 1].isIntersecting;
+            syncVisibility();
         }, { threshold: 0, rootMargin: '100px' });
         observer.observe(frame);
     }
@@ -425,15 +435,29 @@
     if (projectPanel) {
         projectPanel.addEventListener('project-panel-change', (event) => {
             projectActive = !!event.detail.active;
-            visible = projectActive && !document.hidden;
-            if (!projectActive) {
-                stopLoop();
-            } else {
-                resize();
-                if (running && visible) startLoop();
-            }
-            updateReadouts();
+            if (projectActive) resize();
+            syncVisibility();
         });
+    }
+
+    // Reduced motion can be switched on while a lab is already playing. Stop it
+    // then, and pick it back up only if the preference is lifted again and the
+    // visitor has not touched the controls in between.
+    if (motionQuery) {
+        const onMotionChange = () => {
+            if (motionQuery.matches) {
+                if (running) {
+                    running = false;
+                    calmed = true;
+                }
+            } else if (calmed) {
+                calmed = false;
+                running = true;
+            }
+            syncVisibility();
+        };
+        if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
+        else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
     }
 
     if ('ResizeObserver' in window) {
@@ -497,7 +521,12 @@
     let lastNoise = { x: 0, y: 0 };
     let stepCount = 0;
     // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
-    let running = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    let running = !(motionQuery && motionQuery.matches);
+    // True while reduced motion, not the visitor, is what stopped the lab.
+    let calmed = false;
+    // The last answer from the IntersectionObserver, kept apart from tab and panel state.
+    let onScreen = true;
     let visible = projectActive && !document.hidden;
     let rafId = 0;
 
@@ -903,6 +932,7 @@
     if (ui.toggle) {
         ui.toggle.addEventListener('click', () => {
             running = !running;
+            calmed = false;
             updateReadouts();
             if (running && visible) startLoop();
             else stopLoop();
@@ -912,6 +942,7 @@
     if (ui.step) {
         ui.step.addEventListener('click', () => {
             running = false;
+            calmed = false;
             stopLoop();
             advance(1);
             render();
@@ -942,19 +973,22 @@
         });
     }
 
-    document.addEventListener('visibilitychange', () => {
-        visible = projectActive && !document.hidden;
+    // A lab can be out of sight for three unrelated reasons: the browser tab is in
+    // the background, the lab is scrolled away, or its panel is not the open one.
+    // Each is tracked on its own, so one of them coming back never overrides another.
+    function syncVisibility() {
+        visible = projectActive && onScreen && !document.hidden;
         if (visible && running) startLoop();
         else stopLoop();
         updateReadouts();
-    });
+    }
+
+    document.addEventListener('visibilitychange', syncVisibility);
 
     if ('IntersectionObserver' in window) {
         const observer = new IntersectionObserver((entries) => {
-            visible = projectActive && entries.some(entry => entry.isIntersecting) && !document.hidden;
-            if (visible && running) startLoop();
-            else stopLoop();
-            updateReadouts();
+            onScreen = entries[entries.length - 1].isIntersecting;
+            syncVisibility();
         }, { threshold: 0, rootMargin: '100px' });
         observer.observe(frame);
     }
@@ -962,15 +996,29 @@
     if (projectPanel) {
         projectPanel.addEventListener('project-panel-change', (event) => {
             projectActive = !!event.detail.active;
-            visible = projectActive && !document.hidden;
-            if (!projectActive) {
-                stopLoop();
-            } else {
-                resize();
-                if (running && visible) startLoop();
-            }
-            updateReadouts();
+            if (projectActive) resize();
+            syncVisibility();
         });
+    }
+
+    // Reduced motion can be switched on while a lab is already playing. Stop it
+    // then, and pick it back up only if the preference is lifted again and the
+    // visitor has not touched the controls in between.
+    if (motionQuery) {
+        const onMotionChange = () => {
+            if (motionQuery.matches) {
+                if (running) {
+                    running = false;
+                    calmed = true;
+                }
+            } else if (calmed) {
+                calmed = false;
+                running = true;
+            }
+            syncVisibility();
+        };
+        if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
+        else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
     }
 
     if ('ResizeObserver' in window) {
@@ -1027,7 +1075,12 @@
     let walker = { x: 0, y: 0, path: [{ x: 0, y: 0 }] };
     let stepCount = 0;
     // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
-    let running = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    let running = !(motionQuery && motionQuery.matches);
+    // True while reduced motion, not the visitor, is what stopped the lab.
+    let calmed = false;
+    // The last answer from the IntersectionObserver, kept apart from tab and panel state.
+    let onScreen = true;
     let visible = projectActive && !document.hidden;
     let rafId = 0;
 
@@ -1406,6 +1459,7 @@
     if (ui.toggle) {
         ui.toggle.addEventListener('click', () => {
             running = !running;
+            calmed = false;
             updateReadouts();
             if (running && visible) startLoop();
             else stopLoop();
@@ -1415,6 +1469,7 @@
     if (ui.step) {
         ui.step.addEventListener('click', () => {
             running = false;
+            calmed = false;
             stopLoop();
             advance(1);
             render();
@@ -1444,19 +1499,22 @@
         });
     }
 
-    document.addEventListener('visibilitychange', () => {
-        visible = projectActive && !document.hidden;
+    // A lab can be out of sight for three unrelated reasons: the browser tab is in
+    // the background, the lab is scrolled away, or its panel is not the open one.
+    // Each is tracked on its own, so one of them coming back never overrides another.
+    function syncVisibility() {
+        visible = projectActive && onScreen && !document.hidden;
         if (visible && running) startLoop();
         else stopLoop();
         updateReadouts();
-    });
+    }
+
+    document.addEventListener('visibilitychange', syncVisibility);
 
     if ('IntersectionObserver' in window) {
         const observer = new IntersectionObserver((entries) => {
-            visible = projectActive && entries.some(entry => entry.isIntersecting) && !document.hidden;
-            if (visible && running) startLoop();
-            else stopLoop();
-            updateReadouts();
+            onScreen = entries[entries.length - 1].isIntersecting;
+            syncVisibility();
         }, { threshold: 0, rootMargin: '100px' });
         observer.observe(frame);
     }
@@ -1464,15 +1522,29 @@
     if (projectPanel) {
         projectPanel.addEventListener('project-panel-change', (event) => {
             projectActive = !!event.detail.active;
-            visible = projectActive && !document.hidden;
-            if (!projectActive) {
-                stopLoop();
-            } else {
-                resize();
-                if (running && visible) startLoop();
-            }
-            updateReadouts();
+            if (projectActive) resize();
+            syncVisibility();
         });
+    }
+
+    // Reduced motion can be switched on while a lab is already playing. Stop it
+    // then, and pick it back up only if the preference is lifted again and the
+    // visitor has not touched the controls in between.
+    if (motionQuery) {
+        const onMotionChange = () => {
+            if (motionQuery.matches) {
+                if (running) {
+                    running = false;
+                    calmed = true;
+                }
+            } else if (calmed) {
+                calmed = false;
+                running = true;
+            }
+            syncVisibility();
+        };
+        if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
+        else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
     }
 
     if ('ResizeObserver' in window) {

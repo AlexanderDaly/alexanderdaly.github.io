@@ -19,8 +19,10 @@
     if (!ctx) return;
 
     const TAU = Math.PI * 2;
-    const reduceMotion = window.matchMedia &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motionQuery = window.matchMedia
+        ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    // A live value: the preference can change while the page is open.
+    let reduceMotion = !!(motionQuery && motionQuery.matches);
 
     let W = 0, H = 0, dpr = 1;
 
@@ -349,7 +351,7 @@
     function frameStep(now) {
         // Genuinely halt when inactive so the browser can throttle — no phantom
         // frames. startLoop() resumes from the visibility/intersection handlers.
-        if (!(running && visible)) { rafId = 0; return; }
+        if (reduceMotion || !(running && visible)) { rafId = 0; return; }
         rafId = requestAnimationFrame(frameStep);
 
         const dt = Math.min((now - last) / 1000, 0.05);
@@ -395,21 +397,25 @@
         window.addEventListener('resize', resize);
     }
 
-    if (reduceMotion) {
-        renderStill();
-        return; // no animation loop at all
+    // Pre-warm: the chamber is already busy the first time it scrolls into view.
+    function prewarm() {
+        for (let i = 0; i < 9; i++) {
+            const t = makeTrack(chooseType());
+            t.age = R(0, t.lifetime * 0.6);
+            tracks.push(t);
+        }
     }
 
-    // Pre-warm: the chamber is already busy the first time it scrolls into view.
-    for (let i = 0; i < 9; i++) {
-        const t = makeTrack(chooseType());
-        t.age = R(0, t.lifetime * 0.6);
-        tracks.push(t);
+    function wake() {
+        if (!reduceMotion && running && visible) startLoop();
+        else stopLoop();
     }
 
     // Click (or tap) the chamber to fire a particle shower from that point.
-    canvas.style.cursor = 'crosshair';
+    // With reduced motion the chamber is a still, so a click does nothing; the
+    // on-page hint is hidden by the same media query (see [data-motion-only]).
     canvas.addEventListener('click', (event) => {
+        if (reduceMotion) return;
         const r = canvas.getBoundingClientRect();
         tracks.push(makeTrack('shower', { x: event.clientX - r.left, y: event.clientY - r.top }));
         if (tracks.length > 70) tracks.splice(0, tracks.length - 70);
@@ -418,17 +424,40 @@
 
     document.addEventListener('visibilitychange', () => {
         visible = !document.hidden;
-        if (visible && running) startLoop(); else stopLoop();
+        wake();
     });
 
     if ('IntersectionObserver' in window) {
         const io = new IntersectionObserver((entries) => {
             // pause when the chamber is scrolled out of view, resume when back
-            running = entries.some(e => e.isIntersecting);
-            if (running && visible) startLoop(); else stopLoop();
+            running = entries[entries.length - 1].isIntersecting;
+            wake();
         }, { threshold: 0, rootMargin: '120px' });
         io.observe(frame);
     }
 
-    startLoop();
+    // Reduced motion: a single still frame and no loop. The preference can be
+    // switched either way while the page is open, so this runs on every change.
+    function applyMotionPreference() {
+        canvas.style.cursor = reduceMotion ? '' : 'crosshair';
+        if (reduceMotion) {
+            stopLoop();
+            tracks.length = 0;
+            renderStill();
+        } else {
+            if (!tracks.length) prewarm();
+            wake();
+        }
+    }
+
+    if (motionQuery) {
+        const onMotionChange = () => {
+            reduceMotion = motionQuery.matches;
+            applyMotionPreference();
+        };
+        if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
+        else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
+    }
+
+    applyMotionPreference();
 })();
