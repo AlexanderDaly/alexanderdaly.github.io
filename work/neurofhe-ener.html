@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroFHE Relay &amp; ENER — Work — Alexander Daly</title>
+<meta name="description" content="Case study: a relay that lets an outside service compute on neural signal features it is never allowed to read, with an FPGA reference design checked in software and a patent draft in preparation.">
+<meta name="author" content="Alexander Daly">
+<meta name="theme-color" content="#10120f">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://alexanderdaly.github.io/work/neurofhe-ener.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Alexander Daly">
+<meta property="og:title" content="NeuroFHE Relay &amp; ENER: compute on what you cannot read">
+<meta property="og:description" content="Case study: a relay that lets an outside service compute on neural signal features it is never allowed to read, with an FPGA reference design checked in software and a patent draft in preparation.">
+<meta property="og:url" content="https://alexanderdaly.github.io/work/neurofhe-ener.html">
+<meta property="og:image" content="https://alexanderdaly.github.io/og/work-neurofhe.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@0xHondo">
+<meta name="twitter:creator" content="@0xHondo">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="Alexander Daly: Writing" href="/feed.xml">
+<link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/site.css">
+<script>document.documentElement.className='js'</script>
+<script defer src="/js/site.js"></script>
+<script defer src="/js/plates.js"></script>
+<script defer src="/js/work-demos.js"></script>
+</head>
+<body data-nav="work">
+<!-- chrome:header -->
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-head">
+<a class="brand" href="/" aria-label="Alexander Daly, home"><span class="brand-mark" aria-hidden="true">ad.</span><span class="brand-name">Alexander Daly</span></a>
+<nav class="site-nav" aria-label="Main"><a href="/work.html" aria-current="true"><i>01</i>Work</a><a href="/projects.html"><i>02</i>Experiments</a><a href="/blog.html"><i>03</i>Writing</a><a href="/about.html"><i>04</i>About</a></nav>
+<div class="head-tools"><a class="head-x" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">@0xHondo</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
+</header>
+<!-- /chrome:header -->
+<main id="main">
+<article>
+<header class="page-head case-head" aria-labelledby="case-title">
+<div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/work.html">Work</a><span aria-hidden="true">/</span><span>Case study 01</span></nav>
+<span class="eyebrow">Research · Encrypted neural computation</span>
+<h1 id="case-title"><span class="reveal-line"><span>Compute on what</span></span> <span class="reveal-line"><span style="--d:.08s">you <em>cannot read.</em></span></span></h1>
+<p class="lede reveal" style="--d:.2s">NeuroFHE Relay asks how much useful computation can leave a device while its raw signals stay home. ENER, the Encrypted Neural Embedding Relay, is the patent draft growing around the answer.</p>
+<dl class="case-spec">
+<div><dt>Kind</dt><dd>Independent research</dd></div>
+<div><dt>Status</dt><dd>Research alpha. Patent draft in preparation, not filed.</dd></div>
+<div><dt>Built with</dt><dd>OpenFHE, TFHE-rs, JavaScript, iCE40 FPGA, Raspberry Pi</dd></div>
+<div><dt>Source</dt><dd><a href="https://github.com/AlexanderDaly/neurofhe-relay" target="_blank" rel="noopener noreferrer">neurofhe-relay on GitHub</a></dd></div>
+</dl>
+</div>
+</header>
+
+<figure class="case-figure">
+<div class="plate"><canvas data-plate="relay" role="img" aria-label="Animated schematic. On the left, inside a dashed trust boundary, a raw signal trace is turned into a short row of features and encrypted. Scrambled ciphertext blocks cross a gap to an evaluator on the right, are computed on, and return to the device to be decrypted."></canvas><span class="plate-label">Fig. 01 · Encrypted relay, live schematic</span></div>
+<div class="wrap"><figcaption><span>Raw signal never leaves the dashed boundary. Only ciphertext crosses.</span><span>Illustration, not live data</span></figcaption></div>
+</figure>
+
+<div class="wrap">
+
+<section class="case-sec" aria-labelledby="s-question">
+<header><span class="eyebrow">01</span><h2 id="s-question">The <em>question</em></h2></header>
+<div class="case-body">
+<p class="lead">A neural or sensor stream carries far more information than any one computation needs.</p>
+<p>If a headset only has to answer one narrow question, shipping the whole recording to a server answers thousands of questions nobody asked. The usual fix is a promise: we will not look. This project tries a different one: the server <strong>cannot</strong> look, and still does the work.</p>
+<p>Homomorphic encryption makes that possible in principle. A service can run supported calculations directly on encrypted values and hand back an encrypted answer, without ever holding the key. The hard part is everything around the math: what to encrypt, where the boundary sits, what the hardware has to do, and what you can honestly claim at the end.</p>
+</div>
+</section>
+
+<section class="case-sec" aria-labelledby="s-how">
+<header><span class="eyebrow">02</span><h2 id="s-how">How the <em>relay</em> works</h2></header>
+<div class="case-body">
+<p>The design gives each technology one job. The neuromorphic side turns a signal window into a compact event or feature representation, locally. The encryption side decides what an outside service is able to compute. Keeping those roles apart makes the whole thing easier to reason about.</p>
+<ol class="steps">
+<li><b>Prepare locally</b><span>Acquire a signal window and encode its events or features inside the trusted device.</span></li>
+<li><b>Check and encrypt</b><span>Apply the local export policy, then encrypt only the approved representation.</span></li>
+<li><b>Evaluate remotely</b><span>An outside evaluator computes supported scores on ciphertexts. It never holds a key.</span></li>
+<li><b>Return locally</b><span>Decrypt on the device, validate the result, and apply the permitted local decision.</span></li>
+</ol>
+<div class="callout"><span class="eyebrow">Stated plainly</span>The local host is inside the trust boundary. It still sees the raw input. The design protects what leaves the device, and saying so out loud is part of the design.</div>
+</div>
+</section>
+
+<section class="case-sec" aria-labelledby="s-demo">
+<header><span class="eyebrow">03</span><h2 id="s-demo">Three seats, <em>one sum</em></h2></header>
+<div class="case-body case-body--wide">
+<p>Below, an evaluator scores a signal window using only masked numbers. Press the button and compare what each seat gets to see.</p>
+<div class="demo-card seats-demo" data-demo="relay">
+<div class="seats">
+<div class="seat seat--home">
+<header><b>Device</b><span>Inside the boundary</span></header>
+<canvas class="seat-wave" data-wave="raw" role="img" aria-label="The raw signal window, readable on the device."></canvas>
+<p class="seat-k">Features, in the clear</p>
+<div class="seat-cells" data-cells="features"></div>
+<p class="seat-out">Decrypted score <b data-out="score">…</b><i data-out="check"></i></p>
+</div>
+<div class="seat">
+<header><b>Wire</b><span>What crosses the network</span></header>
+<p class="seat-k">Outbound ciphertext</p>
+<div class="seat-cells seat-cells--hex" data-cells="cipher"></div>
+<p class="seat-k">Inbound, encrypted result</p>
+<div class="seat-cells seat-cells--hex seat-cells--one" data-cells="back"></div>
+</div>
+<div class="seat">
+<header><b>Evaluator</b><span>Outside. Holds no key.</span></header>
+<canvas class="seat-wave" data-wave="guess" role="img" aria-label="The evaluator's best reconstruction of the signal from ciphertext alone. It looks like noise."></canvas>
+<p class="seat-k">Public model weights</p>
+<div class="seat-cells" data-cells="weights"></div>
+<p class="seat-out">Its view of the signal: <b>noise</b></p>
+</div>
+</div>
+<div class="demo-actions"><button class="btn btn--sm" type="button" data-act="run">New signal window <span class="arr"></span></button><span class="demo-note" data-out="note" aria-live="polite">Ready.</span></div>
+</div>
+<p class="sim-cap">The scheme here is a toy I wrote for this page: one-time additive masks over 16-bit integers, good for exactly one weighted sum. Real fully homomorphic encryption supports far richer computation and costs far more. What carries over is the shape. The evaluator did real arithmetic on numbers it could not read, and the device got the right answer back.</p>
+</div>
+</section>
+
+<section class="case-sec" aria-labelledby="s-today">
+<header><span class="eyebrow">04</span><h2 id="s-today">What exists <em>today</em></h2></header>
+<div class="case-body case-body--wide">
+<p>The September 2026 reference design assigns local hosting and encryption to a Raspberry Pi and the event-processing logic to an iCE40 FPGA. The encoder was then checked in simulation, and the FPGA layout was run through place and route.</p>
+<div class="nums">
+<div><b data-count="74">74</b><span>Simulated frames</span></div>
+<div><b data-count="14262">14,262</b><span>Input samples checked</span></div>
+<div><b data-count="4736">4,736</b><span>Counter comparisons</span></div>
+<div><b data-count="16" data-suffix=" MHz">16 MHz</b><span>Timing target, met in place and route</span></div>
+<div><b data-count="16">16</b><span>Patent figures</span></div>
+<div><b data-count="8">8</b><span>Circuit sheets</span></div>
+</div>
+<p>Those are software simulation and implementation-tool results. To keep them from being mistaken for anything else, the repository carries a <a href="https://github.com/AlexanderDaly/neurofhe-relay/blob/main/docs/claim-evidence-ledger.md" target="_blank" rel="noopener noreferrer">claim evidence ledger</a> that files every result under its own class.</p>
+<div class="ledger">
+<div><h3>Exists and checked</h3><ul>
+<li>Runnable JavaScript scaffold of the relay</li>
+<li>Native comparison paths in OpenFHE and TFHE-rs</li>
+<li>Single-window native runs with ciphertext-size and memory measurements</li>
+<li>One EEG-derived TFHE-rs window that agrees with its plaintext calculation</li>
+<li>Synthesizable FPGA logic, pin assignments, component list and schematics</li>
+<li>A specification working copy that matches the figures</li>
+</ul></div>
+<div class="not"><h3>Not yet, and not claimed</h3><ul>
+<li>An assembled board or any physical electrical test</li>
+<li>Accuracy across a whole dataset</li>
+<li>Predictable performance on a deployed device</li>
+<li>A device-specific acquisition path</li>
+<li>Distributed encrypted evaluation, integrated end to end</li>
+<li>A privacy proof. The synthetic reconstruction probes are not one.</li>
+</ul></div>
+</div>
+</div>
+</section>
+
+<section class="case-sec" aria-labelledby="s-patent">
+<header><span class="eyebrow">05</span><h2 id="s-patent">The <em>ENER</em> draft</h2></header>
+<div class="case-body">
+<p class="lead">A drawing forces decisions that a paragraph lets you dodge.</p>
+<p>ENER turns the architecture into a draft package: a specification, proposed claim seeds, drawing descriptions and a concrete reference embodiment. The latest package holds 16 patent figures and eight circuit sheets with matching descriptions and component references.</p>
+<p>The value goes past the paperwork. Each figure has to say where data lives, who holds the key, what crosses the network, and what happens when an input or a result fails a check. Writing that down exposes exactly which pieces still need an experiment.</p>
+<div class="callout"><span class="eyebrow">Where it stands</span>This is preparation work. Nothing has been filed and nothing has been granted. Prior-art review and the evidence behind each proposed claim are still in progress. The <a href="https://github.com/AlexanderDaly/neurofhe-relay/tree/main/patent" target="_blank" rel="noopener noreferrer">public ENER source materials</a> give the background.</div>
+</div>
+</section>
+
+<section class="case-sec" aria-labelledby="s-open">
+<header><span class="eyebrow">06</span><h2 id="s-open">Still <em>open</em></h2></header>
+<div class="case-body">
+<p>Smaller representations create an uncomfortable trade. Exposing which positions are active saves work, but those positions may themselves leak a pattern. Padding or encrypting the full window changes both the cost and what is exposed. Compactness alone does not establish privacy.</p>
+<ol class="steps">
+<li><b>More windows</b><span>Run the native paths across many signal windows, not one.</span></li>
+<li><b>Honest costs</b><span>Compare latency and memory under each export mode.</span></li>
+<li><b>Attack it</b><span>Test reconstruction and identity-linkage risks directly.</span></li>
+<li><b>Real signal</b><span>Connect the reference design to a real acquisition path, then check it electrically.</span></li>
+</ol>
+<div class="case-links"><a class="btn" href="https://github.com/AlexanderDaly/neurofhe-relay" target="_blank" rel="noopener noreferrer">Open the repository <span class="arr"></span></a><a class="btn btn--ghost" href="/posts/neurofhe-ener-progress.html">Read the research note <span class="arr"></span></a></div>
+</div>
+</section>
+
+</div>
+
+<nav class="sec sec--tight" aria-label="More work" style="padding-top:0">
+<div class="wrap"><div class="also">
+<a href="/work/golem-harness.html"><span><small>Next case study</small><br>Golem Harness</span><span class="arr"></span></a>
+<a href="/work.html"><span><small>Back to</small><br>All work</span><span class="arr"></span></a>
+</div></div>
+</nav>
+</article>
+</main>
+<!-- chrome:footer -->
+<footer class="site-foot">
+<div class="wrap">
+<div class="foot-grid">
+<div><p class="foot-lede">Simple rules. Complex <em>possibilities.</em></p><p class="foot-note" style="margin-top:18px">Plain HTML, CSS and JavaScript. No frameworks, no trackers, no build step.</p></div>
+<div><h2>Site</h2><ul><li><a href="/work.html">Work</a></li><li><a href="/projects.html">Experiments</a></li><li><a href="/blog.html">Writing</a></li><li><a href="/about.html">About</a></li><li><a href="/feed.xml">RSS feed</a></li></ul></div>
+<div><h2>Elsewhere</h2><ul><li><a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X / @0xHondo</a></li><li><a href="https://github.com/AlexanderDaly" target="_blank" rel="noopener noreferrer">GitHub</a></li></ul></div>
+<div><h2>This universe</h2><button class="foot-seed" type="button" data-reroll title="Reroll the universe"><span data-seed-label>loading</span><span class="ico-roll" aria-hidden="true"></span></button><p class="foot-note">Every drawing on this site grows from that seed. Reroll it, or <button class="text-btn" type="button" data-copy-universe>copy a link</button> that rebuilds this exact one.</p></div>
+</div>
+<span class="foot-word" aria-hidden="true">Alexander Daly</span>
+</div>
+<div class="foot-base-wrap"><div class="wrap"><div class="foot-base"><span>&copy; 2026 Alexander Daly</span><span>Systems. Simulations. Worlds.</span><span>Press <kbd>~</kbd> for the console</span></div></div></div>
+</footer>
+<!-- /chrome:footer -->
+<!-- chrome:statusbar -->
+<div class="statusbar" role="group" aria-label="Site status">
+<i class="sb-progress" aria-hidden="true"></i>
+<button class="sb-seed" type="button" data-reroll title="Reroll the universe"><span class="dot"></span>Universe <b data-seed-label>loading</b><span class="ico-roll" aria-hidden="true"></span></button>
+<span class="sb-info"><span id="sb-info">Case study 01 / NeuroFHE Relay &amp; ENER / research alpha</span></span>
+<span class="sb-pos" id="sb-pos" aria-hidden="true">X 0000 · Y 00000</span>
+<button class="sb-console" type="button" data-console aria-expanded="false" aria-controls="site-console" title="Open the console"><span class="sb-key" aria-hidden="true">~</span>Console</button>
+</div>
+<!-- /chrome:statusbar -->
+</body>
+</html>

@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Golem Harness — Work — Alexander Daly</title>
+<meta name="description" content="Case study: a consent-only telemetry pipeline in Go. Every frame is signed with Ed25519, checked eight ways, scrubbed by a fail-closed sanitizer, and only then allowed to touch disk.">
+<meta name="author" content="Alexander Daly">
+<meta name="theme-color" content="#10120f">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://alexanderdaly.github.io/work/golem-harness.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Alexander Daly">
+<meta property="og:title" content="Golem Harness: a pipeline that refuses to remember">
+<meta property="og:description" content="Case study: a consent-only telemetry pipeline in Go. Every frame is signed with Ed25519, checked eight ways, scrubbed by a fail-closed sanitizer, and only then allowed to touch disk.">
+<meta property="og:url" content="https://alexanderdaly.github.io/work/golem-harness.html">
+<meta property="og:image" content="https://alexanderdaly.github.io/og/work-golem.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@0xHondo">
+<meta name="twitter:creator" content="@0xHondo">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="Alexander Daly: Writing" href="/feed.xml">
+<link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/site.css">
+<script>document.documentElement.className='js'</script>
+<script defer src="/js/site.js"></script>
+<script defer src="/js/plates.js"></script>
+<script defer src="/js/work-demos.js"></script>
+</head>
+<body data-nav="work">
+<!-- chrome:header -->
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-head">
+<a class="brand" href="/" aria-label="Alexander Daly, home"><span class="brand-mark" aria-hidden="true">ad.</span><span class="brand-name">Alexander Daly</span></a>
+<nav class="site-nav" aria-label="Main"><a href="/work.html" aria-current="true"><i>01</i>Work</a><a href="/projects.html"><i>02</i>Experiments</a><a href="/blog.html"><i>03</i>Writing</a><a href="/about.html"><i>04</i>About</a></nav>
+<div class="head-tools"><a class="head-x" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">@0xHondo</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
+</header>
+<!-- /chrome:header -->
+<main id="main">
+<article>
+<header class="page-head case-head" aria-labelledby="case-title">
+<div class="wrap">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/work.html">Work</a><span aria-hidden="true">/</span><span>Case study 02</span></nav>
+<span class="eyebrow">Systems · Security engineering</span>
+<h1 id="case-title"><span class="reveal-line"><span>A pipeline that</span></span> <span class="reveal-line"><span style="--d:.08s"><em>refuses to remember.</em></span></span></h1>
+<p class="lede reveal" style="--d:.2s">Golem Harness is the server-side foundation for a consent-based Android automation research harness. Phase 1 is deliberately small: take in signed telemetry frames, scrub them, and store only what survives.</p>
+<dl class="case-spec">
+<div><dt>Kind</dt><dd>Systems and security engineering</dd></div>
+<div><dt>Status</dt><dd>Phase 1. Server foundation with passing tests.</dd></div>
+<div><dt>Built with</dt><dd>Go, gRPC, Ed25519, Protocol Buffers, optional mTLS</dd></div>
+<div><dt>Source</dt><dd><a href="https://github.com/AlexanderDaly/alexanderdaly.github.io/tree/main/golem-engine/golem-harness" target="_blank" rel="noopener noreferrer">golem-harness on GitHub</a></dd></div>
+</dl>
+</div>
+</header>
+
+<figure class="case-figure">
+<div class="plate"><canvas data-plate="pipeline" role="img" aria-label="Animated schematic. Small frames travel left to right through a row of gates. Most pass and reach storage on the right. Some turn amber at a gate and fall away before reaching storage."></canvas><span class="plate-label">Fig. 01 · Ingestion pipeline, live schematic</span></div>
+<div class="wrap"><figcaption><span>Lime frames pass every gate. Amber frames failed one and are dropped before storage.</span><span>Illustration, synthetic frames</span></figcaption></div>
+</figure>
+
+<div class="wrap">
+
+<section class="case-sec" aria-labelledby="s-problem">
+<header><span class="eyebrow">01</span><h2 id="s-problem">The <em>problem</em></h2></header>
+<div class="case-body">
+<p class="lead">Screens are full of other people's secrets. A system that records them has to be built around forgetting.</p>
+<p>Research on UI automation needs trajectories: what was on screen, what was tapped, what happened next. That raw material is hazardous. A single frame can hold a phone number, an address, a token, a message from someone who never agreed to anything.</p>
+<p>Most pipelines collect first and clean up later. Golem Harness inverts the order. Unsanitized content is only allowed to exist in bounded request memory, and nothing reaches disk until it has been authenticated, checked for freshness, and scrubbed. If any part of that fails, the frame is gone.</p>
+<div class="callout"><span class="eyebrow">Scope, by design</span>Operator-owned devices, controlled emulators, and explicitly consenting test users only. No stealth, no persistence, no anti-detection, no credential capture, no security bypasses, and no cloud processing of telemetry. The project writes these down as non-goals, and the code is shaped to match.</div>
+</div>
+</section>
+
+<section class="case-sec" aria-labelledby="s-flow">
+<header><span class="eyebrow">02</span><h2 id="s-flow">One frame, <em>eight steps</em></h2></header>
+<div class="case-body">
+<ol class="steps">
+<li><b>Create</b><span>A synthetic mock client builds a telemetry frame. No Android client exists yet, on purpose.</span></li>
+<li><b>Sign</b><span>The client signs the canonical frame payload with an Ed25519 device key.</span></li>
+<li><b>Receive</b><span>The Go proxy takes the frame over a gRPC ingestion endpoint, with optional mTLS.</span></li>
+<li><b>Challenge</b><span>Size limit, device authorization, detached signature, timestamp freshness, replay.</span></li>
+<li><b>Hold</b><span>Unsanitized content lives only in bounded request memory. It is never logged.</span></li>
+<li><b>Scrub</b><span>Package policy, kill switch, structural attrition, pattern redaction, local detector hooks.</span></li>
+<li><b>Wrap</b><span>Only an accepted, sanitized frame can be constructed as a storable type.</span></li>
+<li><b>Store</b><span>The sink writes sanitized frames. It checks them again on the way in.</span></li>
+</ol>
+<p>Two different kinds of authentication do two different jobs. mTLS protects the channel. The Ed25519 signature protects each frame on its own, so a request body that is captured and replayed later is still detectable outside the live connection.</p>
+</div>
+</section>
+
+<section class="case-sec" aria-labelledby="s-demo">
+<header><span class="eyebrow">03</span><h2 id="s-demo">Try to get <em>past it</em></h2></header>
+<div class="case-body case-body--wide">
+<p>Type something a screen might show, choose how to send it, and watch where it stops. The checks run in the same order as the Go proxy and answer with its reason codes.</p>
+<div class="demo-card gauntlet" data-demo="gauntlet">
+<div class="g-form">
+<label class="g-field"><span>What the screen says</span><input type="text" data-g="text" value="Lunch at 1? Call me on 415-555-0199" maxlength="140" autocomplete="off" spellcheck="false"></label>
+<div class="g-field"><span id="g-app-label">App in the foreground</span>
+<div class="g-opts" role="radiogroup" aria-labelledby="g-app-label" data-g="app">
+<button type="button" role="radio" aria-checked="true" data-v="com.example.safe">Allowlisted app</button>
+<button type="button" role="radio" aria-checked="false" data-v="com.synthetic.bank">Banking app</button>
+<button type="button" role="radio" aria-checked="false" data-v="com.example.other">Some other app</button>
+</div></div>
+<div class="g-field"><span id="g-mode-label">How it is sent</span>
+<div class="g-opts" role="radiogroup" aria-labelledby="g-mode-label" data-g="mode">
+<button type="button" role="radio" aria-checked="true" data-v="honest">Honestly</button>
+<button type="button" role="radio" aria-checked="false" data-v="unsigned">No signature</button>
+<button type="button" role="radio" aria-checked="false" data-v="tampered">Edited in transit</button>
+<button type="button" role="radio" aria-checked="false" data-v="stranger">Unknown device</button>
+<button type="button" role="radio" aria-checked="false" data-v="late">Three minutes late</button>
+<button type="button" role="radio" aria-checked="false" data-v="twice">Sent twice</button>
+<button type="button" role="radio" aria-checked="false" data-v="huge">Padded past 64 KB</button>
+</div></div>
+<div class="demo-actions"><button class="btn btn--sm" type="button" data-g="send">Send frame <span class="arr"></span></button><span class="demo-note" data-g="crypto">Checking signature support…</span></div>
+</div>
+<ol class="g-gates" aria-label="Checks, in order">
+<li data-gate="size">Size</li><li data-gate="shape">Shape</li><li data-gate="signed">Signed</li><li data-gate="device">Device</li><li data-gate="signature">Signature</li><li data-gate="clock">Clock</li><li data-gate="replay">Replay</li><li data-gate="policy">App policy</li><li data-gate="redact">Redaction</li><li data-gate="store">Storage</li>
+</ol>
+<div class="g-receipt" data-g="receipt" aria-live="polite"><span class="c-dim">No frames sent yet. The default message has a phone number in it.</span></div>
+<div class="g-stats"><span>Sent <b data-g="n-sent">0</b></span><span>Stored <b data-g="n-stored">0</b></span><span>Turned away <b data-g="n-rejected">0</b></span><span>Raw text on disk <b>0 bytes</b></span></div>
+</div>
+<p class="sim-cap">A browser re-creation of the documented checks, not the Go server itself. The redaction patterns are ported from the project's sanitizer. Nothing you type leaves this page.</p>
+</div>
+</section>
+
+<section class="case-sec" aria-labelledby="s-built">
+<header><span class="eyebrow">04</span><h2 id="s-built">What is <em>built</em></h2></header>
+<div class="case-body case-body--wide">
+<div class="nums">
+<div><b data-count="8">8</b><span>Ways to be turned away at the door</span></div>
+<div><b data-count="4">4</b><span>Trust boundaries, each enforced separately</span></div>
+<div><b data-count="7">7</b><span>Redaction patterns in the sanitizer</span></div>
+<div><b data-count="22">22</b><span>Server tests, passing</span></div>
+<div><b data-count="120" data-suffix=" s">120 s</b><span>Oldest frame it will accept</span></div>
+<div><b>0</b><span>Raw text fields that reach storage</span></div>
+</div>
+<p>Even text that looks harmless is not kept as text. A value that passes every pattern is stored as a SHA-256 hash. A value that trips one is stored as the single word <code>redacted</code>, with the name of the rule that caught it. The storage layer then refuses any frame that still carries a signature or a raw field, in case the sanitizer was wrong.</p>
+<div class="ledger">
+<div><h3>In the repository now</h3><ul>
+<li>Versioned protobuf telemetry schema</li>
+<li>Go gRPC ingestion proxy with health and readiness endpoints</li>
+<li>Ed25519 detached signature verification and a device key registry</li>
+<li>Rejection of malformed, unsigned, unauthorized, expired, replayed and oversized frames</li>
+<li>Fail-closed sanitizer with a package allowlist and a sensitive-app kill switch</li>
+<li>Sanitized-only storage interface with a JSONL sink</li>
+<li>Synthetic fixtures, a mock signed client, and tests</li>
+</ul></div>
+<div class="not"><h3>Deliberately not built</h3><ul>
+<li>Any Android client, driver or accessibility service</li>
+<li>OCR, model inference or real app automation</li>
+<li>Durable replay tracking. It is in memory for now.</li>
+<li>Certificate-to-device binding for mTLS</li>
+<li>Real local NER and vision redaction. Both are interfaces with conservative placeholders.</li>
+<li>Parquet storage. JSONL until the schema settles.</li>
+</ul></div>
+</div>
+</div>
+</section>
+
+<section class="case-sec" aria-labelledby="s-why">
+<header><span class="eyebrow">05</span><h2 id="s-why">Why build the <em>boring half</em> first</h2></header>
+<div class="case-body">
+<p class="lead">The interesting part of an automation harness is the part that touches a device. That is exactly why it comes last.</p>
+<p>Once a client exists, data starts to flow, and every shortcut taken in the plumbing becomes a place where something private can settle. So the order is fixed: the contract, the gate, the sanitizer and the storage boundary get reviewed and stabilized first. A visible consent experience and a fresh safety review come before any client code.</p>
+<p>The result is a project whose most important feature is a list of things it will not do, enforced in types and tests instead of in a policy document.</p>
+<div class="case-links"><a class="btn" href="https://github.com/AlexanderDaly/alexanderdaly.github.io/tree/main/golem-engine/golem-harness" target="_blank" rel="noopener noreferrer">Read the source <span class="arr"></span></a><a class="btn btn--ghost" href="https://github.com/AlexanderDaly/alexanderdaly.github.io/blob/main/golem-engine/golem-harness/docs/ARCHITECTURE.md" target="_blank" rel="noopener noreferrer">Architecture notes <span class="arr"></span></a></div>
+</div>
+</section>
+
+</div>
+
+<nav class="sec sec--tight" aria-label="More work" style="padding-top:0">
+<div class="wrap"><div class="also">
+<a href="/work/neurofhe-ener.html"><span><small>Previous case study</small><br>NeuroFHE Relay &amp; ENER</span><span class="arr"></span></a>
+<a href="/work.html"><span><small>Back to</small><br>All work</span><span class="arr"></span></a>
+</div></div>
+</nav>
+</article>
+</main>
+<!-- chrome:footer -->
+<footer class="site-foot">
+<div class="wrap">
+<div class="foot-grid">
+<div><p class="foot-lede">Simple rules. Complex <em>possibilities.</em></p><p class="foot-note" style="margin-top:18px">Plain HTML, CSS and JavaScript. No frameworks, no trackers, no build step.</p></div>
+<div><h2>Site</h2><ul><li><a href="/work.html">Work</a></li><li><a href="/projects.html">Experiments</a></li><li><a href="/blog.html">Writing</a></li><li><a href="/about.html">About</a></li><li><a href="/feed.xml">RSS feed</a></li></ul></div>
+<div><h2>Elsewhere</h2><ul><li><a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X / @0xHondo</a></li><li><a href="https://github.com/AlexanderDaly" target="_blank" rel="noopener noreferrer">GitHub</a></li></ul></div>
+<div><h2>This universe</h2><button class="foot-seed" type="button" data-reroll title="Reroll the universe"><span data-seed-label>loading</span><span class="ico-roll" aria-hidden="true"></span></button><p class="foot-note">Every drawing on this site grows from that seed. Reroll it, or <button class="text-btn" type="button" data-copy-universe>copy a link</button> that rebuilds this exact one.</p></div>
+</div>
+<span class="foot-word" aria-hidden="true">Alexander Daly</span>
+</div>
+<div class="foot-base-wrap"><div class="wrap"><div class="foot-base"><span>&copy; 2026 Alexander Daly</span><span>Systems. Simulations. Worlds.</span><span>Press <kbd>~</kbd> for the console</span></div></div></div>
+</footer>
+<!-- /chrome:footer -->
+<!-- chrome:statusbar -->
+<div class="statusbar" role="group" aria-label="Site status">
+<i class="sb-progress" aria-hidden="true"></i>
+<button class="sb-seed" type="button" data-reroll title="Reroll the universe"><span class="dot"></span>Universe <b data-seed-label>loading</b><span class="ico-roll" aria-hidden="true"></span></button>
+<span class="sb-info"><span id="sb-info">Case study 02 / Golem Harness / phase 1</span></span>
+<span class="sb-pos" id="sb-pos" aria-hidden="true">X 0000 · Y 00000</span>
+<button class="sb-console" type="button" data-console aria-expanded="false" aria-controls="site-console" title="Open the console"><span class="sb-key" aria-hidden="true">~</span>Console</button>
+</div>
+<!-- /chrome:statusbar -->
+</body>
+</html>

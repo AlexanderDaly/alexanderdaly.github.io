@@ -1,9 +1,14 @@
 // Hero particle field.
 //
-// Tens of thousands of GPU particles start life on a Lorenz attractor, peel off
-// in a left-to-right wave and assemble into the headline. The cursor parts them
-// like water, a click sends a shockwave through the field, and scrolling away
-// dissolves the headline back into the attractor.
+// Tens of thousands of GPU particles start life on a strange attractor, peel
+// off in a left-to-right wave and assemble into the headline. The cursor parts
+// them like water, a click sends a shockwave through the field, and scrolling
+// away dissolves the headline back into the attractor.
+//
+// The site's universe seed (window.FN) picks which attractor a visitor gets:
+// Lorenz, Aizawa, Thomas, Halvorsen or Dadras. Switching between them re-seeds
+// each particle's state on the new system while keeping its place on screen, so
+// the whole cloud flies from one shape into the next.
 //
 // WebGL2 throughout: particle state lives in float textures that are integrated
 // in a fragment shader (GPGPU ping-pong), drawn as additive points into an HDR
@@ -21,6 +26,9 @@
   const readout = document.getElementById('hero-readout');
   const hint = document.getElementById('hero-hint');
   const title = document.getElementById('landing-title');
+  const nextButton = document.getElementById('attractor-next');
+  const nameLabel = document.getElementById('attractor-name');
+  const FN = window.FN || null;
   const fieldArt = landing && landing.querySelector('.field-art');
   const reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
   if (!landing) return;
@@ -28,11 +36,21 @@
   // ---------------------------------------------------------------------------
   // Fallback: the original 2D canvas attractor.
   // ---------------------------------------------------------------------------
-  function startFlatAttractor() {
+  function startFlatAttractor(startPaused) {
     if (!flatCanvas) return;
     landing.classList.remove('gl-live');
+    if (readout) readout.textContent = '';
+    if (FN) {
+      FN.status('Lorenz attractor · 2D canvas');
+      // What the console sees: one fixed drawing, nothing to steer or shake.
+      FN.hero = { live: false, kinds: ['lorenz'], kind: 'lorenz', set: () => false, next() {}, shock: () => false, save: null };
+    }
+    if (nextButton) nextButton.disabled = true;
+    const save = document.getElementById('hero-save');
+    if (save) save.hidden = true;
+    if (nameLabel) nameLabel.textContent = 'Lorenz';
     const ctx = flatCanvas.getContext('2d');
-    let paused = reduceQuery.matches, visible = true, frame = 0, angle = .4, width = 0, height = 0;
+    let paused = startPaused === undefined ? reduceQuery.matches : startPaused, visible = true, frame = 0, angle = .4, width = 0, height = 0;
     let pointer = 0, rotation = 0;
     const points = [];
     let x = .1, y = 0, z = 0;
@@ -116,16 +134,19 @@ void main() {
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-  // Shared Lorenz projection. Matches the original 2D figure exactly.
+  // Shared projection. uMap moves an attractor's native coordinates into the
+  // figure's units; for Lorenz it matches the original 2D figure exactly.
   const PROJECT_GLSL = `
 uniform vec3 uAttr;   // centre x, centre y (css px), scale
 uniform vec2 uRot;    // cos, sin of the view angle
-vec3 project(vec3 L) {
+uniform vec4 uMap;    // attractor centre (native units), scale into figure units
+vec3 project(vec3 N) {
+  vec3 L = (N - uMap.xyz) * uMap.w;
   float px = L.x * uRot.x + L.y * uRot.y;
   float depth = -L.x * uRot.y + L.y * uRot.x;
   float persp = 95.0 / (95.0 + depth);
   return vec3(uAttr.x + px * uAttr.z * persp,
-              uAttr.y - ((L.z - 25.0) + depth * 0.17) * uAttr.z * persp,
+              uAttr.y - (L.z + depth * 0.17) * uAttr.z * persp,
               depth);
 }`;
 
@@ -144,11 +165,13 @@ float bindOf(vec4 home, float releaseAt) {
 precision highp float;
 precision highp sampler2D;
 uniform sampler2D uA;      // pos.xy, vel.xy (css px, px/s)
-uniform sampler2D uB;      // lorenz xyz, release threshold
+uniform sampler2D uB;      // attractor xyz, release threshold
 uniform sampler2D uHome;   // home.xy, group, arrival delay
 uniform float uDt;
 uniform float uTime;
-uniform float uLz;
+uniform float uLz;         // attractor time advanced this frame
+uniform int uKind;         // which system (see KINDS below)
+uniform vec4 uSeedPt;      // a point on the attractor, and the escape radius
 uniform vec4 uMouse;       // x, y, strength, radius
 uniform vec2 uMouseVel;
 uniform vec4 uShock[4];    // x, y, age, strength
@@ -164,6 +187,31 @@ vec2 flow(vec2 q, float t) {
               cos(q.x * 1.9 - t * 0.8) + 0.5 * cos(q.x * 2.9 + t * 1.1 + 0.4));
 }
 
+vec3 system(vec3 L) {
+  if (uKind == 1) {        // Aizawa
+    float r2 = L.x * L.x + L.y * L.y;
+    return vec3((L.z - 0.7) * L.x - 3.5 * L.y,
+                3.5 * L.x + (L.z - 0.7) * L.y,
+                0.6 + 0.95 * L.z - L.z * L.z * L.z / 3.0 - r2 * (1.0 + 0.25 * L.z) + 0.1 * L.z * L.x * L.x * L.x);
+  }
+  if (uKind == 2) {        // Thomas
+    return vec3(sin(L.y) - 0.18 * L.x, sin(L.z) - 0.18 * L.y, sin(L.x) - 0.18 * L.z);
+  }
+  if (uKind == 3) {        // Halvorsen
+    return vec3(-1.4 * L.x - 4.0 * L.y - 4.0 * L.z - L.y * L.y,
+                -1.4 * L.y - 4.0 * L.z - 4.0 * L.x - L.z * L.z,
+                -1.4 * L.z - 4.0 * L.x - 4.0 * L.y - L.x * L.x);
+  }
+  if (uKind == 4) {        // Dadras
+    return vec3(L.y - 3.0 * L.x + 2.7 * L.y * L.z, 1.7 * L.y - L.x * L.z + L.z, 2.0 * L.x * L.y - 9.0 * L.z);
+  }
+  return vec3(10.0 * (L.y - L.x), L.x * (28.0 - L.z) - L.y, L.x * L.y - 2.6666667 * L.z);  // Lorenz
+}
+
+vec3 hash3(vec2 q) {
+  return fract(sin(vec3(dot(q, vec2(127.1, 311.7)), dot(q, vec2(269.5, 183.3)), dot(q, vec2(419.2, 371.9)))) * 43758.5453);
+}
+
 void main() {
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec4 A = texelFetch(uA, ij, 0);
@@ -175,8 +223,13 @@ void main() {
   vec2 before = project(L).xy;
 
   for (int s = 0; s < 2; s++) {
-    vec3 dL = vec3(10.0 * (L.y - L.x), L.x * (28.0 - L.z) - L.y, L.x * L.y - 2.6666667 * L.z);
-    L += dL * (uLz * 0.5);
+    L += system(L) * (uLz * 0.5);
+  }
+  // A particle that escapes the basin (or goes non-finite) is dropped back on.
+  vec3 away = abs(L - uMap.xyz);
+  if (max(away.x, max(away.y, away.z)) > uSeedPt.w || any(isnan(L))) {
+    L = uSeedPt.xyz + (hash3(gl_FragCoord.xy + uTime) - 0.5) * (uSeedPt.w * 0.02);
+    before = project(L).xy;
   }
 
   // Free particles ride the attractor: the spring also matches the target's
@@ -447,6 +500,13 @@ void main() {
   // ---------------------------------------------------------------------------
   // Initial particle state: scattered along a Lorenz trajectory.
   // ---------------------------------------------------------------------------
+  // The universe seed chooses the attractor and the angle it is first seen from.
+  const pickKind = () => {
+    if (!FN) return [0, 0.4];
+    const r = FN.rng('hero');
+    return [Math.floor(r() * 5), r() * Math.PI * 2];
+  };
+  let angle = 0.4;
   let seed = 20261214;
   const random = () => {
     seed = (seed + 0x6D2B79F5) | 0;
@@ -455,31 +515,98 @@ void main() {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 
-  function projectCpu(L, angle) {
+  // The systems. `rate` scales attractor time so each one turns at a similar,
+  // watchable pace; `dt` and `from` are only used to trace it on the CPU.
+  const KINDS = [
+    { name: 'Lorenz', note: 'σ 10 · ρ 28 · β 8/3', rate: 1, dt: 0.005, from: [0.1, 0, 0],
+      f: (x, y, z) => [10 * (y - x), x * (28 - z) - y, x * y - 8 / 3 * z], map: [0, 0, 25, 1] },
+    { name: 'Aizawa', note: 'a 0.95 · b 0.7 · d 3.5', rate: 2.3, dt: 0.008, from: [0.1, 0, 0],
+      f: (x, y, z) => [(z - 0.7) * x - 3.5 * y, 3.5 * x + (z - 0.7) * y, 0.6 + 0.95 * z - z * z * z / 3 - (x * x + y * y) * (1 + 0.25 * z) + 0.1 * z * x * x * x] },
+    { name: 'Thomas', note: 'b 0.18', rate: 6.5, dt: 0.04, from: [1.1, 1.1, -0.01],
+      f: (x, y, z) => [Math.sin(y) - 0.18 * x, Math.sin(z) - 0.18 * y, Math.sin(x) - 0.18 * z] },
+    { name: 'Halvorsen', note: 'a 1.4', rate: 1.6, dt: 0.004, from: [-1.48, -1.51, 2.04],
+      f: (x, y, z) => [-1.4 * x - 4 * y - 4 * z - y * y, -1.4 * y - 4 * z - 4 * x - z * z, -1.4 * z - 4 * x - 4 * y - x * x] },
+    { name: 'Dadras', note: 'a 3 · b 2.7 · c 1.7 · d 2 · e 9', rate: 1.7, dt: 0.004, from: [1.1, 2.1, -2],
+      f: (x, y, z) => [y - 3 * x + 2.7 * y * z, 1.7 * y - x * z + z, 2 * x * y - 9 * z] }
+  ];
+
+  // Trace a system once (RK4), then fit it into the figure's units.
+  function traced(index) {
+    const K = KINDS[index];
+    if (K.points) return K;
+    const add = (p, k, h) => [p[0] + k[0] * h, p[1] + k[1] * h, p[2] + k[2] * h];
+    let p = K.from.slice();
+    const points = [];
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (let i = 0; i < 26000; i++) {
+      const k1 = K.f(...p), k2 = K.f(...add(p, k1, K.dt / 2)), k3 = K.f(...add(p, k2, K.dt / 2)), k4 = K.f(...add(p, k3, K.dt));
+      p = [0, 1, 2].map(j => p[j] + (k1[j] + 2 * k2[j] + 2 * k3[j] + k4[j]) * K.dt / 6);
+      if (i < 2000) continue;
+      points.push(p);
+      for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j], p[j]); hi[j] = Math.max(hi[j], p[j]); }
+    }
+    K.points = points;
+    const centre = [0, 1, 2].map(j => (lo[j] + hi[j]) / 2);
+    if (!K.map) {
+      let radius = 0;
+      for (const q of points) radius = Math.max(radius, Math.hypot(q[0] - centre[0], q[1] - centre[1]));
+      K.map = [centre[0], centre[1], centre[2], Math.min(27 / radius, 25 / ((hi[2] - lo[2]) / 2))];
+    }
+    K.escape = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 1.6;
+    K.seedPoint = points[points.length >> 1];
+    return K;
+  }
+
+  let kind = 0;
+  const releaseAt = new Float32Array(COUNT);
+
+  function projectCpu(N, angle) {
+    const m = KINDS[kind].map;
+    const L = [(N[0] - m[0]) * m[3], (N[1] - m[1]) * m[3], (N[2] - m[2]) * m[3]];
     const ca = Math.cos(angle), sa = Math.sin(angle);
     const px = L[0] * ca + L[1] * sa, depth = -L[0] * sa + L[1] * ca;
     const persp = 95 / (95 + depth);
-    return [attr[0] + px * attr[2] * persp, attr[1] - ((L[2] - 25) + depth * 0.17) * attr[2] * persp];
+    return [attr[0] + px * attr[2] * persp, attr[1] - (L[2] + depth * 0.17) * attr[2] * persp];
+  }
+
+  // Scatter every particle along the current system's trajectory.
+  function scatter(onto) {
+    const K = traced(kind), jitter = 0.6 / K.map[3];
+    for (let i = 0; i < COUNT; i++) {
+      const t = K.points[Math.floor(random() * K.points.length)];
+      onto(i, [t[0] + (random() - 0.5) * jitter, t[1] + (random() - 0.5) * jitter, t[2] + (random() - 0.5) * jitter]);
+    }
+  }
+
+  function describe() {
+    const K = KINDS[kind];
+    if (nameLabel) nameLabel.textContent = K.name;
+    if (nextButton) nextButton.title = K.name + ' attractor (' + K.note + '). Click for another.';
+  }
+
+  // Morph: new attractor states, same screen positions. The spring that ties
+  // each particle to its projected state then pulls the cloud into the new shape.
+  function setKind(index) {
+    kind = ((index % KINDS.length) + KINDS.length) % KINDS.length;
+    const b = new Float32Array(COUNT * 4);
+    scatter((i, L) => b.set([L[0], L[1], L[2], releaseAt[i]], i * 4));
+    gl.bindTexture(gl.TEXTURE_2D, stateB[cur]);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_W, TEX_H, gl.RGBA, gl.FLOAT, b);
+    describe();
+    fpsShown = -1;
+    if (paused) { developStill(SETTLE_KIND); report('paused'); }
+    else if (!running) renderFrame(0);
   }
 
   function buildState() {
-    const trajectory = [];
-    let x = 0.1, y = 0, z = 0;
-    const steps = 24000;
-    for (let i = 0; i < steps; i++) {
-      const dx = 10 * (y - x), dy = x * (28 - z) - y, dz = x * y - 8 / 3 * z;
-      x += dx * 0.005; y += dy * 0.005; z += dz * 0.005;
-      if (i > 600) trajectory.push([x, y, z]);
-    }
     const a = new Float32Array(COUNT * 4);
     const b = new Float32Array(COUNT * 4);
-    for (let i = 0; i < COUNT; i++) {
-      const t = trajectory[Math.floor(random() * trajectory.length)];
-      const L = [t[0] + (random() - 0.5) * 0.6, t[1] + (random() - 0.5) * 0.6, t[2] + (random() - 0.5) * 0.6];
+    scatter((i, L) => {
       const p = projectCpu(L, angle);
+      releaseAt[i] = random() * 0.72;
       a.set([p[0], p[1], 0, 0], i * 4);
-      b.set([L[0], L[1], L[2], random() * 0.72], i * 4);
-    }
+      b.set([L[0], L[1], L[2], releaseAt[i]], i * 4);
+    });
     for (let k = 0; k < 2; k++) {
       stateA[k] = stateTexture(a);
       stateB[k] = stateTexture(b);
@@ -567,6 +694,7 @@ void main() {
     }
     gl.bindTexture(gl.TEXTURE_2D, homeTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_W, TEX_H, gl.RGBA, gl.FLOAT, home);
+    headBox = [x0, y0, x1, y1];
     return true;
   }
 
@@ -584,41 +712,76 @@ void main() {
     const left = art.left - canvasRect.left, top = art.top - canvasRect.top;
     box = [left, top, left + art.width, top + art.height];
     attr = [left + art.width * 0.51, top + art.height * 0.49, Math.min(art.width / 66, art.height / 68)];
-    // On tablets the figure sits behind the copy (see field-notes.css), so it glows less there.
+    // On tablets the figure sits behind the copy (see css/site.css), so it glows less there.
     freeGain = cssW <= 1000 && cssW > 650 ? 0.55 : 1;
   }
 
   function allocateGlow() {
-    dpr = Math.min(devicePixelRatio || 1, 1.5) * quality;
-    devW = Math.max(1, Math.round(cssW * dpr));
-    devH = Math.max(1, Math.round(cssH * dpr));
-    glCanvas.width = devW;
-    glCanvas.height = devH;
+    let scale = Math.min(devicePixelRatio || 1, 1.5) * quality;
+    // A very wide or tall landing can ask for more pixels than one texture may hold.
+    const limit = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+    scale = Math.min(scale, limit / Math.max(cssW, cssH));
+    const w = Math.max(1, Math.round(cssW * scale)), h = Math.max(1, Math.round(cssH * scale));
+    const bw = Math.max(1, w >> 2), bh = Math.max(1, h >> 2);
+    // Build the replacements first, so a failed allocation leaves the working buffers alone.
+    const textures = [], buffers = [];
+    try {
+      textures.push(glowTexture(w, h), glowTexture(bw, bh), glowTexture(bw, bh));
+      textures.forEach(t => buffers.push(framebuffer([t])));
+    } catch (error) {
+      textures.forEach(t => gl.deleteTexture(t));
+      buffers.forEach(f => gl.deleteFramebuffer(f));
+      throw error;
+    }
     [trailTex, ...bloomTex].forEach(t => t && gl.deleteTexture(t));
     [trailFbo, ...bloomFbo].forEach(f => f && gl.deleteFramebuffer(f));
-    trailTex = glowTexture(devW, devH);
-    trailFbo = framebuffer([trailTex]);
+    dpr = scale; devW = w; devH = h; bloomW = bw; bloomH = bh;
+    glCanvas.width = w;
+    glCanvas.height = h;
+    trailTex = textures[0]; trailFbo = buffers[0];
+    bloomTex = [textures[1], textures[2]];
+    bloomFbo = [buffers[1], buffers[2]];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, trailFbo);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    bloomW = Math.max(1, devW >> 2);
-    bloomH = Math.max(1, devH >> 2);
-    bloomTex = [glowTexture(bloomW, bloomH), glowTexture(bloomW, bloomH)];
-    bloomFbo = bloomTex.map(t => framebuffer([t]));
+  }
+
+  // The real <h1> is hidden only while the particles can stand in for it: while
+  // they are moving, or once they have come to rest on the current layout.
+  // `resettle` counts the simulated seconds until they are at rest again after
+  // something knocks them about (a new layout, a shockwave, the pointer).
+  const SETTLE_INTRO = 3.5, SETTLE_RELAYOUT = 1.4, SETTLE_SHOCK = 2.6, SETTLE_TOUCH = 1.3, SETTLE_KIND = 3;
+  let fontsSettled = false, resettle = 0;
+  let headBox = [0, 0, 0, 0];   // where the headline sits on the canvas, css px
+  const unsettled = () => introReady && (intro < SETTLE_INTRO || resettle > 0);
+  // The pointer only musses the headline when it is close enough to push its particles.
+  const pointerOnHeadline = () => {
+    const reach = (small ? 70 : 105) + 30;
+    return mouse.x > headBox[0] - reach && mouse.x < headBox[2] + reach && mouse.y > headBox[1] - reach && mouse.y < headBox[3] + reach;
+  };
+  function syncHeadline() {
+    const standIn = !lost && introReady && (running || !unsettled());
+    landing.classList.toggle('gl-live', standIn);
   }
 
   let layoutTimer = 0, lastLayoutKey = '';
   function relayout(force) {
+    if (lost) return;
     measureLayout();
     const key = [cssW, cssH, Math.round(box[0]), Math.round(box[1]), Math.round(box[2]), Math.round(box[3])].join(':');
     if (!force && key === lastLayoutKey) return;
     lastLayoutKey = key;
-    allocateGlow();
-    if (sampleHeadline() && !introReady) {
-      introReady = true;
-      intro = 0;
-      landing.classList.add('gl-live');
+    try { allocateGlow(); } catch (error) { fallBack(error && error.message); return; }
+    // Sampling before the web fonts arrive would aim the particles at fallback glyphs.
+    if (fontsSettled && sampleHeadline()) {
+      if (!introReady) { introReady = true; intro = 0; }
+      else resettle = SETTLE_RELAYOUT;
     }
-    if (!running) renderFrame(0);
+    if (paused) developStill(0);
+    else {
+      syncHeadline();
+      if (!running) renderFrame(0);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -626,7 +789,7 @@ void main() {
   // ---------------------------------------------------------------------------
   const mouse = { x: -9999, y: -9999, on: 0, target: 0, vx: 0, vy: 0, lastT: 0 };
   const shocks = [];
-  let angle = 0.4, pointerTilt = 0, tilt = 0;
+  let pointerTilt = 0, tilt = 0;
 
   function toCanvas(event) {
     const r = glCanvas.getBoundingClientRect();
@@ -658,17 +821,28 @@ void main() {
   // A mouse fires the shockwave on press; touch waits for a real tap (click)
   // so that starting a scroll gesture never sets one off.
   function shockwave(event) {
+    if (paused) return;                                  // a resting field stays at rest
     if (event.target.closest('a, button, input, label, select, textarea')) return;
     const [x, y] = toCanvas(event);
     if (!inField(x, y)) return;
     if (shocks.length >= 4) shocks.shift();
     shocks.push({ x, y, age: 0, strength: small ? 0.7 : 1 });
+    resettle = Math.max(resettle, SETTLE_SHOCK);
     if (!running && !paused) start();
   }
+  // The press that starts a gesture decides who fires: some browsers report a
+  // tap's click as "mouse" even though its pointerdown said "touch".
+  let pressType = '';
   document.addEventListener('pointerdown', event => {
+    pressType = event.pointerType || '';
     if (event.pointerType === 'mouse' && event.button === 0) shockwave(event);
   });
   document.addEventListener('click', event => {
+    const press = pressType;
+    pressType = '';
+    if (press === 'mouse') return;                       // already fired on press
+    if (press === 'touch' || press === 'pen') { shockwave(event); return; }
+    // No pointerdown seen (older engines): keep the original rule.
     if (event.pointerType !== 'mouse' && !(event.pointerType === undefined && matchMedia('(hover: hover)').matches)) shockwave(event);
   });
 
@@ -686,10 +860,36 @@ void main() {
   }
 
   function setShared(u, rel) {
+    const m = KINDS[kind].map;
+    gl.uniform4f(u.uMap, m[0], m[1], m[2], m[3]);
     gl.uniform3f(u.uAttr, attr[0], attr[1], attr[2] * (1 + rel * 0.35));
     gl.uniform2f(u.uRot, Math.cos(angle + tilt), Math.sin(angle + tilt));
     gl.uniform1f(u.uIntro, introReady ? intro : -10);
     gl.uniform1f(u.uRelease, rel);
+  }
+
+  // One step of the particle simulation, with nothing drawn to the screen.
+  function simulate(dt, rel) {
+    const u = progUpdate.u;
+    gl.disable(gl.BLEND);
+    gl.useProgram(progUpdate.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, stateFbo[1 - cur]);
+    gl.viewport(0, 0, TEX_W, TEX_H);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, stateA[cur]);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, stateB[cur]);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, homeTex);
+    setShared(u, rel);
+    gl.uniform1f(u.uDt, dt);
+    gl.uniform1f(u.uTime, time);
+    const K = KINDS[kind];
+    gl.uniform1f(u.uLz, Math.min(0.012, dt * 0.27) * K.rate);
+    gl.uniform1i(u.uKind, kind);
+    gl.uniform4f(u.uSeedPt, K.seedPoint[0], K.seedPoint[1], K.seedPoint[2], K.escape);
+    gl.uniform4f(u.uMouse, mouse.x, mouse.y, mouse.on, small ? 70 : 105);
+    gl.uniform2f(u.uMouseVel, mouse.vx, mouse.vy);
+    gl.uniform4fv(u.uShock, shockData);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    cur = 1 - cur;
   }
 
   function renderFrame(dt) {
@@ -699,24 +899,7 @@ void main() {
 
     gl.disable(gl.BLEND);
 
-    if (dt > 0) {
-      const u = progUpdate.u;
-      gl.useProgram(progUpdate.p);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, stateFbo[1 - cur]);
-      gl.viewport(0, 0, TEX_W, TEX_H);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, stateA[cur]);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, stateB[cur]);
-      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, homeTex);
-      setShared(u, rel);
-      gl.uniform1f(u.uDt, dt);
-      gl.uniform1f(u.uTime, time);
-      gl.uniform1f(u.uLz, Math.min(0.012, dt * 0.27));
-      gl.uniform4f(u.uMouse, mouse.x, mouse.y, mouse.on, small ? 70 : 105);
-      gl.uniform2f(u.uMouseVel, mouse.vx, mouse.vy);
-      gl.uniform4fv(u.uShock, shockData);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      cur = 1 - cur;
-    }
+    if (dt > 0) simulate(dt, rel);
 
     // Fade the trail buffer (or clear it for a still frame), then splat the
     // particles additively on top.
@@ -793,16 +976,51 @@ void main() {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  // A paused hero rests on a finished frame, never on whatever instant the pause
+  // happened to catch. Anything that changes what that frame should be (a new
+  // layout, a new attractor, a pause that lands mid-assembly or mid-shockwave)
+  // is run forward here, unseen, and then drawn once.
+  const STILL_STEP = 1 / 30;
+  function developStill(seconds) {
+    if (lost) return;
+    const need = Math.max(seconds || 0, introReady ? SETTLE_INTRO - intro : 0, resettle);
+    if (need > 0) {
+      mouse.on = 0; mouse.target = 0; mouse.vx = 0; mouse.vy = 0;
+      shocks.length = 0;
+      shockData.fill(0);
+      const rel = scrollRelease();
+      const steps = Math.min(200, Math.ceil((need + 0.4) / STILL_STEP));
+      for (let i = 0; i < steps; i++) {
+        time += STILL_STEP;
+        if (introReady) intro += STILL_STEP;
+        simulate(STILL_STEP, rel);
+      }
+      resettle = 0;
+    }
+    renderFrame(0);
+    syncHeadline();
+  }
+
+  // The line in the status bar: which system, how many particles, how it is doing.
+  function report(tail) {
+    const count = COUNT.toLocaleString('en-US');
+    if (readout) readout.textContent = `${count} particles · ${tail}`;
+    if (FN) FN.status(`${KINDS[kind].name} attractor · ${count} particles · ${tail}`);
+  }
+
   function tick(now) {
     raf = 0;
-    if (!running) return;
-    const dt = Math.min(1 / 30, Math.max(0, (now - last) / 1000));
+    if (!running || lost) return;
+    const elapsed = Math.max(0, (now - last) / 1000);
+    const dt = Math.min(1 / 30, elapsed);
     last = now;
     time += dt;
     if (introReady) intro += dt;
+    if (resettle > 0) resettle -= dt;
     angle += dt * 0.108;
     tilt += (pointerTilt * mouse.on - tilt) * Math.min(1, dt * 1.5);
     mouse.on += (mouse.target - mouse.on) * Math.min(1, dt * 6);
+    if (mouse.on > 0.04 && pointerOnHeadline()) resettle = Math.max(resettle, SETTLE_TOUCH);
     const decay = Math.pow(0.02, dt);
     mouse.vx *= decay; mouse.vy *= decay;
     for (let i = shocks.length - 1; i >= 0; i--) {
@@ -813,12 +1031,10 @@ void main() {
     renderFrame(dt);
 
     fpsFrames++;
-    fpsTime += dt;
+    fpsTime += Math.min(0.25, elapsed);   // real time, so a slow device reads as slow
     if (fpsTime >= 0.5) {
       const fps = Math.round(fpsFrames / fpsTime);
-      if (fps !== fpsShown && readout) {
-        readout.textContent = `${COUNT.toLocaleString('en-US')} particles · ${fps} fps`;
-      }
+      if (fps !== fpsShown) report(fps + ' fps');
       fpsShown = fps;
       slowSeconds = fps < 40 ? slowSeconds + fpsTime : 0;
       fpsFrames = 0;
@@ -826,23 +1042,29 @@ void main() {
       if (slowSeconds > 2.5 && quality > 0.6) {
         quality *= 0.8;
         slowSeconds = 0;
-        allocateGlow();
+        try { allocateGlow(); } catch (error) { fallBack(error && error.message); return; }
       }
     }
     raf = requestAnimationFrame(tick);
   }
 
   function start() {
-    if (running || paused || !inView || document.hidden) return;
+    if (lost || running || paused || !inView || document.hidden) return;
     running = true;
     last = performance.now();
     raf = requestAnimationFrame(tick);
+    syncHeadline();
   }
 
-  function stop() {
+  function halt() {
     running = false;
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
+  }
+
+  function stop() {
+    halt();
+    syncHeadline();
   }
 
   function syncButton() {
@@ -851,24 +1073,37 @@ void main() {
     button.setAttribute('aria-pressed', String(paused));
   }
 
+  // The invitation to poke the field only shows while poking does something.
+  function syncHint() {
+    if (!hint) return;
+    hint.textContent = paused ? 'Resting. Press play to wake the field.'
+      : coarse ? 'Tap anywhere up here to send a shockwave.'
+      : 'Go on, touch the headline. Click for a shockwave.';
+  }
+
   // ---------------------------------------------------------------------------
   // Boot
   // ---------------------------------------------------------------------------
   let lost = false;
-  function fallBack(reason) {
+  const observers = [];
+  function fallBack(reason, startPaused) {
     if (lost) return;
     lost = true;
     stop();
+    clearTimeout(layoutTimer);
+    observers.forEach(observer => observer.disconnect());
     if (reason) console.warn('[hero-field] falling back to 2D:', reason);
     glCanvas.remove();
     if (hint) hint.hidden = true;
-    startFlatAttractor();
+    startFlatAttractor(startPaused === undefined ? (paused || reduceQuery.matches) : startPaused);
   }
 
   try {
     buildPrograms();
     measureLayout();
+    [kind, angle] = pickKind();
     buildState();
+    describe();
     allocateGlow();
   } catch (error) {
     fallBack(error && error.message);
@@ -877,43 +1112,97 @@ void main() {
 
   glCanvas.addEventListener('webglcontextlost', event => { event.preventDefault(); fallBack('context lost'); });
 
+  if (nextButton) nextButton.addEventListener('click', () => { if (!lost) setKind(kind + 1); });
+  const saveButton = document.getElementById('hero-save');
+  const saveFrame = () => {
+    if (lost || !FN) return;
+    renderFrame(1 / 60);  // draw and read back in the same task, before the buffer is cleared
+    FN.saveImage(glCanvas, 'universe-' + FN.seed, KINDS[kind].name + ' attractor · universe ' + FN.seed);
+  };
+  if (saveButton) saveButton.addEventListener('click', saveFrame);
+  if (FN) {
+    FN.on('seed', () => {
+      if (lost) return;
+      const [nextKind, nextAngle] = pickKind();
+      angle = nextAngle;
+      setKind(nextKind);
+    });
+    FN.hero = {
+      live: true,
+      kinds: KINDS.map(K => K.name.toLowerCase()),
+      get kind() { return KINDS[kind].name.toLowerCase(); },
+      set(name) {
+        const index = KINDS.findIndex(K => K.name.toLowerCase() === String(name).toLowerCase());
+        if (index < 0 || lost) return false;
+        setKind(index);
+        return true;
+      },
+      next() { if (!lost) setKind(kind + 1); },
+      save: saveFrame,
+      // x and y are fractions of the field (0 to 1), so callers need no layout knowledge.
+      // Returns false when the field is resting and nothing was fired.
+      shock(x, y, strength) {
+        if (lost || paused) return false;
+        if (shocks.length >= 4) shocks.shift();
+        shocks.push({ x: x * cssW, y: y * cssH, age: 0, strength: strength || 1 });
+        resettle = Math.max(resettle, SETTLE_SHOCK);
+        if (!running) start();
+        return true;
+      }
+    };
+  }
+
   if (button) {
     button.addEventListener('click', () => {
+      if (lost) return;               // the 2D fallback owns the button from here on
       paused = !paused;
       syncButton();
-      if (paused) stop(); else start();
+      syncHint();
+      if (!paused) { fpsShown = -1; start(); return; }
+      // Decide the headline once, after any developing: dropping the stand-in and
+      // putting it straight back would flash the real text through its fade.
+      halt();
+      if (unsettled()) developStill(0); else syncHeadline();
+      report('paused');
     });
   }
   reduceQuery.addEventListener('change', event => {
-    paused = event.matches;
+    if (lost) return;
+    // Asking for reduced motion mid-flight gets the same still, crisp page as loading with it on.
+    if (event.matches) { fallBack('', true); return; }
+    paused = false;
     syncButton();
-    if (paused) stop(); else start();
+    syncHint();
+    fpsShown = -1;
+    start();
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else start(); });
-  new IntersectionObserver(entries => {
+  document.addEventListener('visibilitychange', () => { if (lost) return; if (document.hidden) stop(); else start(); });
+  const viewObserver = new IntersectionObserver(entries => {
     inView = entries.some(entry => entry.isIntersecting);
     if (inView) start(); else stop();
-  }, { rootMargin: '80px' }).observe(glCanvas);
+  }, { rootMargin: '80px' });
+  viewObserver.observe(glCanvas);
 
   const scheduleLayout = () => {
+    if (lost) return;
     clearTimeout(layoutTimer);
     layoutTimer = setTimeout(() => relayout(false), 120);
   };
-  new ResizeObserver(scheduleLayout).observe(landing);
+  const sizeObserver = new ResizeObserver(scheduleLayout);
+  sizeObserver.observe(landing);
+  observers.push(viewObserver, sizeObserver);
   window.addEventListener('resize', scheduleLayout);
 
-  if (hint) {
-    hint.textContent = coarse ? 'Tap anywhere up here to send a shockwave.' : 'Go on, touch the headline. Click for a shockwave.';
-    hint.hidden = false;
-  }
+  if (hint) hint.hidden = false;
+  syncHint();
   if (readout) readout.textContent = `${COUNT.toLocaleString('en-US')} particles · assembling`;
   syncButton();
 
   // Wait (briefly) for web fonts so the particles land on the real glyphs.
   const fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
-  Promise.race([fontsReady, new Promise(resolve => setTimeout(resolve, 1200))]).then(() => relayout(true));
+  Promise.race([fontsReady, new Promise(resolve => setTimeout(resolve, 1200))]).then(() => { fontsSettled = true; relayout(true); });
   if (document.fonts && document.fonts.addEventListener) {
-    document.fonts.addEventListener('loadingdone', () => relayout(true));
+    document.fonts.addEventListener('loadingdone', () => { if (fontsSettled) relayout(true); });
   }
 
   start();

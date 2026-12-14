@@ -1,604 +1,370 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/svg+xml" href="../svg/Spy-06.svg">
-    <link rel="preconnect" href="https://rsms.me">
-    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
-    <title>Gundam Funnels as Autonomous Defensive Drones - Alexander Daly</title>
-    <meta name="description"
-        content="Why Gundam's funnels make far more sense as a distributed network of defensive interceptor drones than as tiny attack craft — with the orbital physics, laser budgets, and a live simulation to back it up.">
-    <link rel="stylesheet" href="../css/style.css">
-    <style>
-        /* ---- Analog-retro CRT treatment, scoped to this post ---- */
-        .crt {
-            --phosphor: #ff6f86;
-            --phosphor-dim: rgba(255, 130, 150, 0.55);
-            --amber: #ffb454;
-        }
-
-        /* Faint scanlines + vignette laid over the whole article column */
-        .crt .article-content {
-            position: relative;
-        }
-
-        /* Section label: monospace, terminal-style */
-        .crt .article-content h2 {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 1.35rem;
-            letter-spacing: 0.5px;
-            text-transform: none;
-        }
-
-        .crt .article-content h2::before {
-            content: "▌ ";
-            color: var(--accent-color);
-            opacity: 0.7;
-        }
-
-        .crt .article-meta {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        }
-
-        /* Read-time + TOC card */
-        .post-toc {
-            max-width: 680px;
-            margin: 0 auto 10px;
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            background:
-                linear-gradient(rgba(255, 46, 68, 0.03), rgba(255, 46, 68, 0.03));
-            padding: 18px 22px;
-            font-size: 0.92rem;
-        }
-
-        .post-toc .toc-head {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 0.72rem;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            color: var(--secondary-text);
-            margin-bottom: 12px;
-            display: flex;
-            justify-content: space-between;
-            gap: 12px;
-        }
-
-        .post-toc ol {
-            margin: 0;
-            padding-left: 20px;
-            columns: 2;
-            column-gap: 28px;
-        }
-
-        .post-toc li {
-            margin-bottom: 6px;
-            break-inside: avoid;
-        }
-
-        .post-toc a {
-            color: #cfcfcf;
-        }
-
-        .post-toc a:hover {
-            color: var(--accent-color);
-        }
-
-        @media (max-width: 600px) {
-            .post-toc ol { columns: 1; }
-        }
-
-        /* Key-figure callouts */
-        .figure-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 14px;
-            margin: 30px 0;
-        }
-
-        .stat {
-            border: 1px solid var(--border-color);
-            border-radius: 9px;
-            padding: 16px 16px 14px;
-            background: rgba(255, 255, 255, 0.015);
-        }
-
-        .stat .num {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 1.5rem;
-            color: var(--accent-color);
-            letter-spacing: -0.5px;
-            line-height: 1.1;
-        }
-
-        .stat .lab {
-            font-size: 0.78rem;
-            color: var(--secondary-text);
-            margin-top: 6px;
-            line-height: 1.4;
-        }
-
-        /* ---- Simulation shell, made to read like an instrument panel ---- */
-        .sim-wrap {
-            position: relative;
-            margin: 30px 0 12px;
-            border: 1px solid rgba(255, 46, 68, 0.28);
-            border-radius: 12px;
-            overflow: hidden;
-            background: #05060a;
-            box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 24px 60px -28px rgba(255, 46, 68, 0.35);
-        }
-
-        .sim-canvas {
-            display: block;
-            width: 100%;
-            height: 480px;
-            cursor: crosshair;
-        }
-
-        /* CRT overlays sit above the canvas */
-        .sim-scanlines {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            background: repeating-linear-gradient(
-                to bottom,
-                rgba(0, 0, 0, 0) 0px,
-                rgba(0, 0, 0, 0) 2px,
-                rgba(0, 0, 0, 0.16) 3px,
-                rgba(0, 0, 0, 0.16) 3px);
-            mix-blend-mode: multiply;
-            opacity: 0.7;
-            animation: crtRoll 8s linear infinite;
-        }
-
-        .sim-vignette {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            background: radial-gradient(120% 120% at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.55) 100%);
-        }
-
-        @keyframes crtRoll {
-            0% { background-position-y: 0; }
-            100% { background-position-y: 6px; }
-        }
-
-        .sim-hud {
-            position: absolute;
-            top: 12px;
-            left: 14px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 0.7rem;
-            line-height: 1.6;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            color: var(--accent-color);
-            text-shadow: 0 0 10px rgba(255, 46, 68, 0.5);
-            pointer-events: none;
-            user-select: none;
-        }
-
-        .sim-hud b { color: #fff; font-weight: 600; }
-        .sim-hud .warn { color: #ff8a6a; }
-
-        .sim-log {
-            position: absolute;
-            top: 12px;
-            right: 14px;
-            width: 230px;
-            max-width: 48%;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 0.62rem;
-            line-height: 1.55;
-            letter-spacing: 0.5px;
-            text-align: right;
-            color: var(--phosphor-dim, rgba(255, 130, 150, 0.55));
-            pointer-events: none;
-            user-select: none;
-            text-shadow: 0 0 8px rgba(255, 46, 68, 0.25);
-        }
-
-        .sim-controls {
-            position: absolute;
-            bottom: 12px;
-            left: 14px;
-            right: 14px;
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-            align-items: center;
-        }
-
-        .sim-btn {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 0.68rem;
-            letter-spacing: 0.6px;
-            text-transform: uppercase;
-            color: var(--text-color);
-            background: rgba(255, 46, 68, 0.08);
-            border: 1px solid rgba(255, 46, 68, 0.35);
-            padding: 7px 12px;
-            border-radius: 6px;
-            cursor: pointer;
-            transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
-        }
-
-        .sim-btn:hover {
-            background: rgba(255, 46, 68, 0.18);
-            border-color: var(--accent-color);
-        }
-
-        .sim-btn:active { transform: scale(0.96); }
-
-        .sim-btn.off {
-            color: #ff7a7a;
-            border-color: rgba(255, 90, 90, 0.5);
-            background: rgba(255, 70, 70, 0.08);
-        }
-
-        .sim-spacer { flex: 1 1 auto; }
-
-        .article-content p.sim-cap {
-            font-size: 0.85rem;
-            color: var(--secondary-text);
-            text-align: center;
-            font-style: italic;
-            margin: 0 0 30px;
-        }
-
-        kbd {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 0.8em;
-            background: #171717;
-            border: 1px solid var(--border-color);
-            border-bottom-width: 2px;
-            border-radius: 4px;
-            padding: 1px 6px;
-            color: #ddd;
-        }
-
-        .article-content .footnotes {
-            font-size: 0.9rem;
-            color: var(--secondary-text);
-            border-top: 1px solid var(--border-color);
-            margin-top: 40px;
-            padding-top: 18px;
-        }
-
-        .article-content .footnotes ol { padding-left: 20px; }
-        .article-content .footnotes li { margin-bottom: 8px; }
-
-        @media (prefers-reduced-motion: reduce) {
-            .sim-scanlines { animation: none; }
-        }
-
-        @media (max-width: 768px) {
-            .sim-canvas { height: 360px; }
-            .sim-log { display: none; }
-        }
-    </style>
-<link rel="stylesheet" href="../css/field-notes.css">
-<script defer src="../js/field-notes.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gundam’s Funnels Make More Sense as Defensive Drones — Alexander Daly</title>
+<meta name="description" content="Why Gundam&#x27;s funnels make far more sense as a distributed network of defensive interceptor drones than as tiny attack craft — with the orbital physics, laser budgets, and a live simulation to back it up.">
+<meta name="author" content="Alexander Daly">
+<meta name="theme-color" content="#10120f">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://alexanderdaly.github.io/posts/gundam-funnels-defensive-drones.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Alexander Daly">
+<meta property="og:title" content="Gundam’s Funnels Make More Sense as Defensive Drones">
+<meta property="og:description" content="Why Gundam&#x27;s funnels make far more sense as a distributed network of defensive interceptor drones than as tiny attack craft — with the orbital physics, laser budgets, and a live simulation to back it up.">
+<meta property="og:url" content="https://alexanderdaly.github.io/posts/gundam-funnels-defensive-drones.html">
+<meta property="og:image" content="https://alexanderdaly.github.io/og/post-funnels.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="article:published_time" content="2026-05-29">
+<meta property="article:author" content="Alexander Daly">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@0xHondo">
+<meta name="twitter:creator" content="@0xHondo">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="Alexander Daly: Writing" href="/feed.xml">
+<link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/site.css">
+<script>document.documentElement.className='js'</script>
+<script defer src="/js/site.js"></script>
+<script defer src="/js/plates.js"></script>
 </head>
+<body data-nav="writing">
+<!-- chrome:header -->
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-head">
+<a class="brand" href="/" aria-label="Alexander Daly, home"><span class="brand-mark" aria-hidden="true">ad.</span><span class="brand-name">Alexander Daly</span></a>
+<nav class="site-nav" aria-label="Main"><a href="/work.html"><i>01</i>Work</a><a href="/projects.html"><i>02</i>Experiments</a><a href="/blog.html" aria-current="true"><i>03</i>Writing</a><a href="/about.html"><i>04</i>About</a></nav>
+<div class="head-tools"><a class="head-x" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">@0xHondo</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
+</header>
+<!-- /chrome:header -->
+<main id="main">
+<article class="post">
+<header class="post-head">
+<div class="wrap">
+<div class="crumbs"><a href="/blog.html">Writing</a><b>Speculative engineering</b><time datetime="2026-05-29">May 2026</time><span>11 min read</span></div>
+<h1 class="article-title">Gundam’s funnels make more sense as <em>defensive drones.</em></h1>
+<p class="subtitle">Rethinking anime's flashiest weapon as a distributed defensive ecosystem &mdash; with the orbital physics, the laser budget, and a live model you can poke.</p>
+</div>
+<div class="plate post-plate"><canvas data-plate="funnels" data-seed="gundam-funnels-defensive-drones" aria-hidden="true"></canvas><span class="plate-label">Fig. 00 · A defensive bubble of autonomous interceptors</span></div>
+</header>
+<div class="wrap post-layout">
+<aside class="post-rail" aria-label="About this note">
+<dl><div><dt>Published</dt><dd><time datetime="2026-05-29">May 2026</time></dd></div><div><dt>Reading time</dt><dd>11 min</dd></div><div><dt>Filed under</dt><dd>Speculative engineering</dd></div></dl>
+<nav class="post-toc" aria-label="Table of contents">
+<span class="toc-head">Contents</span>
+<ol>
+<li><a href="#bubble">The defensive bubble</a></li>
+<li><a href="#sim">A live model</a></li>
+<li><a href="#geometry">Intercept geometry</a></li>
+<li><a href="#lasers">Why lasers, with numbers</a></li>
+<li><a href="#mesh">The sensor mesh</a></li>
+<li><a href="#coordination">Autonomous coordination</a></li>
+<li><a href="#physics">The hard part: physics</a></li>
+<li><a href="#beyond">Beyond Gundam</a></li>
+</ol>
+</nav>
+<div class="share"><a href="https://x.com/intent/post?text=Gundam%E2%80%99s+Funnels+Make+More+Sense+as+Defensive+Drones+by+%400xHondo&amp;url=https%3A%2F%2Falexanderdaly.github.io%2Fposts%2Fgundam-funnels-defensive-drones.html" target="_blank" rel="noopener noreferrer">Share on X <span class="arr"></span></a><button type="button" data-copy-link>Copy link</button></div>
+</aside>
+<div class="post-main">
+<div class="article-content lead-in">
+    <p>In real-world physics, the "funnels" from <em>Mobile Suit Gundam</em> are far more plausible
+        as autonomous <em>defensive</em> drones than as the tiny independent attack craft the show
+        depicts. The anime flies them like fighter jets and treats them as a way to shoot
+        <em>around</em> cover. Strip out the artistic license and the remaining idea&mdash;a swarm of
+        small, networked nodes held in a shell around a capital ship&mdash;lines up neatly with how
+        real navies already think about layered defense.</p>
 
-<body class="crt">
-    <div class="container">
-        <header>
-            <a href="/" class="logo"><span class="monogram">ad.</span> Alexander Daly</a>
-            <nav aria-label="Main navigation">
-                <a href="../projects.html">Experiments</a>
-                <a href="../blog.html" class="active">Writing</a>
-                <a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X ↗</a>
-            </nav>
-        </header>
+    <p>I want to be careful here: this is a thought experiment, not a design document. But it is a
+        thought experiment that keeps agreeing with itself, which is usually a sign there's something
+        worth poking at.</p>
 
-        <main id="main">
-            <article>
-                <div class="article-header">
-                    <div class="article-meta">Speculative Engineering &middot; May 2026 &middot; ~11 min read</div>
-                    <h1 class="article-title">Gundam's Funnels Make More Sense as Defensive Drones</h1>
-                    <p class="subtitle">Rethinking anime's flashiest weapon as a distributed defensive ecosystem
-                        &mdash; with the orbital physics, the laser budget, and a live model you can poke.</p>
-                </div>
+    <h2 id="bubble">The defensive bubble</h2>
 
-                <nav class="post-toc" aria-label="Table of contents">
-                    <div class="toc-head">
-                        <span>// Contents</span>
-                        <span>Speculative, not load-bearing</span>
-                    </div>
-                    <ol>
-                        <li><a href="#bubble">The defensive bubble</a></li>
-                        <li><a href="#sim">A live model</a></li>
-                        <li><a href="#geometry">Intercept geometry</a></li>
-                        <li><a href="#lasers">Why lasers, with numbers</a></li>
-                        <li><a href="#mesh">The sensor mesh</a></li>
-                        <li><a href="#coordination">Autonomous coordination</a></li>
-                        <li><a href="#physics">The hard part: physics</a></li>
-                        <li><a href="#beyond">Beyond Gundam</a></li>
-                    </ol>
-                </nav>
+    <p>Picture a spacecraft surrounded by dozens of small drones distributed in a three-dimensional
+        shell. Each one carries sensors, a high-bandwidth radio, a modest power source, a
+        directed-energy emitter, and just enough thrust to hold station. Their job is not to attack
+        enemy ships. Their job is to kill things headed <em>at</em> the ship:</p>
 
-                <div class="article-content">
-                    <p>In real-world physics, the "funnels" from <em>Mobile Suit Gundam</em> are far more plausible
-                        as autonomous <em>defensive</em> drones than as the tiny independent attack craft the show
-                        depicts. The anime flies them like fighter jets and treats them as a way to shoot
-                        <em>around</em> cover. Strip out the artistic license and the remaining idea&mdash;a swarm of
-                        small, networked nodes held in a shell around a capital ship&mdash;lines up neatly with how
-                        real navies already think about layered defense.</p>
+    <ul>
+        <li>Missiles and guided munitions</li>
+        <li>Kinetic-kill vehicles and railgun slugs</li>
+        <li>Hostile drone swarms</li>
+        <li>Debris and fragmentation clouds</li>
+    </ul>
 
-                    <p>I want to be careful here: this is a thought experiment, not a design document. But it is a
-                        thought experiment that keeps agreeing with itself, which is usually a sign there's something
-                        worth poking at.</p>
+    <p>The core problem in any point defense is <strong>time</strong>. If every weapon is bolted to
+        the hull, a closing threat may be resolvable for only a second or two before impact. Funnels
+        attack that problem geometrically: they push the sensor-and-weapon perimeter outward, so the
+        engagement starts kilometers away instead of meters away.</p>
 
-                    <h2 id="bubble">The defensive bubble</h2>
+    <div class="figure-grid">
+        <div class="stat">
+            <div class="num">1&rarr;1000&times;</div>
+            <div class="lab">Defended radius if the perimeter moves from the hull (~100 m) out to a
+                drone shell (100 km).</div>
+        </div>
+        <div class="stat">
+            <div class="num">r&sup3;</div>
+            <div class="lab">How defended <em>volume</em> scales with that radius. Tenfold reach is a
+                thousandfold bubble.</div>
+        </div>
+        <div class="stat">
+            <div class="num">~10&times;</div>
+            <div class="lab">More warning time per unit of standoff &mdash; the currency point defense
+                is actually short on.</div>
+        </div>
+    </div>
 
-                    <p>Picture a spacecraft surrounded by dozens of small drones distributed in a three-dimensional
-                        shell. Each one carries sensors, a high-bandwidth radio, a modest power source, a
-                        directed-energy emitter, and just enough thrust to hold station. Their job is not to attack
-                        enemy ships. Their job is to kill things headed <em>at</em> the ship:</p>
+    <p>That cubic scaling is the whole argument in one line. Pushing the engagement boundary out is
+        cheap compared to the volume of space it buys you to work in.</p>
 
-                    <ul>
-                        <li>Missiles and guided munitions</li>
-                        <li>Kinetic-kill vehicles and railgun slugs</li>
-                        <li>Hostile drone swarms</li>
-                        <li>Debris and fragmentation clouds</li>
-                    </ul>
+    <pre><code>        F   F
 
-                    <p>The core problem in any point defense is <strong>time</strong>. If every weapon is bolted to
-                        the hull, a closing threat may be resolvable for only a second or two before impact. Funnels
-                        attack that problem geometrically: they push the sensor-and-weapon perimeter outward, so the
-                        engagement starts kilometers away instead of meters away.</p>
+F           F
 
-                    <div class="figure-grid">
-                        <div class="stat">
-                            <div class="num">1&rarr;1000&times;</div>
-                            <div class="lab">Defended radius if the perimeter moves from the hull (~100 m) out to a
-                                drone shell (100 km).</div>
-                        </div>
-                        <div class="stat">
-                            <div class="num">r&sup3;</div>
-                            <div class="lab">How defended <em>volume</em> scales with that radius. Tenfold reach is a
-                                thousandfold bubble.</div>
-                        </div>
-                        <div class="stat">
-                            <div class="num">~10&times;</div>
-                            <div class="lab">More warning time per unit of standoff &mdash; the currency point defense
-                                is actually short on.</div>
-                        </div>
-                    </div>
+F      SHIP      F
 
-                    <p>That cubic scaling is the whole argument in one line. Pushing the engagement boundary out is
-                        cheap compared to the volume of space it buys you to work in.</p>
+F           F
 
-                    <pre><code>        F   F
-
-    F           F
-
-  F      SHIP      F
-
-    F           F
-
-        F   F
+F   F
 </code></pre>
 
-                    <p>Each <code>F</code> is a defensive node. Instead of protecting a sphere a hundred meters
-                        across, the ship protects one tens or hundreds of kilometers across.</p>
+    <p>Each <code>F</code> is a defensive node. Instead of protecting a sphere a hundred meters
+        across, the ship protects one tens or hundreds of kilometers across.</p>
 
-                    <h2 id="sim">A live model</h2>
+    <h2 id="sim">A live model</h2>
 
-                    <p>Rather than just assert all this, here it is running. A capital ship sits inside a rotating
-                        spherical shell of funnels. Threats arrive from the dark; the sensor mesh has to build a firm
-                        track before any node fires, then the nearest charged drones hold a beam until the round's
-                        thermal margin is spent. Lasers don't punch holes instantly&mdash;they <em>dwell</em>&mdash;so
-                        watch the beams linger.</p>
+    <p>Rather than just assert all this, here it is running. A capital ship sits inside a rotating
+        spherical shell of funnels. Threats arrive from the dark; the sensor mesh has to build a firm
+        track before any node fires, then the nearest charged drones hold a beam until the round's
+        thermal margin is spent. Lasers don't punch holes instantly&mdash;they <em>dwell</em>&mdash;so
+        watch the beams linger.</p>
 
-                    <p>The model tries to respect the physics it's arguing for, not just look the part.<sup><a
-                        href="#fn3" id="ref3">3</a></sup> Beam intensity falls as 1/r&sup2;, so the same drone that
-                        vaporizes a missile up close barely scorches one at the shell's edge&mdash;and the beams are
-                        drawn that way, tight and bright near in, wide and faint far out. Detection follows the radar
-                        law (~1/r&#8308;), so locks firm up only as a threat closes. Guided missiles steer and weave
-                        under a finite turn rate; the magenta kinetic-kill vehicles are inert and just coast, which
-                        makes them faster but lets a sustained beam's ablation recoil walk them off course. Switch the
-                        funnels off to watch the hull take it bare.</p>
+    <p>The model tries to respect the physics it's arguing for, not just look the part.<sup><a
+        href="#fn3" id="ref3">3</a></sup> Beam intensity falls as 1/r&sup2;, so the same drone that
+        vaporizes a missile up close barely scorches one at the shell's edge&mdash;and the beams are
+        drawn that way, tight and bright near in, wide and faint far out. Detection follows the radar
+        law (~1/r&#8308;), so locks firm up only as a threat closes. Guided missiles steer and weave
+        under a finite turn rate; the white kinetic-kill vehicles are inert and just coast, which
+        makes them faster but lets a sustained beam's ablation recoil walk them off course. Switch the
+        funnels off to watch the hull take it bare.</p>
 
-                    <figure class="sim-wrap">
-                        <canvas id="funnel-sim" class="sim-canvas"></canvas>
-                        <div class="sim-hud" id="funnel-hud"></div>
-                        <div class="sim-log" id="funnel-log"></div>
-                        <div class="sim-scanlines"></div>
-                        <div class="sim-vignette"></div>
-                        <div class="sim-controls">
-                            <button class="sim-btn" data-act="missile">Missile</button>
-                            <button class="sim-btn" data-act="kkv">Kinetic kill</button>
-                            <button class="sim-btn" data-act="salvo">Salvo &times;6</button>
-                            <span class="sim-spacer"></span>
-                            <button class="sim-btn" id="funnel-toggle" data-act="toggle">Funnels: ON</button>
-                        </div>
-                    </figure>
-                    <p class="sim-cap">Live model &mdash; drone shell in cyan, incoming rounds in amber, fast
-                        kinetic-kill vehicles in magenta. Drones drain a capacitor when they fire and go dark while it
-                        recharges; a round that reaches the hull kills nearby drones, which are slowly replaced. Click
-                        anywhere to launch a threat from that bearing, or switch the funnels off to watch the hull take
-                        it bare.</p>
+    <figure class="sim-wrap">
+        <canvas id="funnel-sim" class="sim-canvas"></canvas>
+        <div class="sim-hud" id="funnel-hud"></div>
+        <div class="sim-log" id="funnel-log"></div>
+        <div class="sim-scanlines"></div>
+        <div class="sim-vignette"></div>
+        <div class="sim-controls">
+            <button class="sim-btn" data-act="missile">Missile</button>
+            <button class="sim-btn" data-act="kkv">Kinetic kill</button>
+            <button class="sim-btn" data-act="salvo">Salvo &times;6</button>
+            <span class="sim-spacer"></span>
+            <button class="sim-btn" id="funnel-toggle" data-act="toggle">Funnels: ON</button>
+        </div>
+    </figure>
+    <p class="sim-cap">Live model &mdash; drone shell in lime, incoming rounds in amber, fast
+        kinetic-kill vehicles in white. Drones drain a capacitor when they fire and go dark while it
+        recharges; a round that reaches the hull kills nearby drones, which are slowly replaced. Click
+        anywhere to launch a threat from that bearing, or switch the funnels off to watch the hull take
+        it bare.</p>
 
-                    <h2 id="geometry">Intercept geometry</h2>
+    <h2 id="geometry">Intercept geometry</h2>
 
-                    <p>Suppose an enemy launches a missile. The two cases diverge immediately.</p>
+    <p>Suppose an enemy launches a missile. The two cases diverge immediately.</p>
 
-                    <h3>Without funnels</h3>
-                    <ol>
-                        <li>Missile approaches the ship.</li>
-                        <li>Hull sensors detect it &mdash; late, because the horizon is the hull.</li>
-                        <li>Ship fires.</li>
-                        <li>Intercept happens close in. Debris and any submunitions are still on a hull-ward vector.</li>
-                    </ol>
+    <h3>Without funnels</h3>
+    <ol>
+        <li>Missile approaches the ship.</li>
+        <li>Hull sensors detect it &mdash; late, because the horizon is the hull.</li>
+        <li>Ship fires.</li>
+        <li>Intercept happens close in. Debris and any submunitions are still on a hull-ward vector.</li>
+    </ol>
 
-                    <h3>With funnels</h3>
-                    <ol>
-                        <li>Missile approaches.</li>
-                        <li>Outer drones detect it first and pass a track to the mesh.</li>
-                        <li>The best-placed, best-charged drone engages &mdash; aiming at the
-                            <em>lead point</em>, where the round will be, not where it is.</li>
-                        <li>The round is killed far out, and so is its debris cone.</li>
-                    </ol>
+    <h3>With funnels</h3>
+    <ol>
+        <li>Missile approaches.</li>
+        <li>Outer drones detect it first and pass a track to the mesh.</li>
+        <li>The best-placed, best-charged drone engages &mdash; aiming at the
+            <em>lead point</em>, where the round will be, not where it is.</li>
+        <li>The round is killed far out, and so is its debris cone.</li>
+    </ol>
 
-                    <p>This is just <a href="#fn1" id="ref1">layered defense-in-depth</a><sup>1</sup>&mdash;the same
-                        idea behind an Aegis ship's concentric SM-2 / ESSM / Phalanx rings&mdash;but unbolted from a
-                        single hull and spread through a volume of space.</p>
+    <p>This is just <a href="#fn1" id="ref1">layered defense-in-depth</a><sup>1</sup>&mdash;the same
+        idea behind an Aegis ship's concentric SM-2 / ESSM / Phalanx rings&mdash;but unbolted from a
+        single hull and spread through a volume of space.</p>
 
-                    <h2 id="lasers">Why lasers, with numbers</h2>
+    <h2 id="lasers">Why lasers, with numbers</h2>
 
-                    <p>The show's beam weapons are, ironically, one of its more defensible choices. For a defensive
-                        node, light-speed engagement removes the hardest part of close-in defense: leading a fast,
-                        maneuvering target. Lasers also carry no magazine, so a drone's "ammo" is just energy and
-                        cooling.</p>
+    <p>The show's beam weapons are, ironically, one of its more defensible choices. For a defensive
+        node, light-speed engagement removes the hardest part of close-in defense: leading a fast,
+        maneuvering target. Lasers also carry no magazine, so a drone's "ammo" is just energy and
+        cooling.</p>
 
-                    <p>The catch is that a laser doesn't deliver a kill instantly&mdash;it deposits energy over a
-                        <em>dwell time</em>, and that time grows with the square of range, because the spot a beam can
-                        form on target widens with distance (diffraction). Roughly:</p>
+    <p>The catch is that a laser doesn't deliver a kill instantly&mdash;it deposits energy over a
+        <em>dwell time</em>, and that time grows with the square of range, because the spot a beam can
+        form on target widens with distance (diffraction). Roughly:</p>
 
-                    <pre><code>spot diameter  ~  2.44 &times; &lambda; &times; range / aperture
+    <pre><code>spot diameter  ~  2.44 &times; &lambda; &times; range / aperture
 intensity      ~  laser power / spot area
 dwell to kill  ~  required energy / intensity</code></pre>
 
-                    <p>Plug in honest numbers&mdash;a 1 &micro;m laser, a half-meter mirror, a 100 kW source&mdash;and a
-                        thin-skinned missile is a quick kill at a few kilometers but a stubborn one at fifty. That is
-                        exactly why a <em>distributed</em> emitter array is attractive: many drones mean shorter average
-                        range to any threat, and several can stack beams on a hardened target to cut the dwell.</p>
+    <p>Plug in honest numbers&mdash;a 1 &micro;m laser, a half-meter mirror, a 100 kW source&mdash;and a
+        thin-skinned missile is a quick kill at a few kilometers but a stubborn one at fifty. That is
+        exactly why a <em>distributed</em> emitter array is attractive: many drones mean shorter average
+        range to any threat, and several can stack beams on a hardened target to cut the dwell.</p>
 
-                    <div class="figure-grid">
-                        <div class="stat">
-                            <div class="num">c</div>
-                            <div class="lab">Beam time-of-flight. No lead angle for the projectile itself &mdash; only
-                                for where to hold the spot.</div>
-                        </div>
-                        <div class="stat">
-                            <div class="num">&prop; r&sup2;</div>
-                            <div class="lab">How dwell-to-kill grows with range. Closing the distance is worth more
-                                than raising the power.</div>
-                        </div>
-                        <div class="stat">
-                            <div class="num">100 kW</div>
-                            <div class="lab">Roughly the class of laser already fielded at sea today<sup><a
-                                href="#fn2" id="ref2">2</a></sup> &mdash; this isn't pure fantasy.</div>
-                        </div>
-                    </div>
-
-                    <p>And the kill criterion is forgiving. A round doesn't need to be vaporized&mdash;just melted at
-                        a seam, destabilized, or nudged. At long range a fractional degree of deflection turns a hit
-                        into a clean miss.</p>
-
-                    <h2 id="mesh">The sensor mesh</h2>
-
-                    <p>The most valuable part of a funnel system may not be the weapons at all. It may be the
-                        sensors. Each drone is a node in a distributed array, and an array kilometers across behaves
-                        like one enormous aperture. Separation buys angular resolution that no single hull-mounted dish
-                        can match.</p>
-
-                    <ul>
-                        <li>Longer detection ranges, from the wider baseline</li>
-                        <li>Better discrimination &mdash; parallax separates a warhead from its decoys</li>
-                        <li>Jam resistance &mdash; many spatially-diverse receivers are hard to blind at once</li>
-                        <li>Stealth tracking &mdash; multistatic geometry catches returns a monostatic radar misses</li>
-                    </ul>
-
-                    <p>The ship effectively wears a moving sensor constellation. Even disarmed, that mesh would be
-                        worth flying.</p>
-
-                    <h2 id="coordination">Autonomous coordination</h2>
-
-                    <p>None of this works with a human at each stick&mdash;the timelines are too short and the node
-                        count too high. The drones would behave like a distributed control system, each one running the
-                        same loop:</p>
-
-                    <ol>
-                        <li>Track threats in its local volume.</li>
-                        <li>Share tracks with neighbors over the mesh.</li>
-                        <li>Bid on targets by who has the best geometry <em>and</em> the most charge.</li>
-                        <li>Deconflict, fire, and report the result so others can re-task.</li>
-                    </ol>
-
-                    <p>Think of it less as a hundred tiny fighters and more as a self-organizing immune system for a
-                        spacecraft&mdash;closer to a swarm-robotics problem than an air-combat one. The simulation
-                        above runs a stripped-down version of exactly this bidding loop.</p>
-
-                    <h2 id="physics">The hard part: physics</h2>
-
-                    <p>This is where the anime cheats hardest, so it's where I should be most honest. In the show,
-                        funnels dart and bank like aircraft. In reality every one of those maneuvers costs reaction
-                        mass, and a small drone can't carry much. The rocket equation is unsentimental about it.</p>
-
-                    <p>A practical funnel network would therefore look far less acrobatic:</p>
-
-                    <ul>
-                        <li>Drift in formation, station-keeping rather than dogfighting</li>
-                        <li>Spend its scarce delta-v on slow, deliberate repositioning</li>
-                        <li>Lean on high-efficiency electric thrusters for that</li>
-                        <li>Win through <em>prediction</em> and good initial placement, not constant motion</li>
-                    </ul>
-
-                    <p>In other words, they'd behave more like orbital defense satellites than fighter craft&mdash;and
-                        the live model reflects this: the drones hold their shell and rotate slowly rather than chasing
-                        targets across the field. Letting them swarm freely would look cooler and be wrong.</p>
-
-                    <h2 id="beyond">Beyond Gundam</h2>
-
-                    <p>If anyone ever builds the real version, centuries from now, the funnel's descendant probably
-                        looks like this:</p>
-
-                    <ul>
-                        <li>Hundreds to thousands of autonomous nodes</li>
-                        <li>Distributed across thousands of kilometers</li>
-                        <li>Acting as sensors, jammers, decoys, <em>and</em> interceptors&mdash;roles fluid, not fixed</li>
-                        <li>Coordinated by onboard autonomy, with humans setting intent rather than aim</li>
-                    </ul>
-
-                    <p>At that point a "ship" stops being a single object and becomes the bright center of a shifting
-                        defensive cloud.</p>
-
-                    <blockquote>In that sense, Gundam's funnels may be closer to a future "autonomous drone defense
-                        cloud" than to the flashy remote-controlled attack weapons they're usually drawn as.</blockquote>
-
-                    <p>The anime exaggerates the maneuverability and hand-waves the power source. But the bones of the
-                        idea&mdash;a distributed network of intelligent defensive nodes wrapped around a capital
-                        ship&mdash;hold up better than they have any right to. I didn't expect a cartoon weapon to
-                        survive a back-of-the-envelope check. This one mostly does.</p>
-
-                    <div class="footnotes">
-                        <ol>
-                            <li id="fn1">Layered defense-in-depth: concentric weapon zones so a leaker from one ring
-                                is engaged again by the next. Modern naval air defense (long-range SAM &rarr;
-                                point-defense missile &rarr; gun CIWS) is the canonical example. <a href="#ref1">&#8617;</a></li>
-                            <li id="fn2">Shipboard high-energy lasers in the ~60&ndash;150 kW class have been tested
-                                at sea over the past decade; the figure here is illustrative of that publicly-discussed
-                                order of magnitude, not any specific system. <a href="#ref2">&#8617;</a></li>
-                            <li id="fn3">The simulation is a 2-D stylized slice, not a physics engine &mdash; ranges,
-                                energies and timescales are in arbitrary "model units" tuned for legibility. The
-                                <em>scaling laws</em> are what's meant to be honest: inverse-square beam intensity,
-                                inverse-fourth-power radar return, finite-turn-rate guidance, ballistic kinetics, and
-                                ablation recoil. <a href="#ref3">&#8617;</a></li>
-                        </ol>
-                    </div>
-
-                    <hr>
-                    <p><a href="../blog.html">&larr; Back to all posts</a></p>
-                </div>
-            </article>
-        </main>
-
-        <footer>
-            <div class="copyright">&copy; 2026 Alexander Daly</div>
-            <div class="social-links">
-                <a href="https://github.com/alexanderdaly" target="_blank" rel="noopener noreferrer">GitHub</a>
-                <a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X ↗</a>
-            </div>
-        </footer>
+    <div class="figure-grid">
+        <div class="stat">
+            <div class="num">c</div>
+            <div class="lab">Beam time-of-flight. No lead angle for the projectile itself &mdash; only
+                for where to hold the spot.</div>
+        </div>
+        <div class="stat">
+            <div class="num">&prop; r&sup2;</div>
+            <div class="lab">How dwell-to-kill grows with range. Closing the distance is worth more
+                than raising the power.</div>
+        </div>
+        <div class="stat">
+            <div class="num">100 kW</div>
+            <div class="lab">Roughly the class of laser already fielded at sea today<sup><a
+                href="#fn2" id="ref2">2</a></sup> &mdash; this isn't pure fantasy.</div>
+        </div>
     </div>
 
-    <script>
+    <p>And the kill criterion is forgiving. A round doesn't need to be vaporized&mdash;just melted at
+        a seam, destabilized, or nudged. At long range a fractional degree of deflection turns a hit
+        into a clean miss.</p>
+
+    <h2 id="mesh">The sensor mesh</h2>
+
+    <p>The most valuable part of a funnel system may not be the weapons at all. It may be the
+        sensors. Each drone is a node in a distributed array, and an array kilometers across behaves
+        like one enormous aperture. Separation buys angular resolution that no single hull-mounted dish
+        can match.</p>
+
+    <ul>
+        <li>Longer detection ranges, from the wider baseline</li>
+        <li>Better discrimination &mdash; parallax separates a warhead from its decoys</li>
+        <li>Jam resistance &mdash; many spatially-diverse receivers are hard to blind at once</li>
+        <li>Stealth tracking &mdash; multistatic geometry catches returns a monostatic radar misses</li>
+    </ul>
+
+    <p>The ship effectively wears a moving sensor constellation. Even disarmed, that mesh would be
+        worth flying.</p>
+
+    <h2 id="coordination">Autonomous coordination</h2>
+
+    <p>None of this works with a human at each stick&mdash;the timelines are too short and the node
+        count too high. The drones would behave like a distributed control system, each one running the
+        same loop:</p>
+
+    <ol>
+        <li>Track threats in its local volume.</li>
+        <li>Share tracks with neighbors over the mesh.</li>
+        <li>Bid on targets by who has the best geometry <em>and</em> the most charge.</li>
+        <li>Deconflict, fire, and report the result so others can re-task.</li>
+    </ol>
+
+    <p>Think of it less as a hundred tiny fighters and more as a self-organizing immune system for a
+        spacecraft&mdash;closer to a swarm-robotics problem than an air-combat one. The simulation
+        above runs a stripped-down version of exactly this bidding loop.</p>
+
+    <h2 id="physics">The hard part: physics</h2>
+
+    <p>This is where the anime cheats hardest, so it's where I should be most honest. In the show,
+        funnels dart and bank like aircraft. In reality every one of those maneuvers costs reaction
+        mass, and a small drone can't carry much. The rocket equation is unsentimental about it.</p>
+
+    <p>A practical funnel network would therefore look far less acrobatic:</p>
+
+    <ul>
+        <li>Drift in formation, station-keeping rather than dogfighting</li>
+        <li>Spend its scarce delta-v on slow, deliberate repositioning</li>
+        <li>Lean on high-efficiency electric thrusters for that</li>
+        <li>Win through <em>prediction</em> and good initial placement, not constant motion</li>
+    </ul>
+
+    <p>In other words, they'd behave more like orbital defense satellites than fighter craft&mdash;and
+        the live model reflects this: the drones hold their shell and rotate slowly rather than chasing
+        targets across the field. Letting them swarm freely would look cooler and be wrong.</p>
+
+    <h2 id="beyond">Beyond Gundam</h2>
+
+    <p>If anyone ever builds the real version, centuries from now, the funnel's descendant probably
+        looks like this:</p>
+
+    <ul>
+        <li>Hundreds to thousands of autonomous nodes</li>
+        <li>Distributed across thousands of kilometers</li>
+        <li>Acting as sensors, jammers, decoys, <em>and</em> interceptors&mdash;roles fluid, not fixed</li>
+        <li>Coordinated by onboard autonomy, with humans setting intent rather than aim</li>
+    </ul>
+
+    <p>At that point a "ship" stops being a single object and becomes the bright center of a shifting
+        defensive cloud.</p>
+
+    <blockquote>In that sense, Gundam's funnels may be closer to a future "autonomous drone defense
+        cloud" than to the flashy remote-controlled attack weapons they're usually drawn as.</blockquote>
+
+    <p>The anime exaggerates the maneuverability and hand-waves the power source. But the bones of the
+        idea&mdash;a distributed network of intelligent defensive nodes wrapped around a capital
+        ship&mdash;hold up better than they have any right to. I didn't expect a cartoon weapon to
+        survive a back-of-the-envelope check. This one mostly does.</p>
+
+    <div class="footnotes">
+        <ol>
+            <li id="fn1">Layered defense-in-depth: concentric weapon zones so a leaker from one ring
+                is engaged again by the next. Modern naval air defense (long-range SAM &rarr;
+                point-defense missile &rarr; gun CIWS) is the canonical example. <a href="#ref1">&#8617;</a></li>
+            <li id="fn2">Shipboard high-energy lasers in the ~60&ndash;150 kW class have been tested
+                at sea over the past decade; the figure here is illustrative of that publicly-discussed
+                order of magnitude, not any specific system. <a href="#ref2">&#8617;</a></li>
+            <li id="fn3">The simulation is a 2-D stylized slice, not a physics engine &mdash; ranges,
+                energies and timescales are in arbitrary "model units" tuned for legibility. The
+                <em>scaling laws</em> are what's meant to be honest: inverse-square beam intensity,
+                inverse-fourth-power radar return, finite-turn-rate guidance, ballistic kinetics, and
+                ablation recoil. <a href="#ref3">&#8617;</a></li>
+        </ol>
+    </div>
+
+    <hr>
+</div>
+</div>
+</div>
+<footer class="post-foot">
+<div class="wrap"><a class="post-next" href="/posts/elegy-for-a-broken-build.html"><div><span class="eyebrow">Next note · Digital poetry</span><h2>Elegy for a <em>broken build</em></h2></div><span class="journal-go"><span class="arr"></span></span></a></div>
+</footer>
+</article>
+</main>
+<!-- chrome:footer -->
+<footer class="site-foot">
+<div class="wrap">
+<div class="foot-grid">
+<div><p class="foot-lede">Simple rules. Complex <em>possibilities.</em></p><p class="foot-note" style="margin-top:18px">Plain HTML, CSS and JavaScript. No frameworks, no trackers, no build step.</p></div>
+<div><h2>Site</h2><ul><li><a href="/work.html">Work</a></li><li><a href="/projects.html">Experiments</a></li><li><a href="/blog.html">Writing</a></li><li><a href="/about.html">About</a></li><li><a href="/feed.xml">RSS feed</a></li></ul></div>
+<div><h2>Elsewhere</h2><ul><li><a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X / @0xHondo</a></li><li><a href="https://github.com/AlexanderDaly" target="_blank" rel="noopener noreferrer">GitHub</a></li></ul></div>
+<div><h2>This universe</h2><button class="foot-seed" type="button" data-reroll title="Reroll the universe"><span data-seed-label>loading</span><span class="ico-roll" aria-hidden="true"></span></button><p class="foot-note">Every drawing on this site grows from that seed. Reroll it, or <button class="text-btn" type="button" data-copy-universe>copy a link</button> that rebuilds this exact one.</p></div>
+</div>
+<span class="foot-word" aria-hidden="true">Alexander Daly</span>
+</div>
+<div class="foot-base-wrap"><div class="wrap"><div class="foot-base"><span>&copy; 2026 Alexander Daly</span><span>Systems. Simulations. Worlds.</span><span>Press <kbd>~</kbd> for the console</span></div></div></div>
+</footer>
+<!-- /chrome:footer -->
+<!-- chrome:statusbar -->
+<div class="statusbar" role="group" aria-label="Site status">
+<i class="sb-progress" aria-hidden="true"></i>
+<button class="sb-seed" type="button" data-reroll title="Reroll the universe"><span class="dot"></span>Universe <b data-seed-label>loading</b><span class="ico-roll" aria-hidden="true"></span></button>
+<span class="sb-info"><span id="sb-info">Speculative engineering / 11 min read</span></span>
+<span class="sb-pos" id="sb-pos" aria-hidden="true">X 0000 · Y 00000</span>
+<button class="sb-console" type="button" data-console aria-expanded="false" aria-controls="site-console" title="Open the console"><span class="sb-key" aria-hidden="true">~</span>Console</button>
+</div>
+<!-- /chrome:statusbar -->
+<script>
     (function () {
         const cv = document.getElementById('funnel-sim');
         if (!cv) return;
@@ -635,9 +401,9 @@ dwell to kill  ~  required energy / intensity</code></pre>
         // A KKV is inert: once launched it coasts ballistically and cannot correct — so it
         // is fast and hard to deflect, but it can't chase a maneuvering aimpoint.
         const TYPES = {
-            missile: { eReq: 1.0, speed: 60,  rad: 4.5, col: [255, 176, 96], guided: true,  turn: 0.9, accel: 16, evade: 0.40 },
-            heavy:   { eReq: 3.2, speed: 40,  rad: 7.0, col: [255, 120, 70], guided: true,  turn: 0.5, accel: 9,  evade: 0.14 },
-            kkv:     { eReq: 0.7, speed: 150, rad: 3.0, col: [255, 90, 220], guided: false, turn: 0,   accel: 0,  evade: 0 }
+            missile: { eReq: 1.0, speed: 60,  rad: 4.5, col: [226, 214, 150], guided: true,  turn: 0.9, accel: 16, evade: 0.40 },
+            heavy:   { eReq: 3.2, speed: 40,  rad: 7.0, col: [240, 170, 110], guided: true,  turn: 0.5, accel: 9,  evade: 0.14 },
+            kkv:     { eReq: 0.7, speed: 150, rad: 3.0, col: [241, 242, 233], guided: false, turn: 0,   accel: 0,  evade: 0 }
         };
         // Laser energetics. At the shell radius (range = R) one beam deposits BEAM_REF
         // kill-energy per second; intensity falls as 1/range^2 because a diffraction-limited
@@ -722,14 +488,33 @@ dwell to kill  ~  required energy / intensity</code></pre>
             });
         });
 
-        let running = true;
+        // With reduced motion the scene runs briefly to develop a frame, then rests
+        // until someone uses a control.
+        let running = true, budget = reduceMotion ? 150 : Infinity, chip = null;
+        const wake = () => { budget = Infinity; if (chip) { chip.remove(); chip = null; } };
+        cv.addEventListener('pointerdown', wake);
+        document.querySelectorAll('.sim-controls .sim-btn').forEach(b => b.addEventListener('click', wake));
+        // The preference can change mid-read: rest at once when it turns on, wake when it lifts.
+        const motionPref = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+        if (motionPref && motionPref.addEventListener) motionPref.addEventListener('change', () => {
+            if (motionPref.matches) budget = Math.min(budget, 1); else wake();
+        });
         if (window.IntersectionObserver) { new IntersectionObserver(es => es.forEach(en => running = en.isIntersecting), { threshold: 0.05 }).observe(cv); }
         let last = performance.now(), acc = 0;
         pushLog('> defense mesh nominal');
 
         function frame(now) {
             const dt = Math.min((now - last) / 1000, 0.05); last = now;
-            if (running) step(dt); requestAnimationFrame(frame);
+            if (running && budget > 0) {
+                step(dt);
+                if (--budget === 0) {
+                    chip = document.createElement('span');
+                    chip.className = 'sim-calm';
+                    chip.textContent = 'Resting for reduced motion. Use a control to run.';
+                    cv.parentElement.appendChild(chip);
+                }
+            }
+            requestAnimationFrame(frame);
         }
 
         function step(dt) {
@@ -741,7 +526,7 @@ dwell to kill  ~  required energy / intensity</code></pre>
 
             // trail / phosphor persistence
             ctx.globalCompositeOperation = 'source-over';
-            ctx.fillStyle = 'rgba(5,6,10,0.32)'; ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = 'rgba(10,12,9,0.32)'; ctx.fillRect(0, 0, W, H);
 
             // faint starfield
             ctx.globalCompositeOperation = 'lighter';
@@ -749,7 +534,7 @@ dwell to kill  ~  required energy / intensity</code></pre>
                 const sx = (Math.sin(s.seed * 12.9) * 0.5 + 0.5) * W;
                 const sy = (Math.cos(s.seed * 7.3) * 0.5 + 0.5) * H;
                 const tw = 0.25 + 0.25 * Math.sin(clock * (0.6 + s.d) + s.seed);
-                ctx.fillStyle = 'rgba(120,200,220,' + (tw * s.d).toFixed(3) + ')';
+                ctx.fillStyle = 'rgba(166,173,158,' + (tw * s.d).toFixed(3) + ')';
                 ctx.fillRect(sx, sy, 1.2, 1.2);
             }
 
@@ -774,7 +559,7 @@ dwell to kill  ~  required energy / intensity</code></pre>
                         const ddx = dp[i].x - dp[j].x, ddy = dp[i].y - dp[j].y, dd = ddx * ddx + ddy * ddy;
                         if (dd < md * md) {
                             const al = 0.09 * (1 - Math.sqrt(dd) / md);
-                            ctx.strokeStyle = 'rgba(0,229,255,' + al.toFixed(3) + ')';
+                            ctx.strokeStyle = 'rgba(156,211,190,' + al.toFixed(3) + ')';
                             ctx.beginPath(); ctx.moveTo(dp[i].x, dp[i].y); ctx.lineTo(dp[j].x, dp[j].y); ctx.stroke();
                         }
                     }
@@ -877,7 +662,7 @@ dwell to kill  ~  required energy / intensity</code></pre>
                 const w = b.w || 1;                       // range / shell-R
                 const spread = 1.1 + w * 2.4;             // diffraction: spot widens with range
                 const bright = al / Math.max(0.5, w);     // ...and the same power dims with range
-                const col = b.hot ? '255,150,240' : '120,240,255';
+                const col = b.hot ? '241,242,233' : '210,247,104';
                 ctx.strokeStyle = 'rgba(' + col + ',' + Math.min(0.9, bright).toFixed(3) + ')'; ctx.lineWidth = spread;
                 ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
                 ctx.strokeStyle = 'rgba(255,255,255,' + Math.min(0.8, bright * 0.8).toFixed(3) + ')'; ctx.lineWidth = Math.max(0.5, spread * 0.3);
@@ -893,8 +678,8 @@ dwell to kill  ~  required energy / intensity</code></pre>
                 const c = tr.col;
                 const grd = ctx.createRadialGradient(tr.x, tr.y, 0, tr.x, tr.y, rad);
                 grd.addColorStop(0, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (0.9 * pulse) + ')');
-                grd.addColorStop(0.4, 'rgba(' + c[0] + ',' + Math.round(c[1] * 0.5) + ',' + Math.round(c[2] * 0.5) + ',0.55)');
-                grd.addColorStop(1, 'rgba(' + c[0] + ',40,40,0)');
+                grd.addColorStop(0.4, 'rgba(' + c[0] + ',' + Math.round(c[1] * 0.9) + ',' + Math.round(c[2] * 0.8) + ',0.55)');
+                grd.addColorStop(1, 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',0)');
                 ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(tr.x, tr.y, rad, 0, TAU); ctx.fill();
                 // damage ring (accumulated kill-energy as a fraction of what's required)
                 if (tr.e > 0) {
@@ -910,7 +695,7 @@ dwell to kill  ~  required energy / intensity</code></pre>
                 const e = booms[i]; e.life -= dt;
                 const k = 1 - e.life / e.maxlife; const rr = e.r0 + (e.r1 - e.r0) * k; const al = Math.max(0, e.life / e.maxlife);
                 ctx.globalCompositeOperation = 'lighter';
-                ctx.strokeStyle = (e.hostile ? 'rgba(255,80,80,' : 'rgba(0,229,255,') + al.toFixed(3) + ')';
+                ctx.strokeStyle = (e.hostile ? 'rgba(240,170,110,' : 'rgba(210,247,104,') + al.toFixed(3) + ')';
                 ctx.lineWidth = 2 * al + 0.4; ctx.beginPath(); ctx.arc(e.x, e.y, rr, 0, TAU); ctx.stroke();
                 if (e.life <= 0) booms.splice(i, 1);
             }
@@ -918,7 +703,7 @@ dwell to kill  ~  required energy / intensity</code></pre>
             // ship + shield
             ctx.globalCompositeOperation = 'lighter';
             const sf = Math.max(0, shieldFlash); if (shieldFlash > 0) shieldFlash -= dt;
-            const shieldCol = sf > 0 ? '255,90,90' : '0,229,255';
+            const shieldCol = sf > 0 ? '240,170,110' : '156,211,190';
             ctx.strokeStyle = 'rgba(' + shieldCol + ',' + (0.22 + 0.3 * sf + 0.08 * Math.sin(clock * 3)).toFixed(3) + ')';
             ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(g.cx, g.cy, g.ship * 1.9, 0, TAU); ctx.stroke();
             ctx.fillStyle = 'rgba(' + shieldCol + ',0.9)'; ctx.beginPath();
@@ -934,11 +719,11 @@ dwell to kill  ~  required energy / intensity</code></pre>
                 const base = (firing ? 8 : 5) * p.s;
                 const charged = d.cap > 0.3;
                 const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, base + 3);
-                const core = firing ? '180,255,255' : (charged ? '0,229,255' : '255,170,90');
+                const core = firing ? '241,255,214' : (charged ? '210,247,104' : '226,214,150');
                 gr.addColorStop(0, 'rgba(' + core + ',' + (0.85 * p.s).toFixed(3) + ')');
-                gr.addColorStop(1, 'rgba(0,229,255,0)');
+                gr.addColorStop(1, 'rgba(156,211,190,0)');
                 ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(p.x, p.y, base + 3, 0, TAU); ctx.fill();
-                ctx.fillStyle = funnels ? (firing ? '#eaffff' : (charged ? '#9fefff' : '#ffcf9a')) : 'rgba(120,140,150,0.5)';
+                ctx.fillStyle = funnels ? (firing ? '#f6ffd8' : (charged ? '#d2f768' : '#e2d696')) : 'rgba(120,140,150,0.5)';
                 ctx.beginPath(); ctx.arc(p.x, p.y, 1.8 * p.s, 0, TAU); ctx.fill();
             }
 
@@ -959,5 +744,4 @@ dwell to kill  ~  required energy / intensity</code></pre>
     })();
     </script>
 </body>
-
 </html>

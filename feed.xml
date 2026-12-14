@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Alexander Daly: Writing</title>
+    <link>https://alexanderdaly.github.io/blog.html</link>
+    <atom:link href="https://alexanderdaly.github.io/feed.xml" rel="self" type="application/rss+xml"/>
+    <description>Research updates, essays with live models inside, and the occasional poem.</description>
+    <language>en</language>
+    <lastBuildDate>Sun, 06 Sep 2026 12:00:00 GMT</lastBuildDate>
+    <item>
+      <title>NeuroFHE &amp; ENER: From Idea to Reference Design</title>
+      <link>https://alexanderdaly.github.io/posts/neurofhe-ener-progress.html</link>
+      <guid isPermaLink="true">https://alexanderdaly.github.io/posts/neurofhe-ener-progress.html</guid>
+      <pubDate>Sun, 06 Sep 2026 12:00:00 GMT</pubDate>
+      <category>Research update</category>
+      <description>A September 2026 research update on NeuroFHE Relay, encrypted neural computation, and the ENER patent draft: reference designs, verification, and the work ahead.</description>
+    </item>
+    <item>
+      <title>Transition Rules as Measure Constructors</title>
+      <link>https://alexanderdaly.github.io/posts/transition-rules-measure-constructors.html</link>
+      <guid isPermaLink="true">https://alexanderdaly.github.io/posts/transition-rules-measure-constructors.html</guid>
+      <pubDate>Tue, 09 Jun 2026 12:00:00 GMT</pubDate>
+      <category>Mathematical physics</category>
+      <description>One equation organizes Metropolis-Hastings, Langevin dynamics, Riemannian samplers, lattice field theory, and stochastic quantization. With four live samplers you can poke.</description>
+    </item>
+    <item>
+      <title>Gundam’s Funnels Make More Sense as Defensive Drones</title>
+      <link>https://alexanderdaly.github.io/posts/gundam-funnels-defensive-drones.html</link>
+      <guid isPermaLink="true">https://alexanderdaly.github.io/posts/gundam-funnels-defensive-drones.html</guid>
+      <pubDate>Fri, 29 May 2026 12:00:00 GMT</pubDate>
+      <category>Speculative engineering</category>
+      <description>Why Gundam’s funnels make far more sense as a distributed network of defensive interceptor drones than as tiny attack craft, with the orbital physics, laser budgets, and a live simulation to back it up.</description>
+    </item>
+    <item>
+      <title>Elegy for a Broken Build</title>
+      <link>https://alexanderdaly.github.io/posts/elegy-for-a-broken-build.html</link>
+      <guid isPermaLink="true">https://alexanderdaly.github.io/posts/elegy-for-a-broken-build.html</guid>
+      <pubDate>Fri, 29 May 2026 11:00:00 GMT</pubDate>
+      <category>Digital poetry</category>
+      <description>A poem about a failing CI pipeline, variables that elope, and committing anyway.</description>
+    </item>
+  </channel>
+</rss>

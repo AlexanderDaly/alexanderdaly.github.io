@@ -1,111 +1,102 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/svg+xml" href="./svg/Spy-06.svg">
-    <link rel="preconnect" href="https://rsms.me">
-    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
-    <title>Blog - Alexander Daly</title>
-    <meta name="description" content="Research updates and field notes by Alexander Daly, including NeuroFHE Relay and the ENER patent draft.">
-    <link rel="stylesheet" href="./css/style.css">
-<link rel="stylesheet" href="./css/field-notes.css">
-<script defer src="./js/field-notes.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing — Alexander Daly</title>
+<meta name="description" content="Research updates, essays with live models inside, and the occasional poem. Notes from the process by Alexander Daly.">
+<meta name="author" content="Alexander Daly">
+<meta name="theme-color" content="#10120f">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://alexanderdaly.github.io/blog.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Alexander Daly">
+<meta property="og:title" content="Writing — Alexander Daly">
+<meta property="og:description" content="Research updates, essays with live models inside, and the occasional poem. Notes from the process by Alexander Daly.">
+<meta property="og:url" content="https://alexanderdaly.github.io/blog.html">
+<meta property="og:image" content="https://alexanderdaly.github.io/og/writing.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@0xHondo">
+<meta name="twitter:creator" content="@0xHondo">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="Alexander Daly: Writing" href="/feed.xml">
+<link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/site.css">
+<script>document.documentElement.className='js'</script>
+<script defer src="/js/site.js"></script>
+<script defer src="/js/plates.js"></script>
+<script defer src="/js/cloud-chamber.js"></script>
 </head>
+<body data-nav="writing">
+<!-- chrome:header -->
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-head">
+<a class="brand" href="/" aria-label="Alexander Daly, home"><span class="brand-mark" aria-hidden="true">ad.</span><span class="brand-name">Alexander Daly</span></a>
+<nav class="site-nav" aria-label="Main"><a href="/work.html"><i>01</i>Work</a><a href="/projects.html"><i>02</i>Experiments</a><a href="/blog.html" aria-current="page"><i>03</i>Writing</a><a href="/about.html"><i>04</i>About</a></nav>
+<div class="head-tools"><a class="head-x" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">@0xHondo</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
+</header>
+<!-- /chrome:header -->
+<main id="main">
+<section class="page-head chamber-hero" aria-labelledby="writing-title">
+<div class="page-head-bg"><canvas id="cloud-chamber-canvas" role="img" aria-label="A simulated cloud chamber animation. Luminous pale streaks drift across a dark vapor-filled chamber: long thin muon-like tracks, shorter curling beta-like tracks, short dense alpha-like bursts, and rare branching shower events. This is an educational visual model, not live detector data."></canvas></div>
+<div class="wrap">
+<span class="eyebrow"><b>03</b> Thinking out loud</span>
+<h1 id="writing-title"><span class="reveal-line"><span>Notes from</span></span> <span class="reveal-line"><span style="--d:.08s"><em>the process.</em></span></span></h1>
+<p class="lede reveal" style="--d:.2s">Research updates, working prototypes, and ideas taking shape. Some of them come with live models you can poke.</p>
+<div class="chamber-note"><span>Fig. 03 — Simulated cloud chamber. A visual model, not live detector data.</span><span data-motion-only>Click anywhere to fire a particle shower</span><span data-calm-only>Still frame. Reduced motion is on.</span><a href="/projects.html#chamber">About this model <span class="arr"></span></a></div>
+</div>
+</section>
 
-<body><a class="skip-link" href="#main">Skip to content</a>
-    <div class="container">
-        <header>
-            <a href="/" class="logo"><span class="monogram">ad.</span> Alexander Daly</a>
-            <nav aria-label="Main navigation">
-                <a href="./projects.html">Experiments</a>
-                <a href="./blog.html" class="active">Writing</a>
-                <a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X ↗</a>
-            </nav>
-        </header>
-
-        <main id="main">
-            <section class="hero">
-                <span class="eyebrow">02 / Thinking out loud</span><h1>Notes from<br><em>the process.</em></h1>
-                <p class="subtitle">Research updates, working prototypes, and ideas taking shape. Latest: NeuroFHE Relay and the ENER patent draft.</p>
-            </section>
-
-            <section aria-label="Latest research update">
-                <a href="./posts/neurofhe-ener-progress.html" class="card">
-                    <div class="card-meta">Latest field note &middot; September 6, 2026 &middot; ~5 min</div>
-                    <h2 class="card-title">NeuroFHE &amp; ENER: From Idea to Reference Design</h2>
-                    <p class="card-excerpt">Encrypted neural computation, an FPGA reference design, and the ENER patent draft. What we have built, what the verification shows, and what still needs testing.</p>
-                    <span class="card-link">Read the progress update &rarr;</span>
-                </a>
-            </section>
-
-            <section class="cloud-chamber-demo" aria-labelledby="cloud-chamber-title">
-                <div class="cloud-chamber-copy">
-                    <p class="eyebrow">Fundamental particle physics</p>
-                    <h2 id="cloud-chamber-title">Invisible Particle Rain</h2>
-                    <p>A simulated cloud chamber: charged particles leave ionization trails through
-                        supersaturated vapor. The tracks below are a visual model, not live detector data.</p>
-                    <p>Cloud chambers make the invisible briefly visible. In the
-                        real instrument, ionizing particles seed condensation trails through supersaturated
-                        vapor. This ambient model recreates the visual language of those tracks: long
-                        muon-like streaks, short dense alpha-like bursts, and occasional branching events.</p>
-                    <span class="cloud-chamber-note">Simulated educational model &mdash; not live detector data. Click the chamber to fire your own particle shower.</span>
-                </div>
-                <div class="cloud-chamber-frame">
-                    <canvas id="cloud-chamber-canvas"
-                        role="img"
-                        aria-label="A simulated cloud chamber animation. Luminous blue-white streaks drift across a dark vapor-filled chamber: long thin muon-like tracks, shorter wandering beta-like tracks, short dense alpha-like bursts, and rare branching shower events. This is an educational visual model, not live detector data."></canvas>
-                    <div class="cloud-chamber-overlay" aria-hidden="true">
-                        <div class="live"><span class="dot"></span>Simulated &middot; not live detection</div>
-                        <div class="status-strip">
-                            <span>ambient ionization model</span>
-                            <span>track persistence: simulated</span>
-                            <span>local observable analogue</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section class="grid">
-                <a href="./posts/transition-rules-measure-constructors.html" class="card">
-                    <div class="card-meta">Mathematical Physics &middot; June 2026 &middot; ~15 min</div>
-                    <h2 class="card-title">Transition Rules as Measure Constructors</h2>
-                    <p class="card-excerpt">One equation &mdash; &pi;(d&Psi;) = Z&#8315;&sup1;e&#8315;&#119964;
-                        &mu;&#8320;(d&Psi;) &mdash; organizes Metropolis-Hastings, Langevin dynamics, Riemannian
-                        samplers, lattice field theory, and stochastic quantization. With four live samplers you can
-                        poke, including a running 2D lattice &phi;&#8308; simulation.</p>
-                    <span class="card-link">Read Post &rarr;</span>
-                </a>
-
-                <a href="./posts/gundam-funnels-defensive-drones.html" class="card">
-                    <div class="card-meta">Speculative Engineering &middot; May 2026 &middot; ~11 min</div>
-                    <h2 class="card-title">Gundam's Funnels Make More Sense as Defensive Drones</h2>
-                    <p class="card-excerpt">Anime's flashiest weapon is far more plausible as a distributed cloud of
-                        autonomous interceptors&mdash;sensors, lasers, and self-organizing coordination. Now with the
-                        orbital physics, laser dwell-time budgets, and a live model you can poke.</p>
-                    <span class="card-link">Read Post &rarr;</span>
-                </a>
-
-                <a href="./posts/elegy-for-a-broken-build.html" class="card">
-                    <div class="card-meta">Digital Poetry</div>
-                    <h2 class="card-title">Elegy for a Broken Build</h2>
-                    <p class="card-excerpt">A meditation on the developer's journey through digital purgatory, told in
-                        verse from the depths of a failing CI pipeline.</p>
-                    <span class="card-link">Read Post &rarr;</span>
-                </a>
-            </section>
-        </main>
-
-        <footer>
-            <div class="copyright">&copy; 2026 Alexander Daly</div>
-            <div class="social-links">
-                <a href="https://github.com/alexanderdaly" target="_blank" rel="noopener noreferrer">GitHub</a>
-                <a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X ↗</a>
-            </div>
-        </footer>
-    </div>
-    <script defer src="./js/cloud-chamber.js"></script>
+<section class="sec sec--tight" aria-label="All notes">
+<div class="wrap">
+<div class="post-list">
+<a class="post-item reveal" href="/posts/neurofhe-ener-progress.html">
+<div class="plate"><canvas data-plate="relay" data-seed="neurofhe-ener-progress" aria-hidden="true"></canvas><span class="plate-label">Note 01 · Latest</span></div>
+<div class="post-item-body"><span class="meta"><b>Research update</b> · <time datetime="2026-09-06">September 6, 2026</time> · 5 min</span><h2>NeuroFHE &amp; ENER: from idea to <em>reference design</em></h2><p>Encrypted neural computation, an FPGA reference design, and the ENER patent draft. What has been built, what the verification shows, and what still needs testing.</p><span class="link">Read the progress update <span class="arr"></span></span></div>
+</a>
+<a class="post-item reveal" href="/posts/transition-rules-measure-constructors.html">
+<div class="plate"><canvas data-plate="measure" data-seed="transition-rules-measure-constructors" aria-hidden="true"></canvas><span class="plate-label">Note 02 · Four live samplers inside</span></div>
+<div class="post-item-body"><span class="meta"><b>Mathematical physics</b> · <time datetime="2026-06">June 2026</time> · 15 min</span><h2>Transition rules as <em>measure constructors</em></h2><p>One equation, π(dΨ) = Z⁻¹e⁻𝒜 μ₀(dΨ), organizes Metropolis-Hastings, Langevin dynamics, Riemannian samplers, lattice field theory, and stochastic quantization. With four live samplers you can poke, including a running 2D lattice φ⁴ simulation.</p><span class="link">Read the essay <span class="arr"></span></span></div>
+</a>
+<a class="post-item reveal" href="/posts/gundam-funnels-defensive-drones.html">
+<div class="plate"><canvas data-plate="funnels" data-seed="gundam-funnels-defensive-drones" aria-hidden="true"></canvas><span class="plate-label">Note 03 · Live model inside</span></div>
+<div class="post-item-body"><span class="meta"><b>Speculative engineering</b> · <time datetime="2026-05">May 2026</time> · 11 min</span><h2>Gundam’s funnels make more sense as <em>defensive drones</em></h2><p>Anime’s flashiest weapon is far more plausible as a distributed cloud of autonomous interceptors: sensors, lasers, and self-organizing coordination. With the orbital physics, laser dwell-time budgets, and a live model you can poke.</p><span class="link">Read the essay <span class="arr"></span></span></div>
+</a>
+<a class="post-item reveal" href="/posts/elegy-for-a-broken-build.html">
+<div class="plate"><canvas data-plate="elegy" data-seed="elegy-for-a-broken-build" aria-hidden="true"></canvas><span class="plate-label">Note 04 · Verse</span></div>
+<div class="post-item-body"><span class="meta"><b>Digital poetry</b> · 2 min</span><h2>Elegy for a <em>broken build</em></h2><p>A meditation on the developer’s journey through digital purgatory, told in verse from the depths of a failing CI pipeline.</p><span class="link">Read the poem <span class="arr"></span></span></div>
+</a>
+</div>
+<div class="feed-strip"><p>New notes land in the <a class="text-btn" href="/feed.xml">RSS feed</a> and on <a class="text-btn" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X</a> first.</p></div>
+</div>
+</section>
+</main>
+<!-- chrome:footer -->
+<footer class="site-foot">
+<div class="wrap">
+<div class="foot-grid">
+<div><p class="foot-lede">Simple rules. Complex <em>possibilities.</em></p><p class="foot-note" style="margin-top:18px">Plain HTML, CSS and JavaScript. No frameworks, no trackers, no build step.</p></div>
+<div><h2>Site</h2><ul><li><a href="/work.html">Work</a></li><li><a href="/projects.html">Experiments</a></li><li><a href="/blog.html">Writing</a></li><li><a href="/about.html">About</a></li><li><a href="/feed.xml">RSS feed</a></li></ul></div>
+<div><h2>Elsewhere</h2><ul><li><a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X / @0xHondo</a></li><li><a href="https://github.com/AlexanderDaly" target="_blank" rel="noopener noreferrer">GitHub</a></li></ul></div>
+<div><h2>This universe</h2><button class="foot-seed" type="button" data-reroll title="Reroll the universe"><span data-seed-label>loading</span><span class="ico-roll" aria-hidden="true"></span></button><p class="foot-note">Every drawing on this site grows from that seed. Reroll it, or <button class="text-btn" type="button" data-copy-universe>copy a link</button> that rebuilds this exact one.</p></div>
+</div>
+<span class="foot-word" aria-hidden="true">Alexander Daly</span>
+</div>
+<div class="foot-base-wrap"><div class="wrap"><div class="foot-base"><span>&copy; 2026 Alexander Daly</span><span>Systems. Simulations. Worlds.</span><span>Press <kbd>~</kbd> for the console</span></div></div></div>
+</footer>
+<!-- /chrome:footer -->
+<!-- chrome:statusbar -->
+<div class="statusbar" role="group" aria-label="Site status">
+<i class="sb-progress" aria-hidden="true"></i>
+<button class="sb-seed" type="button" data-reroll title="Reroll the universe"><span class="dot"></span>Universe <b data-seed-label>loading</b><span class="ico-roll" aria-hidden="true"></span></button>
+<span class="sb-info"><span id="sb-info">Writing / four notes / click the chamber</span></span>
+<span class="sb-pos" id="sb-pos" aria-hidden="true">X 0000 · Y 00000</span>
+<button class="sb-console" type="button" data-console aria-expanded="false" aria-controls="site-console" title="Open the console"><span class="sb-key" aria-hidden="true">~</span>Console</button>
+</div>
+<!-- /chrome:statusbar -->
 </body>
-
 </html>
