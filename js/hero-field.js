@@ -790,7 +790,9 @@ void main() {
     if (paused) developStill(0);
     else {
       syncHeadline();
-      if (!running) renderFrame(0);
+      // Drawn at once even while the field is running. The new buffers start out empty, and
+      // a save that lands before the next frame would otherwise get a picture with nothing in it.
+      renderFrame(0);
     }
   }
 
@@ -1066,6 +1068,10 @@ void main() {
         quality *= 0.8;
         slowSeconds = 0;
         try { allocateGlow(); } catch (error) { fallBack(error && error.message); return; }
+        // The smaller buffers start out empty, and so does the resized canvas. Draw the field
+        // into them now: a pause or a save that lands before the next frame then finds the
+        // particles there, where it used to find a blank.
+        renderFrame(0);
       }
     }
     raf = requestAnimationFrame(tick);

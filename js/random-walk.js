@@ -28,6 +28,7 @@
         seed: document.getElementById('rw-seed'),
         status: document.getElementById('rw-status'),
         live: document.querySelector('.random-walk-live'),
+        stats: document.querySelector('[data-lab="random-walk"] .lab-stats'),
         steps: document.getElementById('rw-steps'),
         mean: document.getElementById('rw-mean'),
         rms: document.getElementById('rw-rms'),
@@ -320,9 +321,15 @@
         drawVignette();
     }
 
+    // Writes text only where it differs. A readout that has not changed is left alone, so
+    // a live region is never handed the same words twice.
+    function setText(el, text) {
+        if (el && el.textContent !== text) el.textContent = text;
+    }
+
     function updateReadouts() {
-        if (ui.walkersValue) ui.walkersValue.textContent = String(clamp(num(ui.walkers, 12), 1, 64));
-        if (ui.speedValue) ui.speedValue.textContent = String(clamp(num(ui.speed, 12), 1, 36));
+        setText(ui.walkersValue, String(clamp(num(ui.walkers, 12), 1, 64)));
+        setText(ui.speedValue, String(clamp(num(ui.speed, 12), 1, 36)));
 
         let sum = 0;
         let sumSq = 0;
@@ -332,13 +339,17 @@
             sumSq += r2;
         }
         const count = Math.max(1, walkers.length);
-        if (ui.steps) ui.steps.textContent = String(stepCount);
-        if (ui.mean) ui.mean.textContent = fmt(sum / count);
-        if (ui.rms) ui.rms.textContent = fmt(Math.sqrt(sumSq / count));
-        if (ui.expected) ui.expected.textContent = fmt(Math.sqrt(stepCount));
-        if (ui.status) ui.status.textContent = running ? 'Running' : 'Idle';
-        if (ui.toggle) ui.toggle.textContent = running ? 'Pause' : 'Start';
+        setText(ui.steps, String(stepCount));
+        setText(ui.mean, fmt(sum / count));
+        setText(ui.rms, fmt(Math.sqrt(sumSq / count)));
+        setText(ui.expected, fmt(Math.sqrt(stepCount)));
+        setText(ui.status, running ? 'Running' : 'Idle');
+        setText(ui.toggle, running ? 'Pause' : 'Start');
         if (ui.live) ui.live.classList.toggle('is-running', running && visible);
+        // The readouts are a live region only while the lab is idle, when every change
+        // is one the visitor made. While it plays they change on every frame.
+        const announce = running ? 'off' : 'polite';
+        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
     }
 
     function tick() {
@@ -508,6 +519,7 @@
         seed: document.getElementById('vw-seed'),
         status: document.getElementById('vw-status'),
         live: document.querySelector('.vector-walk-live'),
+        stats: document.querySelector('[data-lab="vector-walk"] .lab-stats'),
         equation: document.getElementById('vw-equation'),
         steps: document.getElementById('vw-steps'),
         x: document.getElementById('vw-x'),
@@ -891,24 +903,34 @@
         drawVignette();
     }
 
+    // Writes text only where it differs. A readout that has not changed is left alone, so
+    // a live region is never handed the same words twice.
+    function setText(el, text) {
+        if (el && el.textContent !== text) el.textContent = text;
+    }
+
     function updateReadouts() {
         const drift = driftStrength();
         const noise = noiseStrength();
         const mag = Math.hypot(point.x, point.y);
         const heading = stepCount ? Math.atan2(point.y, point.x) * 180 / Math.PI : 0;
-        if (ui.driftValue) ui.driftValue.textContent = fmtUnit(drift);
-        if (ui.noiseValue) ui.noiseValue.textContent = fmtUnit(noise);
-        if (ui.speedValue) ui.speedValue.textContent = String(clamp(num(ui.speed, 8), 1, 28));
-        if (ui.equation) ui.equation.textContent = 'step = (' + fmtUnit(drift) + ', 0) + random vector';
-        if (ui.steps) ui.steps.textContent = String(stepCount);
-        if (ui.x) ui.x.textContent = fmt(point.x);
-        if (ui.y) ui.y.textContent = fmt(point.y);
-        if (ui.resultant) ui.resultant.textContent = fmt(mag);
-        if (ui.lastVector) ui.lastVector.textContent = fmt(lastStep.x) + ', ' + fmt(lastStep.y);
-        if (ui.heading) ui.heading.textContent = Math.round(heading) + ' deg';
-        if (ui.status) ui.status.textContent = running ? 'Running' : 'Idle';
-        if (ui.toggle) ui.toggle.textContent = running ? 'Pause' : 'Start';
+        setText(ui.driftValue, fmtUnit(drift));
+        setText(ui.noiseValue, fmtUnit(noise));
+        setText(ui.speedValue, String(clamp(num(ui.speed, 8), 1, 28)));
+        setText(ui.equation, 'step = (' + fmtUnit(drift) + ', 0) + random vector');
+        setText(ui.steps, String(stepCount));
+        setText(ui.x, fmt(point.x));
+        setText(ui.y, fmt(point.y));
+        setText(ui.resultant, fmt(mag));
+        setText(ui.lastVector, fmt(lastStep.x) + ', ' + fmt(lastStep.y));
+        setText(ui.heading, Math.round(heading) + ' deg');
+        setText(ui.status, running ? 'Running' : 'Idle');
+        setText(ui.toggle, running ? 'Pause' : 'Start');
         if (ui.live) ui.live.classList.toggle('is-running', running && visible);
+        // The readouts are a live region only while the lab is idle, when every change
+        // is one the visitor made. While it plays they change on every frame.
+        const announce = running ? 'off' : 'polite';
+        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
     }
 
     function tick() {
@@ -1070,6 +1092,7 @@
         seed: document.getElementById('bw-seed'),
         status: document.getElementById('bw-status'),
         live: document.querySelector('.biased-walk-live'),
+        stats: document.querySelector('[data-lab="biased-walk"] .lab-stats'),
         equation: document.getElementById('bw-equation'),
         steps: document.getElementById('bw-steps'),
         x: document.getElementById('bw-x'),
@@ -1424,21 +1447,31 @@
         drawVignette();
     }
 
+    // Writes text only where it differs. A readout that has not changed is left alone, so
+    // a live region is never handed the same words twice.
+    function setText(el, text) {
+        if (el && el.textContent !== text) el.textContent = text;
+    }
+
     function updateReadouts() {
         const east = rightProbability();
         const side = sideProbability();
         const expectedX = driftPerStep() * stepCount;
 
-        if (ui.biasValue) ui.biasValue.textContent = fmtProb(east);
-        if (ui.speedValue) ui.speedValue.textContent = String(clamp(num(ui.speed, 10), 1, 32));
-        if (ui.equation) ui.equation.textContent = 'P(E) = ' + fmtProb(east) + '; P(N,S,W) = ' + fmtProb(side);
-        if (ui.steps) ui.steps.textContent = String(stepCount);
-        if (ui.x) ui.x.textContent = String(walker.x);
-        if (ui.y) ui.y.textContent = String(walker.y);
-        if (ui.expectedX) ui.expectedX.textContent = fmt(expectedX);
-        if (ui.status) ui.status.textContent = running ? 'Running' : 'Idle';
-        if (ui.toggle) ui.toggle.textContent = running ? 'Pause' : 'Start';
+        setText(ui.biasValue, fmtProb(east));
+        setText(ui.speedValue, String(clamp(num(ui.speed, 10), 1, 32)));
+        setText(ui.equation, 'P(E) = ' + fmtProb(east) + '; P(N,S,W) = ' + fmtProb(side));
+        setText(ui.steps, String(stepCount));
+        setText(ui.x, String(walker.x));
+        setText(ui.y, String(walker.y));
+        setText(ui.expectedX, fmt(expectedX));
+        setText(ui.status, running ? 'Running' : 'Idle');
+        setText(ui.toggle, running ? 'Pause' : 'Start');
         if (ui.live) ui.live.classList.toggle('is-running', running && visible);
+        // The readouts are a live region only while the lab is idle, when every change
+        // is one the visitor made. While it plays they change on every frame.
+        const announce = running ? 'off' : 'polite';
+        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
     }
 
     function tick() {

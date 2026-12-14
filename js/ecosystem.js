@@ -27,6 +27,7 @@
         seed: document.getElementById('eco-seed'),
         status: document.getElementById('eco-status'),
         live: document.querySelector('.ecosystem-live'),
+        stats: document.querySelector('[data-lab="ecosystem"] .lab-stats'),
         bugState: document.getElementById('eco-bug-state'),
         wind: document.getElementById('eco-wind'),
         leafSpin: document.getElementById('eco-leaf-spin'),
@@ -724,16 +725,26 @@
         drawVignette();
     }
 
+    // Writes text only where it differs. A readout that has not changed is left alone, so
+    // a live region is never handed the same words twice.
+    function setText(el, text) {
+        if (el && el.textContent !== text) el.textContent = text;
+    }
+
     function updateReadouts() {
-        if (ui.nervesValue) ui.nervesValue.textContent = String(clamp(num(ui.nerves, 72), 10, 95));
-        if (ui.chaosValue) ui.chaosValue.textContent = String(clamp(num(ui.chaos, 58), 5, 95));
-        if (ui.bugState) ui.bugState.textContent = bug ? bug.state : 'Hunting';
-        if (ui.wind) ui.wind.textContent = fmt(windPower);
-        if (ui.leafSpin) ui.leafSpin.textContent = leaf ? fmt(Math.abs(leaf.av)) : '0.00';
-        if (ui.startles) ui.startles.textContent = String(startleCount);
-        if (ui.status) ui.status.textContent = running ? 'Running' : 'Idle';
-        if (ui.toggle) ui.toggle.textContent = running ? 'Pause' : 'Start';
+        setText(ui.nervesValue, String(clamp(num(ui.nerves, 72), 10, 95)));
+        setText(ui.chaosValue, String(clamp(num(ui.chaos, 58), 5, 95)));
+        setText(ui.bugState, bug ? bug.state : 'Hunting');
+        setText(ui.wind, fmt(windPower));
+        setText(ui.leafSpin, leaf ? fmt(Math.abs(leaf.av)) : '0.00');
+        setText(ui.startles, String(startleCount));
+        setText(ui.status, running ? 'Running' : 'Idle');
+        setText(ui.toggle, running ? 'Pause' : 'Start');
         if (ui.live) ui.live.classList.toggle('is-running', running && visible);
+        // The readouts are a live region only while the lab is idle, when every change
+        // is one the visitor made. While it plays they change on every frame.
+        const announce = running ? 'off' : 'polite';
+        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
     }
 
     function tick(now) {
