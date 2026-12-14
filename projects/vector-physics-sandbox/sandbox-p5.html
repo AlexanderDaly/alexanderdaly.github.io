@@ -9,8 +9,8 @@
         onerror="window.__p5Failed = true;"></script>
     <style>
         :root {
-            --bg: #03050a;
-            --ink: #e9eee6;
+            --bg: #0a0c09;
+            --ink: #f1f2e9;
         }
 
         * {
@@ -49,23 +49,23 @@
             text-align: center;
             font-size: 0.82rem;
             letter-spacing: 0.6px;
-            color: rgba(206, 164, 74, 0.92);
+            color: rgba(166, 186, 120, 0.92);
             background: var(--bg);
             transition: opacity 0.4s ease;
         }
 
         #boot.is-error {
-            color: rgba(233, 238, 230, 0.86);
+            color: rgba(241, 242, 233, 0.86);
         }
 
         #boot .boot-sub {
             max-width: 30ch;
             font-size: 0.72rem;
-            color: rgba(233, 238, 230, 0.55);
+            color: rgba(241, 242, 233, 0.55);
         }
 
         #boot a {
-            color: rgba(96, 245, 190, 0.92);
+            color: rgba(156, 211, 190, 0.92);
         }
     </style>
 </head>
@@ -103,21 +103,21 @@
         const FIELD_MIN = 0.15;         // weakest peak acceleration (slider left)
         const FIELD_MAX = 1.4;          // strongest peak acceleration (slider right)
 
-        const BG = [3, 5, 10];
-        const GOLD = [206, 164, 74];
-        const INK = [233, 238, 230];
-        const BODY_CORE = [118, 226, 255];
-        const BODY_ALT = [111, 241, 187];
-        const PANEL = [5, 8, 13];
+        const BG = [10, 12, 9];
+        const GOLD = [166, 186, 120];
+        const INK = [241, 242, 233];
+        const BODY_CORE = [210, 247, 104];
+        const BODY_ALT = [156, 211, 190];
+        const PANEL = [14, 17, 12];
         const FORCE_COLORS = {
-            weight: [124, 177, 255],
-            wind: [105, 238, 196],
-            drag: [197, 146, 255],
-            friction: [255, 189, 96],
-            attraction: [255, 102, 124],
-            cursor: [255, 96, 200],
-            net: [246, 244, 214],
-            velocity: [125, 230, 255]
+            weight: [226, 214, 150],
+            wind: [156, 211, 190],
+            drag: [170, 180, 150],
+            friction: [214, 180, 120],
+            attraction: [230, 140, 120],
+            cursor: [156, 211, 190],
+            net: [241, 242, 233],
+            velocity: [183, 223, 94]
         };
 
         const SCENES = [
@@ -265,7 +265,7 @@
                     const tangent = createVector(-sin(a), cos(a));
                     const speed = sqrt(max(0.01, G * host.mass / max(r + EPS * 0.45, 1))) * random(0.72, 1.18);
                     const mass = random(1.4, 5.2);
-                    this.bodies.push(new Body(pos.x, pos.y, mass, tangent.mult(speed), [123, 229, 255]));
+                    this.bodies.push(new Body(pos.x, pos.y, mass, tangent.mult(speed), [210, 247, 104]));
                 }
             }
 
@@ -273,8 +273,8 @@
                 this.useGravity = true;
                 const x = width * 0.44;
                 const y = height * 0.08;
-                this.bodies.push(new Body(x - 34, y, 9, createVector(0, 0), [118, 226, 255]));
-                this.bodies.push(new Body(x + 34, y, 81, createVector(0, 0), [255, 207, 122]));
+                this.bodies.push(new Body(x - 34, y, 9, createVector(0, 0), [210, 247, 104]));
+                this.bodies.push(new Body(x + 34, y, 81, createVector(0, 0), [226, 214, 150]));
                 this.zones.push(new Zone('wind', width * 0.08, height * 0.20, width * 0.66, height * 0.14));
                 this.zones.push(new Zone('drag', width * 0.18, height * 0.43, width * 0.64, height * 0.19));
                 this.zones.push(new Zone('friction', width * 0.10, height * 0.76, width * 0.76, height * 0.11));
@@ -286,7 +286,7 @@
                         random(height * 0.02, height * 0.16),
                         mass,
                         createVector(random(-0.35, 0.35), random(-0.1, 0.4)),
-                        [96, 245, 190]
+                        [156, 211, 190]
                     );
                     this.bodies.push(body);
                 }

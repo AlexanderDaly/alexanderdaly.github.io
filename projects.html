@@ -1,494 +1,210 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="icon" type="image/svg+xml" href="./svg/Spy-05.svg">
-    <link rel="preconnect" href="https://rsms.me">
-    <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
-    <title>Projects - Alexander Daly</title>
-    <link rel="stylesheet" href="./css/style.css">
-<link rel="stylesheet" href="./css/field-notes.css">
-<script defer src="./js/field-notes.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experiments — Alexander Daly</title>
+<meta name="description" content="Five live experiments by Alexander Daly: random walks, a WebGPU force field, an ecosystem drift model, a uniform sampler and a simulated cloud chamber. The seeded ones can be shared as a link to the exact run.">
+<meta name="author" content="Alexander Daly">
+<meta name="theme-color" content="#10120f">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://alexanderdaly.github.io/projects.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Alexander Daly">
+<meta property="og:title" content="Experiments — Alexander Daly">
+<meta property="og:description" content="Five live experiments by Alexander Daly: random walks, a WebGPU force field, an ecosystem drift model, a uniform sampler and a simulated cloud chamber. The seeded ones can be shared as a link to the exact run.">
+<meta property="og:url" content="https://alexanderdaly.github.io/projects.html">
+<meta property="og:image" content="https://alexanderdaly.github.io/og/experiments.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@0xHondo">
+<meta name="twitter:creator" content="@0xHondo">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="Alexander Daly: Writing" href="/feed.xml">
+<link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/labs.css">
+<script>document.documentElement.className='js'</script>
+<script defer src="/js/site.js"></script>
+<script defer src="/js/plates.js"></script>
+<script defer src="/js/lab-share.js"></script>
+<script defer src="/js/projects-organizer.js"></script>
+<script defer src="/js/random-walk.js"></script>
+<script defer src="/js/ecosystem.js"></script>
+<script defer src="/js/uniform-distribution.js"></script>
+<script defer src="/js/cloud-chamber.js"></script>
 </head>
+<body data-nav="lab">
+<!-- chrome:header -->
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-head">
+<a class="brand" href="/" aria-label="Alexander Daly, home"><span class="brand-mark" aria-hidden="true">ad.</span><span class="brand-name">Alexander Daly</span></a>
+<nav class="site-nav" aria-label="Main"><a href="/work.html"><i>01</i>Work</a><a href="/projects.html" aria-current="page"><i>02</i>Experiments</a><a href="/blog.html"><i>03</i>Writing</a><a href="/about.html"><i>04</i>About</a></nav>
+<div class="head-tools"><a class="head-x" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">@0xHondo</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
+</header>
+<!-- /chrome:header -->
+<main id="main">
+<section class="page-head">
+<div class="wrap">
+<span class="eyebrow"><b>02</b> The laboratory</span>
+<h1><span class="reveal-line"><span>The experiment</span></span> <span class="reveal-line"><span style="--d:.08s"><em>index.</em></span></span></h1>
+<div class="page-head-row"><p class="lede reveal" style="--d:.2s">Five ways to explore the rules behind the patterns. Everything runs live. The walks, the ecosystem and the sampler are seeded, so any run of those can be shared with a link.</p></div>
+</div>
+</section>
 
-<body><a class="skip-link" href="#main">Skip to content</a>
-    <div class="container">
-        <header>
-            <a href="/" class="logo"><span class="monogram">ad.</span> Alexander Daly</a>
-            <nav aria-label="Main navigation">
-                <a href="./projects.html" class="active">Experiments</a>
-                <a href="./blog.html">Writing</a>
-                <a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X ↗</a>
-            </nav>
-        </header>
+<section class="lab-rack" aria-labelledby="rack-title">
+<div class="wrap">
+<h2 class="sr-only" id="rack-title">Choose an experiment</h2>
+<div class="project-switcher lab-tabs" role="tablist" aria-label="Experiments">
+<button class="project-switch lab-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="project-random-walk" id="project-tab-random-walk" data-project-target="random-walk"><span class="lab-tab-n">01</span><span class="lab-tab-title">Random Walk Lab</span><span class="lab-tab-meta">Probability</span></button>
+<button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-vectors" id="project-tab-vectors" data-project-target="vectors"><span class="lab-tab-n">02</span><span class="lab-tab-title">GPU Force Field</span><span class="lab-tab-meta">WebGPU</span></button>
+<button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-ecosystem" id="project-tab-ecosystem" data-project-target="ecosystem"><span class="lab-tab-n">03</span><span class="lab-tab-title">Ecosystem Drift Lab</span><span class="lab-tab-meta">Motion</span></button>
+<button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-uniform" id="project-tab-uniform" data-project-target="uniform"><span class="lab-tab-n">04</span><span class="lab-tab-title">Uniform Distribution Lab</span><span class="lab-tab-meta">Sampling</span></button>
+<button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-chamber" id="project-tab-chamber" data-project-target="chamber"><span class="lab-tab-n">05</span><span class="lab-tab-title">Cloud Chamber</span><span class="lab-tab-meta">Particle physics</span></button>
+</div>
+</div>
+</section>
 
-        <main id="main">
-            <section class="projects-browser" aria-labelledby="projects-browser-title">
-                <div class="projects-browser-copy">
-                    <div class="article-meta">01 / The Laboratory</div>
-                    <h1 id="projects-browser-title">The experiment index.</h1>
-                    <p class="subtitle">Four ways to explore the rules behind the patterns. Pick an experiment and make it your own.</p>
-                </div>
+<section class="project-panel lab-panel is-active" id="project-random-walk" data-project-panel="random-walk" role="tabpanel" aria-labelledby="project-tab-random-walk">
+<div class="wrap">
+<header class="lab-intro"><div><span class="eyebrow">Experiment 01 · Probability</span><h2 id="random-walk-title">Traditional random walk</h2></div><p>Unbiased two-dimensional lattice walks, generated from a seed and rendered as a live path ensemble.</p></header>
+<div class="lab" data-lab="random-walk">
+<div class="lab-frame">
+<canvas id="random-walk-canvas" role="img" aria-label="A live visualization of two-dimensional unbiased random walks on a lattice."></canvas>
+<div class="lab-overlay" aria-hidden="true"><div class="lab-live random-walk-live"><span class="dot"></span><span id="rw-status">Idle</span></div><div class="lab-eq">P(N,E,S,W) = 0.25</div></div>
+</div>
+<aside class="lab-side" aria-label="Random walk controls">
+<div class="lab-actions"><button class="lab-btn primary" type="button" id="rw-toggle">Start</button><button class="lab-btn" type="button" id="rw-step">Step</button><button class="lab-btn" type="button" id="rw-reset">Reset</button></div>
+<label class="lab-control" for="rw-walkers"><span>Walkers <output id="rw-walkers-value" for="rw-walkers">12</output></span><input id="rw-walkers" type="range" min="1" max="64" value="12"></label>
+<label class="lab-control" for="rw-speed"><span>Steps/frame <output id="rw-speed-value" for="rw-speed">12</output></span><input id="rw-speed" type="range" min="1" max="36" value="12"></label>
+<label class="lab-control" for="rw-seed"><span>Seed</span><input id="rw-seed" type="text" value="daly-2026" maxlength="32" spellcheck="false" autocomplete="off"></label>
+<div class="lab-actions"><button class="lab-btn" type="button" id="rw-reroll">New seed</button><button class="lab-btn" type="button" data-lab-link>Copy link to this run</button><button class="lab-btn" type="button" data-lab-save>Save image</button></div>
+<div class="lab-stats" aria-live="polite"><div class="lab-stat"><span class="lab-stat-value" id="rw-steps">0</span><span class="lab-stat-label">steps</span></div><div class="lab-stat"><span class="lab-stat-value" id="rw-mean">0.0</span><span class="lab-stat-label">mean radius</span></div><div class="lab-stat"><span class="lab-stat-value" id="rw-rms">0.0</span><span class="lab-stat-label">RMS radius</span></div><div class="lab-stat"><span class="lab-stat-value" id="rw-expected">0.0</span><span class="lab-stat-label">sqrt(steps)</span></div></div>
+</aside>
+</div>
+<header class="lab-intro lab-intro--sub"><div><span class="eyebrow">Variation</span><h3 id="biased-walk-title">A walker that tends to move right</h3></div><p>One lattice walker keeps the same north, south and west alternatives, but gives east a larger share of the probability mass.</p></header>
+<div class="lab" data-lab="biased-walk">
+<div class="lab-frame">
+<canvas id="biased-walk-canvas" role="img" aria-label="A live visualization of a two-dimensional random walker with a rightward bias."></canvas>
+<div class="lab-overlay" aria-hidden="true"><div class="lab-live biased-walk-live"><span class="dot"></span><span id="bw-status">Idle</span></div><div class="lab-eq" id="bw-equation">P(E) = 0.55; P(N,S,W) = 0.15</div></div>
+</div>
+<aside class="lab-side" aria-label="Right-biased random walk controls">
+<div class="lab-actions"><button class="lab-btn primary" type="button" id="bw-toggle">Start</button><button class="lab-btn" type="button" id="bw-step">Step</button><button class="lab-btn" type="button" id="bw-reset">Reset</button></div>
+<label class="lab-control" for="bw-bias"><span>Right probability <output id="bw-bias-value" for="bw-bias">0.55</output></span><input id="bw-bias" type="range" min="26" max="85" value="55"></label>
+<label class="lab-control" for="bw-speed"><span>Steps/frame <output id="bw-speed-value" for="bw-speed">10</output></span><input id="bw-speed" type="range" min="1" max="32" value="10"></label>
+<label class="lab-control" for="bw-seed"><span>Seed</span><input id="bw-seed" type="text" value="right-drift" maxlength="32" spellcheck="false" autocomplete="off"></label>
+<div class="lab-actions"><button class="lab-btn" type="button" id="bw-reroll">New seed</button><button class="lab-btn" type="button" data-lab-link>Copy link to this run</button><button class="lab-btn" type="button" data-lab-save>Save image</button></div>
+<div class="lab-stats" aria-live="polite"><div class="lab-stat"><span class="lab-stat-value" id="bw-steps">0</span><span class="lab-stat-label">steps</span></div><div class="lab-stat"><span class="lab-stat-value" id="bw-x">0</span><span class="lab-stat-label">x position</span></div><div class="lab-stat"><span class="lab-stat-value" id="bw-expected-x">0.0</span><span class="lab-stat-label">expected x</span></div><div class="lab-stat"><span class="lab-stat-value" id="bw-y">0</span><span class="lab-stat-label">y position</span></div></div>
+</aside>
+</div>
+<header class="lab-intro lab-intro--sub"><div><span class="eyebrow">Variation</span><h3 id="vector-walk-title">The same rightward bias, as vectors</h3></div><p>Instead of choosing lattice directions, every step adds a steady drift vector to a random noise vector, then integrates the result into a continuous path.</p></header>
+<div class="lab" data-lab="vector-walk">
+<div class="lab-frame">
+<canvas id="vector-walk-canvas" role="img" aria-label="A live visualization of a continuous vector random walk with a rightward drift."></canvas>
+<div class="lab-overlay" aria-hidden="true"><div class="lab-live vector-walk-live"><span class="dot"></span><span id="vw-status">Idle</span></div><div class="lab-eq" id="vw-equation">step = drift + noise vector</div></div>
+</div>
+<aside class="lab-side" aria-label="Right-biased vector walk controls">
+<div class="lab-actions"><button class="lab-btn primary" type="button" id="vw-toggle">Start</button><button class="lab-btn" type="button" id="vw-step">Step</button><button class="lab-btn" type="button" id="vw-reset">Reset</button></div>
+<label class="lab-control" for="vw-drift"><span>Right drift <output id="vw-drift-value" for="vw-drift">0.36</output></span><input id="vw-drift" type="range" min="0" max="90" value="36"></label>
+<label class="lab-control" for="vw-noise"><span>Noise strength <output id="vw-noise-value" for="vw-noise">0.74</output></span><input id="vw-noise" type="range" min="10" max="120" value="74"></label>
+<label class="lab-control" for="vw-speed"><span>Steps/frame <output id="vw-speed-value" for="vw-speed">8</output></span><input id="vw-speed" type="range" min="1" max="28" value="8"></label>
+<label class="lab-control" for="vw-seed"><span>Seed</span><input id="vw-seed" type="text" value="vector-drift" maxlength="32" spellcheck="false" autocomplete="off"></label>
+<div class="lab-actions"><button class="lab-btn" type="button" id="vw-reroll">New seed</button><button class="lab-btn" type="button" data-lab-link>Copy link to this run</button><button class="lab-btn" type="button" data-lab-save>Save image</button></div>
+<div class="lab-stats" aria-live="polite"><div class="lab-stat"><span class="lab-stat-value" id="vw-steps">0</span><span class="lab-stat-label">steps</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-x">0.00</span><span class="lab-stat-label">x displacement</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-y">0.00</span><span class="lab-stat-label">y displacement</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-resultant">0.00</span><span class="lab-stat-label">resultant</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-last-vector">0.00, 0.00</span><span class="lab-stat-label">last vector</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-heading">0 deg</span><span class="lab-stat-label">heading</span></div></div>
+</aside>
+</div>
+</div>
+</section>
+<section class="project-panel lab-panel" id="project-vectors" data-project-panel="vectors" role="tabpanel" aria-labelledby="project-tab-vectors" hidden>
+<div class="wrap">
+<header class="lab-intro"><div><span class="eyebrow">Experiment 02 · WebGPU</span><h2 id="vector-sandbox-title">GPU force field</h2></div><p>A WebGPU compute-shader particle field: gravity, walls, and a cursor force field over tens of thousands of points. Falls back to a p5 force sandbox where WebGPU is not available.</p></header>
+<div class="lab lab--embed">
+<div class="lab-frame lab-frame--tall"><iframe src="/projects/vector-physics-sandbox/index.html" title="WebGPU particle force field" loading="lazy"></iframe></div>
+</div>
+<p class="lab-foot"><a class="link" href="/projects/vector-physics-sandbox/index.html">Open it full screen <span class="arr"></span></a></p>
+</div>
+</section>
+<section class="project-panel lab-panel" id="project-ecosystem" data-project-panel="ecosystem" role="tabpanel" aria-labelledby="project-tab-ecosystem" hidden>
+<div class="wrap">
+<header class="lab-intro"><div><span class="eyebrow">Experiment 03 · Motion</span><h2 id="ecosystem-title">Ecosystem drift lab</h2></div><p>A behavior-first simulation: one jittery flying bug and one floating leaf, both driven by layered random walks, curl-like wind, and seeded noise.</p></header>
+<div class="lab" data-lab="ecosystem">
+<div class="lab-frame">
+<canvas id="ecosystem-canvas" role="img" aria-label="A live ecosystem simulation with a jittery flying bug and a floating leaf carried by inconsistent wind."></canvas>
+<div class="lab-overlay" aria-hidden="true"><div class="lab-live ecosystem-live"><span class="dot"></span><span id="eco-status">Idle</span></div><div class="lab-eq">Bug: wander + startle + nectar; Leaf: inertia + curl wind</div></div>
+</div>
+<aside class="lab-side" aria-label="Ecosystem controls and behavior rules">
+<div class="lab-actions"><button class="lab-btn primary" type="button" id="eco-toggle">Start</button><button class="lab-btn" type="button" id="eco-disturb">Disturb</button><button class="lab-btn" type="button" id="eco-reset">Reset</button></div>
+<label class="lab-control" for="eco-bug-nerves"><span>Bug nerves <output id="eco-bug-nerves-value" for="eco-bug-nerves">72</output></span><input id="eco-bug-nerves" type="range" min="10" max="95" value="72"></label>
+<label class="lab-control" for="eco-breeze-chaos"><span>Breeze chaos <output id="eco-breeze-chaos-value" for="eco-breeze-chaos">58</output></span><input id="eco-breeze-chaos" type="range" min="5" max="95" value="58"></label>
+<label class="lab-control" for="eco-seed"><span>Seed</span><input id="eco-seed" type="text" value="mote-field" maxlength="32" spellcheck="false" autocomplete="off"></label>
+<div class="lab-actions"><button class="lab-btn" type="button" id="eco-reroll">New seed</button><button class="lab-btn" type="button" data-lab-link>Copy link to this run</button><button class="lab-btn" type="button" data-lab-save>Save image</button></div>
+<div class="lab-rules"><h3>Behavior rules</h3><p><strong>Bug.</strong> Slow wander sets intention; fast jitter bends each wingbeat; nectar pulls gently; sudden disturbance creates a sharp escape arc.</p><p><strong>Leaf.</strong> The breeze is a layered noise field; gusts add torque; inertia makes the leaf lag behind the air instead of obeying it instantly.</p></div>
+<div class="lab-stats" aria-live="polite"><div class="lab-stat"><span class="lab-stat-value" id="eco-bug-state">Hunting</span><span class="lab-stat-label">bug state</span></div><div class="lab-stat"><span class="lab-stat-value" id="eco-wind">0.00</span><span class="lab-stat-label">wind force</span></div><div class="lab-stat"><span class="lab-stat-value" id="eco-leaf-spin">0.00</span><span class="lab-stat-label">leaf spin</span></div><div class="lab-stat"><span class="lab-stat-value" id="eco-startles">0</span><span class="lab-stat-label">startles</span></div></div>
+</aside>
+</div>
+</div>
+</section>
+<section class="project-panel lab-panel" id="project-uniform" data-project-panel="uniform" role="tabpanel" aria-labelledby="project-tab-uniform" hidden>
+<div class="wrap">
+<header class="lab-intro"><div><span class="eyebrow">Experiment 04 · Sampling</span><h2 id="uniform-title">Uniform distribution lab</h2></div><p>A seeded sampler for watching equal-probability intervals become a flat histogram and a straight empirical CDF.</p></header>
+<div class="lab" data-lab="uniform">
+<div class="lab-frame">
+<canvas id="uniform-canvas" role="img" aria-label="A live visualization of samples from a uniform distribution, including a histogram and empirical cumulative distribution function."></canvas>
+<div class="lab-overlay" aria-hidden="true"><div class="lab-live uniform-live"><span class="dot"></span><span id="ud-status">Idle</span></div><div class="lab-eq">X ~ U(0, 1) · P(a ≤ X ≤ b) = b - a</div></div>
+</div>
+<aside class="lab-side" aria-label="Uniform distribution controls">
+<div class="lab-actions"><button class="lab-btn primary" type="button" id="ud-toggle">Start</button><button class="lab-btn" type="button" id="ud-draw">Draw 100</button><button class="lab-btn" type="button" id="ud-reset">Reset</button></div>
+<label class="lab-control" for="ud-rate"><span>Samples/frame <output id="ud-rate-value" for="ud-rate">80</output></span><input id="ud-rate" type="range" min="5" max="240" value="80"></label>
+<label class="lab-control" for="ud-bins"><span>Bins <output id="ud-bins-value" for="ud-bins">20</output></span><input id="ud-bins" type="range" min="6" max="40" value="20"></label>
+<label class="lab-control" for="ud-left"><span>Interval start <output id="ud-left-value" for="ud-left">0.25</output></span><input id="ud-left" type="range" min="0" max="95" value="25"></label>
+<label class="lab-control" for="ud-right"><span>Interval end <output id="ud-right-value" for="ud-right">0.75</output></span><input id="ud-right" type="range" min="5" max="100" value="75"></label>
+<label class="lab-control" for="ud-seed"><span>Seed</span><input id="ud-seed" type="text" value="uniform-2026" maxlength="32" spellcheck="false" autocomplete="off"></label>
+<div class="lab-actions"><button class="lab-btn" type="button" id="ud-reroll">New seed</button><button class="lab-btn" type="button" data-lab-link>Copy link to this run</button><button class="lab-btn" type="button" data-lab-save>Save image</button></div>
+<div class="lab-stats" aria-live="polite"><div class="lab-stat"><span class="lab-stat-value" id="ud-samples">0</span><span class="lab-stat-label">samples</span></div><div class="lab-stat"><span class="lab-stat-value" id="ud-mean">0.000</span><span class="lab-stat-label">mean</span></div><div class="lab-stat"><span class="lab-stat-value" id="ud-variance">0.000</span><span class="lab-stat-label">variance</span></div><div class="lab-stat"><span class="lab-stat-value" id="ud-observed">0.000</span><span class="lab-stat-label">observed P</span></div><div class="lab-stat"><span class="lab-stat-value" id="ud-expected">0.500</span><span class="lab-stat-label">expected P</span></div><div class="lab-stat"><span class="lab-stat-value" id="ud-error">0.000</span><span class="lab-stat-label">max bin error</span></div></div>
+</aside>
+</div>
+</div>
+</section>
+<section class="project-panel lab-panel" id="project-chamber" data-project-panel="chamber" role="tabpanel" aria-labelledby="project-tab-chamber" hidden>
+<div class="wrap">
+<header class="lab-intro"><div><span class="eyebrow">Experiment 05 · Particle physics</span><h2 id="cloud-chamber-title">Cloud chamber</h2></div><p>Cloud chambers make the invisible briefly visible. In the real instrument, ionizing particles seed condensation trails through supersaturated vapor. This ambient model recreates the visual language of those tracks.</p></header>
+<div class="lab lab--embed">
+<div class="lab-frame lab-frame--wide cloud-chamber-frame">
+<canvas id="cloud-chamber-canvas" role="img" aria-label="A simulated cloud chamber animation. Luminous pale streaks drift across a dark vapor-filled chamber: long thin muon-like tracks, shorter curling beta-like tracks, short dense alpha-like bursts, and rare branching shower events. This is an educational visual model, not live detector data."></canvas>
+<div class="lab-overlay" aria-hidden="true"><div class="lab-live is-running"><span class="dot"></span><span>Simulated · not live detection</span></div></div>
+<p class="chamber-bar"><button class="chamber-fire" type="button" data-chamber-fire data-motion-only>Fire a particle shower</button><span data-motion-only>or click anywhere in the chamber</span><span data-calm-only>Still frame. Reduced motion is on.</span></p>
+</div>
+</div>
+<div class="lab-notes"><div><span class="eyebrow">What you are seeing</span><p>Long muon-like streaks, short dense alpha-like bursts, beta tracks that curl as if a magnetic field were switched on, and the occasional branching shower.</p></div><div><span class="eyebrow">What it is not</span><p>Live detector data. This is a visual model for building intuition about how track shapes differ, not a physics measurement.</p></div></div>
+</div>
+</section>
 
-                <div class="project-switcher" role="tablist" aria-label="Interactive projects">
-                    <button class="project-switch is-active" type="button" role="tab" aria-selected="true"
-                        aria-controls="project-random-walk" id="project-tab-random-walk"
-                        data-project-target="random-walk">
-                        <span class="project-switch-meta">Probability</span>
-                        <span class="project-switch-title">Random Walk Lab</span>
-                        <span class="project-switch-copy">Traditional lattice walks plus right-biased lattice and
-                            vector subprojects.</span>
-                    </button>
-                    <button class="project-switch" type="button" role="tab" aria-selected="false"
-                        aria-controls="project-vectors" id="project-tab-vectors" data-project-target="vectors">
-                        <span class="project-switch-meta">WebGPU</span>
-                        <span class="project-switch-title">GPU Force Field</span>
-                        <span class="project-switch-copy">Tens of thousands of particles on the GPU, pushed and
-                            pulled by a cursor force field. Falls back to a p5 force sandbox.</span>
-                    </button>
-                    <button class="project-switch" type="button" role="tab" aria-selected="false"
-                        aria-controls="project-ecosystem" id="project-tab-ecosystem"
-                        data-project-target="ecosystem">
-                        <span class="project-switch-meta">Motion</span>
-                        <span class="project-switch-title">Ecosystem Drift Lab</span>
-                        <span class="project-switch-copy">A jittery flying bug and floating leaf in a noisy
-                            breeze.</span>
-                    </button>
-                    <button class="project-switch" type="button" role="tab" aria-selected="false"
-                        aria-controls="project-uniform" id="project-tab-uniform" data-project-target="uniform">
-                        <span class="project-switch-meta">Sampling</span>
-                        <span class="project-switch-title">Uniform Distribution Lab</span>
-                        <span class="project-switch-copy">Seeded samples, a histogram, and an empirical CDF.</span>
-                    </button>
-                </div>
-            </section>
-
-            <section class="random-walk-project project-panel is-active" id="project-random-walk"
-                data-project-panel="random-walk" role="tabpanel" aria-labelledby="project-tab-random-walk">
-                <div class="random-walk-copy">
-                    <div class="article-meta">Interactive Project</div>
-                    <h1 id="random-walk-title">Traditional Random Walk</h1>
-                    <p class="subtitle">Unbiased two-dimensional lattice walks, generated from a seed and rendered as a
-                        live path ensemble.</p>
-                </div>
-
-                <div class="random-walk-layout">
-                    <div class="random-walk-frame">
-                        <canvas id="random-walk-canvas" role="img"
-                            aria-label="A live visualization of two-dimensional unbiased random walks on a lattice."></canvas>
-                        <div class="random-walk-overlay" aria-hidden="true">
-                            <div class="random-walk-live">
-                                <span class="dot"></span>
-                                <span id="rw-status">Idle</span>
-                            </div>
-                            <div class="random-walk-equation">P(N,E,S,W) = 0.25</div>
-                        </div>
-                    </div>
-
-                    <aside class="random-walk-panel" aria-label="Random walk controls">
-                        <div class="random-walk-actions">
-                            <button class="rw-button primary" type="button" id="rw-toggle">Start</button>
-                            <button class="rw-button" type="button" id="rw-step">Step</button>
-                            <button class="rw-button" type="button" id="rw-reset">Reset</button>
-                        </div>
-
-                        <label class="rw-control" for="rw-walkers">
-                            <span>Walkers <output id="rw-walkers-value" for="rw-walkers">12</output></span>
-                            <input id="rw-walkers" type="range" min="1" max="64" value="12">
-                        </label>
-
-                        <label class="rw-control" for="rw-speed">
-                            <span>Steps/frame <output id="rw-speed-value" for="rw-speed">12</output></span>
-                            <input id="rw-speed" type="range" min="1" max="36" value="12">
-                        </label>
-
-                        <label class="rw-control" for="rw-seed">
-                            <span>Seed</span>
-                            <input id="rw-seed" type="text" value="daly-2026" maxlength="32" spellcheck="false">
-                        </label>
-
-                        <div class="random-walk-actions solo">
-                            <button class="rw-button" type="button" id="rw-reroll">New Seed</button>
-                        </div>
-
-                        <div class="random-walk-stats" aria-live="polite">
-                            <div class="rw-stat">
-                                <span class="rw-stat-value" id="rw-steps">0</span>
-                                <span class="rw-stat-label">steps</span>
-                            </div>
-                            <div class="rw-stat">
-                                <span class="rw-stat-value" id="rw-mean">0.0</span>
-                                <span class="rw-stat-label">mean radius</span>
-                            </div>
-                            <div class="rw-stat">
-                                <span class="rw-stat-value" id="rw-rms">0.0</span>
-                                <span class="rw-stat-label">RMS radius</span>
-                            </div>
-                            <div class="rw-stat">
-                                <span class="rw-stat-value" id="rw-expected">0.0</span>
-                                <span class="rw-stat-label">sqrt(steps)</span>
-                            </div>
-                        </div>
-                    </aside>
-                </div>
-
-                <div class="biased-walk-subproject" aria-labelledby="biased-walk-title">
-                    <div class="biased-walk-copy">
-                        <div class="article-meta">Random Walk Subproject</div>
-                        <h2 id="biased-walk-title">A Walker That Tends to Move to the Right</h2>
-                        <p>One lattice walker keeps the same north/south/west alternatives, but gives east a larger
-                            share of the probability mass.</p>
-                    </div>
-
-                    <div class="biased-walk-layout">
-                        <div class="biased-walk-frame">
-                            <canvas id="biased-walk-canvas" role="img"
-                                aria-label="A live visualization of a two-dimensional random walker with a rightward bias."></canvas>
-                            <div class="biased-walk-overlay" aria-hidden="true">
-                                <div class="biased-walk-live">
-                                    <span class="dot"></span>
-                                    <span id="bw-status">Idle</span>
-                                </div>
-                                <div class="biased-walk-equation" id="bw-equation">P(E) = 0.55; P(N,S,W) = 0.15
-                                </div>
-                            </div>
-                        </div>
-
-                        <aside class="biased-walk-panel" aria-label="Right-biased random walk controls">
-                            <div class="biased-walk-actions">
-                                <button class="bw-button primary" type="button" id="bw-toggle">Start</button>
-                                <button class="bw-button" type="button" id="bw-step">Step</button>
-                                <button class="bw-button" type="button" id="bw-reset">Reset</button>
-                            </div>
-
-                            <label class="bw-control" for="bw-bias">
-                                <span>Right probability <output id="bw-bias-value" for="bw-bias">0.55</output></span>
-                                <input id="bw-bias" type="range" min="26" max="85" value="55">
-                            </label>
-
-                            <label class="bw-control" for="bw-speed">
-                                <span>Steps/frame <output id="bw-speed-value" for="bw-speed">10</output></span>
-                                <input id="bw-speed" type="range" min="1" max="32" value="10">
-                            </label>
-
-                            <label class="bw-control" for="bw-seed">
-                                <span>Seed</span>
-                                <input id="bw-seed" type="text" value="right-drift" maxlength="32" spellcheck="false">
-                            </label>
-
-                            <div class="biased-walk-actions solo">
-                                <button class="bw-button" type="button" id="bw-reroll">New Seed</button>
-                            </div>
-
-                            <div class="biased-walk-stats" aria-live="polite">
-                                <div class="bw-stat">
-                                    <span class="bw-stat-value" id="bw-steps">0</span>
-                                    <span class="bw-stat-label">steps</span>
-                                </div>
-                                <div class="bw-stat">
-                                    <span class="bw-stat-value" id="bw-x">0</span>
-                                    <span class="bw-stat-label">x position</span>
-                                </div>
-                                <div class="bw-stat">
-                                    <span class="bw-stat-value" id="bw-expected-x">0.0</span>
-                                    <span class="bw-stat-label">expected x</span>
-                                </div>
-                                <div class="bw-stat">
-                                    <span class="bw-stat-value" id="bw-y">0</span>
-                                    <span class="bw-stat-label">y position</span>
-                                </div>
-                            </div>
-                        </aside>
-                    </div>
-                </div>
-
-                <div class="vector-walk-subproject" aria-labelledby="vector-walk-title">
-                    <div class="vector-walk-copy">
-                        <div class="article-meta">Random Walk Subproject</div>
-                        <h2 id="vector-walk-title">The Same Rightward Bias, But as Vectors</h2>
-                        <p>Instead of choosing lattice directions, every step adds a steady drift vector to a random
-                            noise vector, then integrates the result into a continuous path.</p>
-                    </div>
-
-                    <div class="vector-walk-layout">
-                        <div class="vector-walk-frame">
-                            <canvas id="vector-walk-canvas" role="img"
-                                aria-label="A live visualization of a continuous vector random walk with a rightward drift."></canvas>
-                            <div class="vector-walk-overlay" aria-hidden="true">
-                                <div class="vector-walk-live">
-                                    <span class="dot"></span>
-                                    <span id="vw-status">Idle</span>
-                                </div>
-                                <div class="vector-walk-equation" id="vw-equation">step = drift + noise vector</div>
-                            </div>
-                        </div>
-
-                        <aside class="vector-walk-panel" aria-label="Right-biased vector walk controls">
-                            <div class="vector-walk-actions">
-                                <button class="vw-button primary" type="button" id="vw-toggle">Start</button>
-                                <button class="vw-button" type="button" id="vw-step">Step</button>
-                                <button class="vw-button" type="button" id="vw-reset">Reset</button>
-                            </div>
-
-                            <label class="vw-control" for="vw-drift">
-                                <span>Right drift <output id="vw-drift-value" for="vw-drift">0.36</output></span>
-                                <input id="vw-drift" type="range" min="0" max="90" value="36">
-                            </label>
-
-                            <label class="vw-control" for="vw-noise">
-                                <span>Noise strength <output id="vw-noise-value" for="vw-noise">0.74</output></span>
-                                <input id="vw-noise" type="range" min="10" max="120" value="74">
-                            </label>
-
-                            <label class="vw-control" for="vw-speed">
-                                <span>Steps/frame <output id="vw-speed-value" for="vw-speed">8</output></span>
-                                <input id="vw-speed" type="range" min="1" max="28" value="8">
-                            </label>
-
-                            <label class="vw-control" for="vw-seed">
-                                <span>Seed</span>
-                                <input id="vw-seed" type="text" value="vector-drift" maxlength="32" spellcheck="false">
-                            </label>
-
-                            <div class="vector-walk-actions solo">
-                                <button class="vw-button" type="button" id="vw-reroll">New Seed</button>
-                            </div>
-
-                            <div class="vector-walk-stats" aria-live="polite">
-                                <div class="vw-stat">
-                                    <span class="vw-stat-value" id="vw-steps">0</span>
-                                    <span class="vw-stat-label">steps</span>
-                                </div>
-                                <div class="vw-stat">
-                                    <span class="vw-stat-value" id="vw-x">0.00</span>
-                                    <span class="vw-stat-label">x displacement</span>
-                                </div>
-                                <div class="vw-stat">
-                                    <span class="vw-stat-value" id="vw-y">0.00</span>
-                                    <span class="vw-stat-label">y displacement</span>
-                                </div>
-                                <div class="vw-stat">
-                                    <span class="vw-stat-value" id="vw-resultant">0.00</span>
-                                    <span class="vw-stat-label">resultant</span>
-                                </div>
-                                <div class="vw-stat">
-                                    <span class="vw-stat-value" id="vw-last-vector">0.00, 0.00</span>
-                                    <span class="vw-stat-label">last vector</span>
-                                </div>
-                                <div class="vw-stat">
-                                    <span class="vw-stat-value" id="vw-heading">0 deg</span>
-                                    <span class="vw-stat-label">heading</span>
-                                </div>
-                            </div>
-                        </aside>
-                    </div>
-                </div>
-            </section>
-
-            <section class="vector-sandbox-project project-panel" id="project-vectors" data-project-panel="vectors"
-                role="tabpanel" aria-labelledby="project-tab-vectors" hidden>
-                <div class="vector-sandbox-copy">
-                    <div class="article-meta">Interactive Project</div>
-                    <h1 id="vector-sandbox-title">GPU Force Field</h1>
-                    <p class="subtitle">A WebGPU compute-shader particle field &mdash; gravity, walls, and a cursor
-                        force field over tens of thousands of points. Falls back to a p5 force sandbox where WebGPU
-                        isn't available.</p>
-                </div>
-
-                <div class="vector-sandbox-layout">
-                    <div class="vector-sandbox-frame">
-                        <iframe src="./projects/vector-physics-sandbox/index.html"
-                            title="WebGPU particle force field" loading="lazy"
-                            aria-label="A WebGPU particle field driven by gravity and a cursor force field, with a p5 force sandbox fallback."></iframe>
-                    </div>
-
-                    <a class="vector-sandbox-open" href="./projects/vector-physics-sandbox/index.html">Open standalone</a>
-                </div>
-            </section>
-
-            <section class="ecosystem-project project-panel" id="project-ecosystem" data-project-panel="ecosystem"
-                role="tabpanel" aria-labelledby="project-tab-ecosystem" hidden>
-                <div class="ecosystem-copy">
-                    <div class="article-meta">Interactive Project</div>
-                    <h1 id="ecosystem-title">Ecosystem Drift Lab</h1>
-                    <p class="subtitle">A behavior-first simulation: one jittery flying bug and one floating leaf,
-                        both driven by layered random walks, curl-like wind, and seeded noise.</p>
-                </div>
-
-                <div class="ecosystem-layout">
-                    <div class="ecosystem-frame">
-                        <canvas id="ecosystem-canvas" role="img"
-                            aria-label="A live ecosystem simulation with a jittery flying bug and a floating leaf carried by inconsistent wind."></canvas>
-                        <div class="ecosystem-overlay" aria-hidden="true">
-                            <div class="ecosystem-live">
-                                <span class="dot"></span>
-                                <span id="eco-status">Idle</span>
-                            </div>
-                            <div class="ecosystem-equation">Bug: wander + startle + nectar; Leaf: inertia + curl wind
-                            </div>
-                        </div>
-                    </div>
-
-                    <aside class="ecosystem-panel" aria-label="Ecosystem controls and behavior rules">
-                        <div class="ecosystem-actions">
-                            <button class="eco-button primary" type="button" id="eco-toggle">Start</button>
-                            <button class="eco-button" type="button" id="eco-disturb">Disturb</button>
-                            <button class="eco-button" type="button" id="eco-reset">Reset</button>
-                        </div>
-
-                        <label class="eco-control" for="eco-bug-nerves">
-                            <span>Bug nerves <output id="eco-bug-nerves-value" for="eco-bug-nerves">72</output></span>
-                            <input id="eco-bug-nerves" type="range" min="10" max="95" value="72">
-                        </label>
-
-                        <label class="eco-control" for="eco-breeze-chaos">
-                            <span>Breeze chaos <output id="eco-breeze-chaos-value" for="eco-breeze-chaos">58</output></span>
-                            <input id="eco-breeze-chaos" type="range" min="5" max="95" value="58">
-                        </label>
-
-                        <label class="eco-control" for="eco-seed">
-                            <span>Seed</span>
-                            <input id="eco-seed" type="text" value="mote-field" maxlength="32" spellcheck="false">
-                        </label>
-
-                        <div class="ecosystem-actions solo">
-                            <button class="eco-button" type="button" id="eco-reroll">New Seed</button>
-                        </div>
-
-                        <div class="ecosystem-rules">
-                            <h3>Behavior Rules</h3>
-                            <p><strong>Bug.</strong> Slow wander sets intention; fast jitter bends each wingbeat; nectar
-                                pulls gently; sudden disturbance creates a sharp escape arc.</p>
-                            <p><strong>Leaf.</strong> The breeze is a layered noise field; gusts add torque; inertia makes
-                                the leaf lag behind the air instead of obeying it instantly.</p>
-                        </div>
-
-                        <div class="ecosystem-stats" aria-live="polite">
-                            <div class="eco-stat">
-                                <span class="eco-stat-value" id="eco-bug-state">Hunting</span>
-                                <span class="eco-stat-label">bug state</span>
-                            </div>
-                            <div class="eco-stat">
-                                <span class="eco-stat-value" id="eco-wind">0.00</span>
-                                <span class="eco-stat-label">wind force</span>
-                            </div>
-                            <div class="eco-stat">
-                                <span class="eco-stat-value" id="eco-leaf-spin">0.00</span>
-                                <span class="eco-stat-label">leaf spin</span>
-                            </div>
-                            <div class="eco-stat">
-                                <span class="eco-stat-value" id="eco-startles">0</span>
-                                <span class="eco-stat-label">startles</span>
-                            </div>
-                        </div>
-                    </aside>
-                </div>
-            </section>
-
-            <section class="uniform-project project-panel" id="project-uniform" data-project-panel="uniform"
-                role="tabpanel" aria-labelledby="project-tab-uniform" hidden>
-                <div class="uniform-copy">
-                    <div class="article-meta">Interactive Project</div>
-                    <h1 id="uniform-title">Uniform Distribution Lab</h1>
-                    <p class="subtitle">A seeded sampler for watching equal-probability intervals become a flat
-                        histogram and a straight empirical CDF.</p>
-                </div>
-
-                <div class="uniform-layout">
-                    <div class="uniform-frame">
-                        <canvas id="uniform-canvas" role="img"
-                            aria-label="A live visualization of samples from a uniform distribution, including a histogram and empirical cumulative distribution function."></canvas>
-                        <div class="uniform-overlay" aria-hidden="true">
-                            <div class="uniform-live">
-                                <span class="dot"></span>
-                                <span id="ud-status">Idle</span>
-                            </div>
-                            <div class="uniform-equation">X ~ U(0, 1) · P(a ≤ X ≤ b) = b - a</div>
-                        </div>
-                    </div>
-
-                    <aside class="uniform-panel" aria-label="Uniform distribution controls">
-                        <div class="uniform-actions">
-                            <button class="ud-button primary" type="button" id="ud-toggle">Start</button>
-                            <button class="ud-button" type="button" id="ud-draw">Draw 100</button>
-                            <button class="ud-button" type="button" id="ud-reset">Reset</button>
-                        </div>
-
-                        <label class="ud-control" for="ud-rate">
-                            <span>Samples/frame <output id="ud-rate-value" for="ud-rate">80</output></span>
-                            <input id="ud-rate" type="range" min="5" max="240" value="80">
-                        </label>
-
-                        <label class="ud-control" for="ud-bins">
-                            <span>Bins <output id="ud-bins-value" for="ud-bins">20</output></span>
-                            <input id="ud-bins" type="range" min="6" max="40" value="20">
-                        </label>
-
-                        <label class="ud-control" for="ud-left">
-                            <span>Interval start <output id="ud-left-value" for="ud-left">0.25</output></span>
-                            <input id="ud-left" type="range" min="0" max="95" value="25">
-                        </label>
-
-                        <label class="ud-control" for="ud-right">
-                            <span>Interval end <output id="ud-right-value" for="ud-right">0.75</output></span>
-                            <input id="ud-right" type="range" min="5" max="100" value="75">
-                        </label>
-
-                        <label class="ud-control" for="ud-seed">
-                            <span>Seed</span>
-                            <input id="ud-seed" type="text" value="uniform-2026" maxlength="32" spellcheck="false">
-                        </label>
-
-                        <div class="uniform-actions solo">
-                            <button class="ud-button" type="button" id="ud-reroll">New Seed</button>
-                        </div>
-
-                        <div class="uniform-stats" aria-live="polite">
-                            <div class="ud-stat">
-                                <span class="ud-stat-value" id="ud-samples">0</span>
-                                <span class="ud-stat-label">samples</span>
-                            </div>
-                            <div class="ud-stat">
-                                <span class="ud-stat-value" id="ud-mean">0.000</span>
-                                <span class="ud-stat-label">mean</span>
-                            </div>
-                            <div class="ud-stat">
-                                <span class="ud-stat-value" id="ud-variance">0.000</span>
-                                <span class="ud-stat-label">variance</span>
-                            </div>
-                            <div class="ud-stat">
-                                <span class="ud-stat-value" id="ud-observed">0.000</span>
-                                <span class="ud-stat-label">observed P</span>
-                            </div>
-                            <div class="ud-stat">
-                                <span class="ud-stat-value" id="ud-expected">0.500</span>
-                                <span class="ud-stat-label">expected P</span>
-                            </div>
-                            <div class="ud-stat">
-                                <span class="ud-stat-value" id="ud-error">0.000</span>
-                                <span class="ud-stat-label">max bin error</span>
-                            </div>
-                        </div>
-                    </aside>
-                </div>
-            </section>
-
-        </main>
-
-        <footer>
-            <div class="copyright">&copy; 2026 Alexander Daly</div>
-            <div class="social-links">
-                <a href="https://github.com/alexanderdaly" target="_blank" rel="noopener noreferrer">GitHub</a>
-                <a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X ↗</a>
-            </div>
-        </footer>
-    </div>
-    <script defer src="./js/projects-organizer.js"></script>
-    <script defer src="./js/random-walk.js"></script>
-    <script defer src="./js/ecosystem.js"></script>
-    <script defer src="./js/uniform-distribution.js"></script>
+</main>
+<!-- chrome:footer -->
+<footer class="site-foot">
+<div class="wrap">
+<div class="foot-grid">
+<div><p class="foot-lede">Simple rules. Complex <em>possibilities.</em></p><p class="foot-note" style="margin-top:18px">Plain HTML, CSS and JavaScript. No frameworks, no trackers, no build step.</p></div>
+<div><h2>Site</h2><ul><li><a href="/work.html">Work</a></li><li><a href="/projects.html">Experiments</a></li><li><a href="/blog.html">Writing</a></li><li><a href="/about.html">About</a></li><li><a href="/feed.xml">RSS feed</a></li></ul></div>
+<div><h2>Elsewhere</h2><ul><li><a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X / @0xHondo</a></li><li><a href="https://github.com/AlexanderDaly" target="_blank" rel="noopener noreferrer">GitHub</a></li></ul></div>
+<div><h2>This universe</h2><button class="foot-seed" type="button" data-reroll title="Reroll the universe"><span data-seed-label>loading</span><span class="ico-roll" aria-hidden="true"></span></button><p class="foot-note">Every drawing on this site grows from that seed. Reroll it, or <button class="text-btn" type="button" data-copy-universe>copy a link</button> that rebuilds this exact one.</p></div>
+</div>
+<span class="foot-word" aria-hidden="true">Alexander Daly</span>
+</div>
+<div class="foot-base-wrap"><div class="wrap"><div class="foot-base"><span>&copy; 2026 Alexander Daly</span><span>Systems. Simulations. Worlds.</span><span>Press <kbd>~</kbd> for the console</span></div></div></div>
+</footer>
+<!-- /chrome:footer -->
+<!-- chrome:statusbar -->
+<div class="statusbar" role="group" aria-label="Site status">
+<i class="sb-progress" aria-hidden="true"></i>
+<button class="sb-seed" type="button" data-reroll title="Reroll the universe"><span class="dot"></span>Universe <b data-seed-label>loading</b><span class="ico-roll" aria-hidden="true"></span></button>
+<span class="sb-info"><span id="sb-info">The laboratory / five live experiments</span></span>
+<span class="sb-pos" id="sb-pos" aria-hidden="true">X 0000 · Y 00000</span>
+<button class="sb-console" type="button" data-console aria-expanded="false" aria-controls="site-console" title="Open the console"><span class="sb-key" aria-hidden="true">~</span>Console</button>
+</div>
+<!-- /chrome:statusbar -->
 </body>
-
 </html>

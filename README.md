@@ -31,7 +31,64 @@ $$
 ---
 
 # alexanderdaly.github.io
-Github project site
+
+The source for [alexanderdaly.github.io](https://alexanderdaly.github.io). Plain HTML, CSS and JavaScript, served by GitHub Pages straight from `main`. No framework, no bundler, no trackers, no build step.
+
+## Map
+
+| Path | What it is |
+| --- | --- |
+| `index.html` | Home: the WebGL2 strange-attractor hero, the manifesto, work, laboratory and writing |
+| `work.html`, `work/` | Case studies: NeuroFHE Relay & ENER, and Golem Harness, each with a live demo |
+| `projects.html` | The laboratory: five interactive experiments |
+| `blog.html`, `posts/` | Writing. Essays carry their own inline simulations |
+| `about.html` | About, Now and the colophon |
+| `404.html` | A lost random walker you can lead home |
+| `css/site.css` | The whole design system: tokens, type, layout, components |
+| `css/labs.css` | Shared interface for the experiments |
+| `js/site.js` | The universe seed, header, status bar, reveals, share helpers |
+| `js/plates.js` | The seeded generative drawings (`<canvas data-plate="...">`) |
+| `js/hero-field.js` | The GPU particle hero and its five attractors |
+| `js/console.js` | The console behind the `~` key |
+| `js/work-demos.js`, `js/lost.js`, `js/lab-share.js` | Case-study demos, the 404 walker, lab run links |
+| `fonts/` | Inter, Instrument Serif and JetBrains Mono, self-hosted under the OFL |
+| `og/` | 1200 by 630 share images, one per page |
+| `feed.xml`, `sitemap.xml`, `robots.txt` | RSS and search plumbing |
+| `tools/chrome.py` | Keeps the header, footer and status bar identical on every page |
+| `golem-engine/` | A separate nested project. It only shares the repository |
+
+## Preview
+
+Paths are root-absolute, so open the site through a local server instead of `file://`:
+
+```sh
+python3 -m http.server 8000
+```
+
+## The universe seed
+
+Every drawing on the site grows from one phrase, shown in the status bar (for example `quiet-lattice-42`). Reroll it there, or add `?seed=quiet-lattice-42` to any URL to rebuild the same universe. The seeded experiments (the walks, the ecosystem and the sampler) work the same way: "Copy link to this run" stores every slider in the URL.
+
+In code, `FN.rng('some-salt')` returns a random generator tied to the current seed, and `FN.on('seed', fn)` fires when it changes.
+
+## Adding a post
+
+1. Copy the closest file in `posts/` and edit the `<head>` (title, description, `og:` tags, canonical URL) and the article.
+2. Give it a plate: `<canvas data-plate="field">` works anywhere. New plates are small functions in `js/plates.js`.
+3. Add it to the list in `blog.html`, the journal on `index.html`, `feed.xml` and `sitemap.xml`.
+4. Add a 1200 by 630 share image to `og/` and point `og:image` at it.
+
+## Changing the header, footer or status bar
+
+Those three blocks are repeated on every page between `<!-- chrome:... -->` comments. Edit the templates in `tools/chrome.py`, then run:
+
+```sh
+python3 tools/chrome.py
+```
+
+## Credits
+
+Type: [Inter](https://rsms.me/inter/), [Instrument Serif](https://github.com/Instrument/instrument-serif) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/), all under the SIL Open Font License (see `fonts/LICENSE.txt`).
 
 
 # Elegy for a Broken Build
