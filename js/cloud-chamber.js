@@ -72,9 +72,9 @@
     function drawBackground() {
         ctx.globalCompositeOperation = 'source-over'; // self-contained: never inherit 'lighter'
         const g = ctx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0, '#070912');
-        g.addColorStop(0.55, '#080a14');
-        g.addColorStop(1, '#05060d');
+        g.addColorStop(0, '#0e110d');
+        g.addColorStop(0.55, '#0c0f0b');
+        g.addColorStop(1, '#090b08');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
     }
@@ -88,8 +88,8 @@
             const pulse = 0.5 + 0.5 * Math.sin(time * 0.25 + w.ph);
             const a = 0.012 + 0.018 * pulse;
             const rg = ctx.createRadialGradient(w.x, w.y, 0, w.x, w.y, w.r);
-            rg.addColorStop(0, 'rgba(60,86,140,' + a.toFixed(3) + ')');
-            rg.addColorStop(1, 'rgba(40,60,110,0)');
+            rg.addColorStop(0, 'rgba(110,140,84,' + a.toFixed(3) + ')');
+            rg.addColorStop(1, 'rgba(70,96,52,0)');
             ctx.fillStyle = rg;
             ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, TAU); ctx.fill();
         }
@@ -97,7 +97,7 @@
             m.x += m.vx * dt; m.y += m.vy * dt;
             if (m.y > H + 4) { m.y = -4; m.x = R(0, W); }
             if (m.x < -4) m.x = W + 4; else if (m.x > W + 4) m.x = -4;
-            ctx.fillStyle = 'rgba(150,180,225,' + m.a.toFixed(3) + ')';
+            ctx.fillStyle = 'rgba(206,222,180,' + m.a.toFixed(3) + ')';
             ctx.fillRect(m.x, m.y, m.s, m.s);
         }
     }
@@ -109,12 +109,15 @@
     // Each segment carries cumulative arc-lengths so the trail can be revealed
     // progressively as the simulated particle traverses it.
 
-    function buildSegment(x, y, angle, stepLen, steps, jitter, kink, delay, growth) {
+    function buildSegment(x, y, angle, stepLen, steps, jitter, kink, delay, growth, curl) {
         const pts = [{ x, y }];
         let a = angle;
         const margin = Math.max(W, H) * 0.25;
         for (let i = 0; i < steps; i++) {
             a += R(-jitter, jitter);
+            // In a magnetic field a slowing charged particle curls into a
+            // tightening spiral: the turn rate grows as it loses energy.
+            if (curl) a += curl * (1 + 3 * i / steps);
             if (kink && Math.random() < kink) a += R(-0.9, 0.9); // occasional sharp scatter
             x += Math.cos(a) * stepLen;
             y += Math.sin(a) * stepLen;
@@ -139,7 +142,7 @@
         return { x, y, angle: base };
     }
 
-    function makeTrack(type) {
+    function makeTrack(type, origin) {
         const diag = Math.hypot(W, H);
         const t = { type, age: 0, segments: [] };
 
@@ -149,9 +152,9 @@
             const stepLen = 16;
             const steps = Math.ceil((diag * R(0.8, 1.15)) / stepLen);
             t.segments.push(buildSegment(s.x, s.y, s.angle, stepLen, steps, 0.012, 0, 0, 0.16));
-            t.core = [205, 226, 255]; t.glow = [110, 158, 255];
-            t.width = R(1.0, 1.4); t.grain = false;
-            t.intensity = R(0.7, 0.95); t.growth = 0.16; t.tau = 0.55;
+            t.core = [244, 248, 232]; t.glow = [170, 214, 96];
+            t.width = R(1.0, 1.5); t.grain = false;
+            t.intensity = R(0.8, 1.0); t.growth = 0.16; t.tau = 1.1;
 
         } else if (type === 'betaLike') {
             // medium, thinner, wandering/kinked — more chaotic than a muon.
@@ -159,10 +162,11 @@
             const s = fromEdge ? edgeStart() : { x: R(0.2, 0.8) * W, y: R(0.2, 0.8) * H, angle: R(0, TAU) };
             const stepLen = 9;
             const steps = Math.ceil((diag * R(0.28, 0.5)) / stepLen);
-            t.segments.push(buildSegment(s.x, s.y, s.angle, stepLen, steps, 0.14, 0.06, 0, 0.22));
-            t.core = [196, 220, 255]; t.glow = [96, 150, 240];
-            t.width = R(0.7, 1.0); t.grain = false;
-            t.intensity = R(0.55, 0.8); t.growth = 0.22; t.tau = 0.85;
+            const curl = Math.random() < 0.7 ? R(0.035, 0.11) * (Math.random() < 0.5 ? -1 : 1) : 0;
+            t.segments.push(buildSegment(s.x, s.y, s.angle, stepLen, steps, curl ? 0.05 : 0.14, curl ? 0.02 : 0.06, 0, 0.22, curl));
+            t.core = [236, 244, 222]; t.glow = [156, 211, 190];
+            t.width = R(0.8, 1.1); t.grain = false;
+            t.intensity = R(0.65, 0.9); t.growth = 0.22; t.tau = 1.5;
 
         } else if (type === 'alphaLike') {
             // short, thick, dense, textured; fades slowly.
@@ -170,13 +174,13 @@
             const stepLen = 6;
             const steps = Math.ceil((diag * R(0.06, 0.13)) / stepLen);
             t.segments.push(buildSegment(x, y, angle, stepLen, steps, 0.05, 0, 0, 0.1));
-            t.core = [236, 246, 255]; t.glow = [150, 196, 255];
+            t.core = [252, 255, 240]; t.glow = [210, 247, 104];
             t.width = R(2.6, 3.8); t.grain = true;
-            t.intensity = R(0.85, 1.0); t.growth = 0.1; t.tau = 2.4;
+            t.intensity = R(0.9, 1.0); t.growth = 0.1; t.tau = 3.2;
 
         } else { // shower
             // a primary streak that branches into a few smaller tracks.
-            const s = edgeStart();
+            const s = origin ? { x: origin.x, y: origin.y, angle: R(0, TAU) } : edgeStart();
             const stepLen = 14;
             const steps = Math.ceil((diag * R(0.4, 0.7)) / stepLen);
             const mainGrowth = 0.2;
@@ -194,11 +198,12 @@
             for (let k = 0; k < nb; k++) {
                 const ba = branchAngle + R(-0.8, 0.8);
                 const bsteps = Math.ceil((diag * R(0.12, 0.3)) / 9);
-                t.segments.push(buildSegment(v.x, v.y, ba, 9, bsteps, 0.12, 0.05, branchDelay, 0.3));
+                const bc = Math.random() < 0.5 ? R(0.04, 0.12) * (Math.random() < 0.5 ? -1 : 1) : 0;
+                t.segments.push(buildSegment(v.x, v.y, ba, 9, bsteps, 0.08, 0.04, branchDelay, 0.3, bc));
             }
-            t.core = [212, 230, 255]; t.glow = [120, 168, 255];
-            t.width = R(1.1, 1.5); t.grain = false;
-            t.intensity = R(0.7, 0.95); t.growth = 0.2; t.tau = 1.0;
+            t.core = [244, 250, 228]; t.glow = [190, 230, 110];
+            t.width = R(1.1, 1.6); t.grain = false;
+            t.intensity = R(0.8, 1.0); t.growth = 0.2; t.tau = 1.8;
         }
 
         // lifetime: long enough for the brightness envelope to decay to ~1%.
@@ -248,14 +253,14 @@
 
             // broad soft glow underlay
             ctx.strokeStyle = 'rgba(' + gl[0] + ',' + gl[1] + ',' + gl[2] + ',' +
-                (env * 0.22).toFixed(3) + ')';
-            ctx.lineWidth = t.width * 4.5;
+                (env * 0.3).toFixed(3) + ')';
+            ctx.lineWidth = t.width * 5;
             strokePath(seg, reveal);
 
             // mid halo
             ctx.strokeStyle = 'rgba(' + gl[0] + ',' + gl[1] + ',' + gl[2] + ',' +
-                (env * 0.4).toFixed(3) + ')';
-            ctx.lineWidth = t.width * 2.1;
+                (env * 0.5).toFixed(3) + ')';
+            ctx.lineWidth = t.width * 2.2;
             strokePath(seg, reveal);
 
             // bright core
@@ -270,7 +275,7 @@
                 for (let i = 0; i < pts.length; i++) {
                     if (cum[i] > reveal) break;
                     const a = env * (0.45 + Math.random() * 0.45);
-                    ctx.fillStyle = 'rgba(244,250,255,' + a.toFixed(3) + ')';
+                    ctx.fillStyle = 'rgba(248,252,236,' + a.toFixed(3) + ')';
                     const sz = R(0.8, 2.0);
                     ctx.fillRect(pts[i].x + R(-1.4, 1.4) - sz / 2,
                                  pts[i].y + R(-1.4, 1.4) - sz / 2, sz, sz);
@@ -283,8 +288,8 @@
         ctx.globalCompositeOperation = 'source-over';
         const cx = W / 2, cy = H / 2;
         const g = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.25, cx, cy, Math.max(W, H) * 0.7);
-        g.addColorStop(0, 'rgba(5,6,13,0)');
-        g.addColorStop(1, 'rgba(3,4,10,0.6)');
+        g.addColorStop(0, 'rgba(9,11,8,0)');
+        g.addColorStop(1, 'rgba(9,11,8,0.55)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
     }
@@ -293,7 +298,7 @@
     //  Spawning — stochastic (exponential inter-arrival ≈ Poisson)
     // ============================================================
     const tracks = [];
-    const SPAWN_RATE = 1.7;          // mean tracks per second
+    const SPAWN_RATE = 3.4;          // mean tracks per second
     let nextSpawn = -Math.log(Math.random()) / SPAWN_RATE;
     let spawnAcc = 0;
 
@@ -394,6 +399,22 @@
         renderStill();
         return; // no animation loop at all
     }
+
+    // Pre-warm: the chamber is already busy the first time it scrolls into view.
+    for (let i = 0; i < 9; i++) {
+        const t = makeTrack(chooseType());
+        t.age = R(0, t.lifetime * 0.6);
+        tracks.push(t);
+    }
+
+    // Click (or tap) the chamber to fire a particle shower from that point.
+    canvas.style.cursor = 'crosshair';
+    canvas.addEventListener('click', (event) => {
+        const r = canvas.getBoundingClientRect();
+        tracks.push(makeTrack('shower', { x: event.clientX - r.left, y: event.clientY - r.top }));
+        if (tracks.length > 70) tracks.splice(0, tracks.length - 70);
+        if (!rafId) startLoop();
+    });
 
     document.addEventListener('visibilitychange', () => {
         visible = !document.hidden;

@@ -568,7 +568,7 @@ nav a.active {
     border: 1px solid var(--border-color);
     border-radius: 14px;
     background: var(--panel);
-    box-shadow: inset 0 0 0 1px rgba(255, 46, 68, 0.05);
+    box-shadow: inset 0 0 0 1px rgba(210, 247, 104, 0.05);
 }
 
 .cloud-chamber-copy {
@@ -621,11 +621,11 @@ nav a.active {
     aspect-ratio: 16 / 7;
     border-radius: 12px;
     overflow: hidden;
-    background: #05060d;
-    border: 1px solid rgba(120, 150, 210, 0.18);
+    background: #0c0f0b;
+    border: 1px solid rgba(130, 160, 120, 0.18);
     box-shadow:
-        inset 0 0 60px rgba(40, 70, 130, 0.18),
-        inset 0 0 0 1px rgba(180, 205, 255, 0.05),
+        inset 0 0 60px rgba(44, 58, 40, 0.18),
+        inset 0 0 0 1px rgba(206, 222, 184, 0.05),
         0 18px 50px -22px rgba(0, 0, 0, 0.8);
     isolation: isolate;
 }
@@ -644,8 +644,8 @@ nav a.active {
     pointer-events: none;
     background: linear-gradient(
         180deg,
-        rgba(170, 200, 255, 0.07) 0%,
-        rgba(170, 200, 255, 0) 22%,
+        rgba(196, 214, 170, 0.07) 0%,
+        rgba(196, 214, 170, 0) 22%,
         rgba(0, 0, 0, 0) 78%,
         rgba(0, 0, 0, 0.25) 100%);
     z-index: 2;
@@ -659,8 +659,8 @@ nav a.active {
     left: 12px;
     width: 14px;
     height: 14px;
-    border-top: 1px solid rgba(255, 46, 68, 0.45);
-    border-left: 1px solid rgba(255, 46, 68, 0.45);
+    border-top: 1px solid rgba(210, 247, 104, 0.45);
+    border-left: 1px solid rgba(210, 247, 104, 0.45);
     pointer-events: none;
     z-index: 3;
 }
@@ -705,7 +705,7 @@ nav a.active {
     font-size: 0.64rem;
     letter-spacing: 1px;
     text-transform: uppercase;
-    color: rgba(150, 180, 225, 0.7);
+    color: rgba(170, 190, 160, 0.7);
 }
 
 .cloud-chamber-overlay .status-strip span {
@@ -722,8 +722,8 @@ nav a.active {
     width: 5px;
     height: 5px;
     border-radius: 50%;
-    background: rgba(120, 168, 255, 0.8);
-    box-shadow: 0 0 6px rgba(120, 168, 255, 0.6);
+    background: rgba(156, 211, 190, 0.8);
+    box-shadow: 0 0 6px rgba(156, 211, 190, 0.6);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -772,11 +772,11 @@ nav a.active {
 
 .project-switch {
     min-height: 136px;
-    border: 1px solid rgba(255, 46, 68, 0.26);
+    border: 1px solid rgba(210, 247, 104, 0.26);
     border-radius: 8px;
     background:
         linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0)),
-        rgba(255, 70, 90, 0.025);
+        rgba(210, 247, 104, 0.025);
     color: var(--text-color);
     cursor: pointer;
     text-align: left;
@@ -784,14 +784,14 @@ nav a.active {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    box-shadow: inset 0 0 0 1px rgba(255, 46, 68, 0.045);
+    box-shadow: inset 0 0 0 1px rgba(210, 247, 104, 0.045);
     transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
 }
 
 .project-switch:hover,
 .project-switch:focus-visible {
-    border-color: rgba(255, 46, 68, 0.56);
-    background: rgba(255, 46, 68, 0.055);
+    border-color: rgba(210, 247, 104, 0.56);
+    background: rgba(210, 247, 104, 0.055);
     outline: none;
 }
 
@@ -800,13 +800,13 @@ nav a.active {
 }
 
 .project-switch.is-active {
-    border-color: rgba(120, 240, 255, 0.48);
+    border-color: rgba(156, 211, 190, 0.48);
     background:
-        radial-gradient(circle at 24px 18px, rgba(120, 240, 255, 0.095), rgba(120, 240, 255, 0) 42%),
-        rgba(120, 240, 255, 0.045);
+        radial-gradient(circle at 24px 18px, rgba(156, 211, 190, 0.095), rgba(156, 211, 190, 0) 42%),
+        rgba(156, 211, 190, 0.045);
     box-shadow:
-        inset 0 0 0 1px rgba(120, 240, 255, 0.075),
-        0 18px 46px -34px rgba(120, 240, 255, 0.8);
+        inset 0 0 0 1px rgba(156, 211, 190, 0.075),
+        0 18px 46px -34px rgba(156, 211, 190, 0.8);
 }
 
 .project-switch-meta {
@@ -818,7 +818,7 @@ nav a.active {
 }
 
 .project-switch.is-active .project-switch-meta {
-    color: #78f0ff;
+    color: #9cd3be;
 }
 
 .project-switch-title {
@@ -903,15 +903,15 @@ nav a.active {
     width: 100%;
     height: 500px;
     min-height: 0;
-    border: 1px solid rgba(120, 240, 255, 0.18);
+    border: 1px solid rgba(156, 211, 190, 0.18);
     border-radius: 12px;
     overflow: hidden;
     background:
-        radial-gradient(circle at 50% 50%, rgba(120, 240, 255, 0.06), rgba(5, 6, 10, 0) 46%),
-        #05060a;
+        radial-gradient(circle at 50% 50%, rgba(156, 211, 190, 0.06), rgba(9, 11, 8, 0) 46%),
+        #0c0f0b;
     box-shadow:
-        inset 0 0 0 1px rgba(255, 46, 68, 0.08),
-        inset 0 0 70px rgba(255, 46, 68, 0.08),
+        inset 0 0 0 1px rgba(210, 247, 104, 0.08),
+        inset 0 0 70px rgba(210, 247, 104, 0.08),
         0 26px 70px -36px rgba(0, 0, 0, 0.85);
     isolation: isolate;
 }
@@ -947,8 +947,8 @@ nav a.active {
     left: 12px;
     width: 15px;
     height: 15px;
-    border-top: 1px solid rgba(255, 46, 68, 0.55);
-    border-left: 1px solid rgba(255, 46, 68, 0.55);
+    border-top: 1px solid rgba(210, 247, 104, 0.55);
+    border-left: 1px solid rgba(210, 247, 104, 0.55);
     pointer-events: none;
     z-index: 3;
 }
@@ -978,8 +978,8 @@ nav a.active {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #78f0ff;
-    box-shadow: 0 0 10px rgba(120, 240, 255, 0.85);
+    background: #9cd3be;
+    box-shadow: 0 0 10px rgba(156, 211, 190, 0.85);
 }
 
 .random-walk-live.is-running .dot {
@@ -990,7 +990,7 @@ nav a.active {
     position: absolute;
     left: 15px;
     bottom: 13px;
-    color: rgba(247, 238, 240, 0.6);
+    color: rgba(241, 242, 233, 0.6);
     font-size: 0.66rem;
     letter-spacing: 1.1px;
     text-transform: uppercase;
@@ -1004,7 +1004,7 @@ nav a.active {
     display: flex;
     flex-direction: column;
     gap: 16px;
-    box-shadow: inset 0 0 0 1px rgba(255, 46, 68, 0.05);
+    box-shadow: inset 0 0 0 1px rgba(210, 247, 104, 0.05);
 }
 
 .random-walk-actions {
@@ -1019,9 +1019,9 @@ nav a.active {
 
 .rw-button {
     min-height: 38px;
-    border: 1px solid rgba(255, 46, 68, 0.34);
+    border: 1px solid rgba(210, 247, 104, 0.34);
     border-radius: 6px;
-    background: rgba(255, 46, 68, 0.08);
+    background: rgba(210, 247, 104, 0.08);
     color: var(--text-color);
     font-family: var(--font-mono);
     font-size: 0.68rem;
@@ -1034,7 +1034,7 @@ nav a.active {
 .rw-button:hover,
 .rw-button:focus-visible {
     border-color: var(--accent-color);
-    background: rgba(255, 46, 68, 0.16);
+    background: rgba(210, 247, 104, 0.16);
     outline: none;
 }
 
@@ -1043,9 +1043,9 @@ nav a.active {
 }
 
 .rw-button.primary {
-    border-color: rgba(120, 240, 255, 0.46);
-    background: rgba(120, 240, 255, 0.08);
-    color: #c9fbff;
+    border-color: rgba(156, 211, 190, 0.46);
+    background: rgba(156, 211, 190, 0.08);
+    color: #e3f5ec;
 }
 
 .rw-control {
@@ -1076,7 +1076,7 @@ nav a.active {
 .rw-control input[type="text"] {
     width: 100%;
     min-height: 38px;
-    border: 1px solid rgba(255, 46, 68, 0.28);
+    border: 1px solid rgba(210, 247, 104, 0.28);
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.24);
     color: var(--text-color);
@@ -1086,7 +1086,7 @@ nav a.active {
 }
 
 .rw-control input[type="text"]:focus {
-    border-color: rgba(120, 240, 255, 0.5);
+    border-color: rgba(156, 211, 190, 0.5);
     outline: none;
 }
 
@@ -1099,7 +1099,7 @@ nav a.active {
 
 .rw-stat {
     min-height: 66px;
-    border: 1px solid rgba(255, 46, 68, 0.18);
+    border: 1px solid rgba(210, 247, 104, 0.18);
     border-radius: 8px;
     padding: 11px 10px 10px;
     background: rgba(0, 0, 0, 0.16);
@@ -1111,8 +1111,8 @@ nav a.active {
     font-family: var(--font-mono);
     font-size: 1.08rem;
     line-height: 1.15;
-    color: #78f0ff;
-    text-shadow: 0 0 12px rgba(120, 240, 255, 0.35);
+    color: #9cd3be;
+    text-shadow: 0 0 12px rgba(156, 211, 190, 0.35);
 }
 
 .rw-stat-label {
@@ -1160,7 +1160,7 @@ nav a.active {
 .biased-walk-subproject {
     margin-top: 44px;
     padding-top: 34px;
-    border-top: 1px solid rgba(255, 46, 68, 0.24);
+    border-top: 1px solid rgba(210, 247, 104, 0.24);
 }
 
 .biased-walk-copy {
@@ -1177,7 +1177,7 @@ nav a.active {
     line-height: 1.15;
     letter-spacing: 0;
     margin-bottom: 10px;
-    text-shadow: 0 0 18px rgba(120, 240, 255, 0.3);
+    text-shadow: 0 0 18px rgba(156, 211, 190, 0.3);
 }
 
 .biased-walk-copy p {
@@ -1197,15 +1197,15 @@ nav a.active {
     width: 100%;
     height: 390px;
     min-height: 0;
-    border: 1px solid rgba(151, 255, 174, 0.22);
+    border: 1px solid rgba(183, 223, 94, 0.22);
     border-radius: 12px;
     overflow: hidden;
     background:
-        linear-gradient(90deg, rgba(120, 240, 255, 0.035), rgba(151, 255, 174, 0.07)),
-        #05060a;
+        linear-gradient(90deg, rgba(156, 211, 190, 0.035), rgba(183, 223, 94, 0.07)),
+        #0c0f0b;
     box-shadow:
-        inset 0 0 0 1px rgba(120, 240, 255, 0.06),
-        inset 0 0 70px rgba(151, 255, 174, 0.07),
+        inset 0 0 0 1px rgba(156, 211, 190, 0.06),
+        inset 0 0 70px rgba(183, 223, 94, 0.07),
         0 24px 62px -34px rgba(0, 0, 0, 0.85);
     isolation: isolate;
 }
@@ -1241,8 +1241,8 @@ nav a.active {
     left: 12px;
     width: 15px;
     height: 15px;
-    border-top: 1px solid rgba(151, 255, 174, 0.58);
-    border-left: 1px solid rgba(151, 255, 174, 0.58);
+    border-top: 1px solid rgba(183, 223, 94, 0.58);
+    border-left: 1px solid rgba(183, 223, 94, 0.58);
     pointer-events: none;
     z-index: 3;
 }
@@ -1272,8 +1272,8 @@ nav a.active {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #97ffae;
-    box-shadow: 0 0 10px rgba(151, 255, 174, 0.8);
+    background: #d2f768;
+    box-shadow: 0 0 10px rgba(183, 223, 94, 0.8);
 }
 
 .biased-walk-live.is-running .dot {
@@ -1285,7 +1285,7 @@ nav a.active {
     left: 15px;
     bottom: 13px;
     max-width: calc(100% - 30px);
-    color: rgba(247, 238, 240, 0.64);
+    color: rgba(241, 242, 233, 0.64);
     font-size: 0.66rem;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -1299,7 +1299,7 @@ nav a.active {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    box-shadow: inset 0 0 0 1px rgba(151, 255, 174, 0.06);
+    box-shadow: inset 0 0 0 1px rgba(183, 223, 94, 0.06);
 }
 
 .biased-walk-actions {
@@ -1314,9 +1314,9 @@ nav a.active {
 
 .bw-button {
     min-height: 38px;
-    border: 1px solid rgba(151, 255, 174, 0.32);
+    border: 1px solid rgba(183, 223, 94, 0.32);
     border-radius: 6px;
-    background: rgba(151, 255, 174, 0.075);
+    background: rgba(183, 223, 94, 0.075);
     color: var(--text-color);
     font-family: var(--font-mono);
     font-size: 0.68rem;
@@ -1328,8 +1328,8 @@ nav a.active {
 
 .bw-button:hover,
 .bw-button:focus-visible {
-    border-color: #97ffae;
-    background: rgba(151, 255, 174, 0.14);
+    border-color: #d2f768;
+    background: rgba(183, 223, 94, 0.14);
     outline: none;
 }
 
@@ -1338,9 +1338,9 @@ nav a.active {
 }
 
 .bw-button.primary {
-    border-color: rgba(120, 240, 255, 0.46);
-    background: rgba(120, 240, 255, 0.08);
-    color: #c9fbff;
+    border-color: rgba(156, 211, 190, 0.46);
+    background: rgba(156, 211, 190, 0.08);
+    color: #e3f5ec;
 }
 
 .bw-control {
@@ -1360,18 +1360,18 @@ nav a.active {
 }
 
 .bw-control output {
-    color: #97ffae;
+    color: #d2f768;
 }
 
 .bw-control input[type="range"] {
     width: 100%;
-    accent-color: #97ffae;
+    accent-color: #d2f768;
 }
 
 .bw-control input[type="text"] {
     width: 100%;
     min-height: 38px;
-    border: 1px solid rgba(151, 255, 174, 0.28);
+    border: 1px solid rgba(183, 223, 94, 0.28);
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.24);
     color: var(--text-color);
@@ -1381,7 +1381,7 @@ nav a.active {
 }
 
 .bw-control input[type="text"]:focus {
-    border-color: rgba(120, 240, 255, 0.5);
+    border-color: rgba(156, 211, 190, 0.5);
     outline: none;
 }
 
@@ -1394,7 +1394,7 @@ nav a.active {
 
 .bw-stat {
     min-height: 66px;
-    border: 1px solid rgba(151, 255, 174, 0.18);
+    border: 1px solid rgba(183, 223, 94, 0.18);
     border-radius: 8px;
     padding: 11px 10px 10px;
     background: rgba(0, 0, 0, 0.16);
@@ -1406,8 +1406,8 @@ nav a.active {
     font-family: var(--font-mono);
     font-size: 1.08rem;
     line-height: 1.15;
-    color: #97ffae;
-    text-shadow: 0 0 12px rgba(151, 255, 174, 0.35);
+    color: #d2f768;
+    text-shadow: 0 0 12px rgba(183, 223, 94, 0.35);
 }
 
 .bw-stat-label {
@@ -1456,7 +1456,7 @@ nav a.active {
 .vector-walk-subproject {
     margin-top: 44px;
     padding-top: 34px;
-    border-top: 1px solid rgba(120, 240, 255, 0.22);
+    border-top: 1px solid rgba(156, 211, 190, 0.22);
 }
 
 .vector-walk-copy {
@@ -1473,7 +1473,7 @@ nav a.active {
     line-height: 1.15;
     letter-spacing: 0;
     margin-bottom: 10px;
-    text-shadow: 0 0 18px rgba(255, 45, 166, 0.26);
+    text-shadow: 0 0 18px rgba(210, 247, 104, 0.26);
 }
 
 .vector-walk-copy p {
@@ -1493,16 +1493,16 @@ nav a.active {
     width: 100%;
     height: 430px;
     min-height: 0;
-    border: 1px solid rgba(120, 240, 255, 0.22);
+    border: 1px solid rgba(156, 211, 190, 0.22);
     border-radius: 12px;
     overflow: hidden;
     background:
-        radial-gradient(circle at 38% 42%, rgba(255, 45, 166, 0.08), rgba(5, 6, 10, 0) 42%),
-        radial-gradient(circle at 72% 58%, rgba(120, 240, 255, 0.07), rgba(5, 6, 10, 0) 40%),
-        #05060a;
+        radial-gradient(circle at 38% 42%, rgba(210, 247, 104, 0.08), rgba(9, 11, 8, 0) 42%),
+        radial-gradient(circle at 72% 58%, rgba(156, 211, 190, 0.07), rgba(9, 11, 8, 0) 40%),
+        #0c0f0b;
     box-shadow:
-        inset 0 0 0 1px rgba(120, 240, 255, 0.07),
-        inset 0 0 70px rgba(120, 240, 255, 0.07),
+        inset 0 0 0 1px rgba(156, 211, 190, 0.07),
+        inset 0 0 70px rgba(156, 211, 190, 0.07),
         0 24px 62px -34px rgba(0, 0, 0, 0.85);
     isolation: isolate;
 }
@@ -1538,8 +1538,8 @@ nav a.active {
     left: 12px;
     width: 15px;
     height: 15px;
-    border-top: 1px solid rgba(120, 240, 255, 0.62);
-    border-left: 1px solid rgba(120, 240, 255, 0.62);
+    border-top: 1px solid rgba(156, 211, 190, 0.62);
+    border-left: 1px solid rgba(156, 211, 190, 0.62);
     pointer-events: none;
     z-index: 3;
 }
@@ -1569,8 +1569,8 @@ nav a.active {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #78f0ff;
-    box-shadow: 0 0 10px rgba(120, 240, 255, 0.85);
+    background: #9cd3be;
+    box-shadow: 0 0 10px rgba(156, 211, 190, 0.85);
 }
 
 .vector-walk-live.is-running .dot {
@@ -1582,7 +1582,7 @@ nav a.active {
     left: 15px;
     bottom: 13px;
     max-width: calc(100% - 30px);
-    color: rgba(247, 238, 240, 0.64);
+    color: rgba(241, 242, 233, 0.64);
     font-size: 0.66rem;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -1596,7 +1596,7 @@ nav a.active {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    box-shadow: inset 0 0 0 1px rgba(120, 240, 255, 0.055);
+    box-shadow: inset 0 0 0 1px rgba(156, 211, 190, 0.055);
 }
 
 .vector-walk-actions {
@@ -1611,9 +1611,9 @@ nav a.active {
 
 .vw-button {
     min-height: 38px;
-    border: 1px solid rgba(120, 240, 255, 0.34);
+    border: 1px solid rgba(156, 211, 190, 0.34);
     border-radius: 6px;
-    background: rgba(120, 240, 255, 0.075);
+    background: rgba(156, 211, 190, 0.075);
     color: var(--text-color);
     font-family: var(--font-mono);
     font-size: 0.68rem;
@@ -1625,8 +1625,8 @@ nav a.active {
 
 .vw-button:hover,
 .vw-button:focus-visible {
-    border-color: #78f0ff;
-    background: rgba(120, 240, 255, 0.14);
+    border-color: #9cd3be;
+    background: rgba(156, 211, 190, 0.14);
     outline: none;
 }
 
@@ -1635,9 +1635,9 @@ nav a.active {
 }
 
 .vw-button.primary {
-    border-color: rgba(255, 45, 166, 0.48);
-    background: rgba(255, 45, 166, 0.08);
-    color: #ffd6ef;
+    border-color: rgba(210, 247, 104, 0.48);
+    background: rgba(210, 247, 104, 0.08);
+    color: #f1f2e9;
 }
 
 .vw-control {
@@ -1657,18 +1657,18 @@ nav a.active {
 }
 
 .vw-control output {
-    color: #78f0ff;
+    color: #9cd3be;
 }
 
 .vw-control input[type="range"] {
     width: 100%;
-    accent-color: #78f0ff;
+    accent-color: #9cd3be;
 }
 
 .vw-control input[type="text"] {
     width: 100%;
     min-height: 38px;
-    border: 1px solid rgba(120, 240, 255, 0.28);
+    border: 1px solid rgba(156, 211, 190, 0.28);
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.24);
     color: var(--text-color);
@@ -1678,7 +1678,7 @@ nav a.active {
 }
 
 .vw-control input[type="text"]:focus {
-    border-color: rgba(255, 45, 166, 0.5);
+    border-color: rgba(210, 247, 104, 0.5);
     outline: none;
 }
 
@@ -1691,7 +1691,7 @@ nav a.active {
 
 .vw-stat {
     min-height: 66px;
-    border: 1px solid rgba(120, 240, 255, 0.18);
+    border: 1px solid rgba(156, 211, 190, 0.18);
     border-radius: 8px;
     padding: 11px 10px 10px;
     background: rgba(0, 0, 0, 0.16);
@@ -1703,8 +1703,8 @@ nav a.active {
     font-family: var(--font-mono);
     font-size: 1.02rem;
     line-height: 1.15;
-    color: #78f0ff;
-    text-shadow: 0 0 12px rgba(120, 240, 255, 0.35);
+    color: #9cd3be;
+    text-shadow: 0 0 12px rgba(156, 211, 190, 0.35);
     overflow-wrap: anywhere;
 }
 
@@ -1773,7 +1773,7 @@ nav a.active {
     letter-spacing: 0;
     margin-bottom: 14px;
     color: var(--text-color);
-    text-shadow: 0 0 24px rgba(96, 245, 190, 0.28);
+    text-shadow: 0 0 24px rgba(156, 211, 190, 0.28);
 }
 
 .vector-sandbox-layout {
@@ -1785,13 +1785,13 @@ nav a.active {
     width: 100%;
     height: 680px;
     min-height: 0;
-    border: 1px solid rgba(96, 245, 190, 0.22);
+    border: 1px solid rgba(156, 211, 190, 0.22);
     border-radius: 12px;
     overflow: hidden;
-    background: #04060a;
+    background: #0b0d0a;
     box-shadow:
-        inset 0 0 0 1px rgba(125, 230, 255, 0.055),
-        inset 0 0 80px rgba(96, 245, 190, 0.06),
+        inset 0 0 0 1px rgba(156, 211, 190, 0.055),
+        inset 0 0 80px rgba(156, 211, 190, 0.06),
         0 28px 74px -38px rgba(0, 0, 0, 0.9);
     isolation: isolate;
 }
@@ -1801,7 +1801,7 @@ nav a.active {
     width: 100%;
     height: 100%;
     border: 0;
-    background: #04060a;
+    background: #0b0d0a;
 }
 
 .vector-sandbox-frame::before {
@@ -1829,8 +1829,8 @@ nav a.active {
     left: 12px;
     width: 15px;
     height: 15px;
-    border-top: 1px solid rgba(96, 245, 190, 0.62);
-    border-left: 1px solid rgba(96, 245, 190, 0.62);
+    border-top: 1px solid rgba(156, 211, 190, 0.62);
+    border-left: 1px solid rgba(156, 211, 190, 0.62);
     pointer-events: none;
     z-index: 3;
 }
@@ -1844,9 +1844,9 @@ nav a.active {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 1px solid rgba(125, 230, 255, 0.34);
+    border: 1px solid rgba(156, 211, 190, 0.34);
     border-radius: 6px;
-    background: rgba(4, 6, 10, 0.74);
+    background: rgba(9, 11, 8, 0.74);
     color: rgba(232, 244, 238, 0.86);
     font-family: var(--font-mono);
     font-size: 0.68rem;
@@ -1859,8 +1859,8 @@ nav a.active {
 .vector-sandbox-open:hover,
 .vector-sandbox-open:focus-visible {
     color: var(--text-color);
-    border-color: rgba(96, 245, 190, 0.72);
-    background: rgba(96, 245, 190, 0.1);
+    border-color: rgba(156, 211, 190, 0.72);
+    background: rgba(156, 211, 190, 0.1);
     outline: none;
 }
 
@@ -1906,7 +1906,7 @@ nav a.active {
     letter-spacing: 0;
     margin-bottom: 14px;
     color: var(--text-color);
-    text-shadow: 0 0 22px rgba(151, 255, 174, 0.3);
+    text-shadow: 0 0 22px rgba(183, 223, 94, 0.3);
 }
 
 .ecosystem-layout {
@@ -1921,16 +1921,16 @@ nav a.active {
     width: 100%;
     height: 620px;
     min-height: 0;
-    border: 1px solid rgba(151, 255, 174, 0.22);
+    border: 1px solid rgba(183, 223, 94, 0.22);
     border-radius: 12px;
     overflow: hidden;
     background:
-        radial-gradient(circle at 30% 24%, rgba(151, 255, 174, 0.11), rgba(5, 6, 10, 0) 34%),
-        radial-gradient(circle at 78% 72%, rgba(255, 191, 105, 0.08), rgba(5, 6, 10, 0) 36%),
-        #040608;
+        radial-gradient(circle at 30% 24%, rgba(183, 223, 94, 0.11), rgba(9, 11, 8, 0) 34%),
+        radial-gradient(circle at 78% 72%, rgba(226, 214, 150, 0.08), rgba(9, 11, 8, 0) 36%),
+        #0b0d0a;
     box-shadow:
-        inset 0 0 0 1px rgba(120, 240, 255, 0.05),
-        inset 0 0 80px rgba(151, 255, 174, 0.07),
+        inset 0 0 0 1px rgba(156, 211, 190, 0.05),
+        inset 0 0 80px rgba(183, 223, 94, 0.07),
         0 28px 74px -38px rgba(0, 0, 0, 0.9);
     isolation: isolate;
 }
@@ -1966,8 +1966,8 @@ nav a.active {
     left: 12px;
     width: 15px;
     height: 15px;
-    border-top: 1px solid rgba(151, 255, 174, 0.62);
-    border-left: 1px solid rgba(151, 255, 174, 0.62);
+    border-top: 1px solid rgba(183, 223, 94, 0.62);
+    border-left: 1px solid rgba(183, 223, 94, 0.62);
     pointer-events: none;
     z-index: 3;
 }
@@ -1997,8 +1997,8 @@ nav a.active {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #97ffae;
-    box-shadow: 0 0 10px rgba(151, 255, 174, 0.85);
+    background: #d2f768;
+    box-shadow: 0 0 10px rgba(183, 223, 94, 0.85);
 }
 
 .ecosystem-live.is-running .dot {
@@ -2010,7 +2010,7 @@ nav a.active {
     left: 15px;
     bottom: 13px;
     max-width: calc(100% - 30px);
-    color: rgba(247, 238, 240, 0.62);
+    color: rgba(241, 242, 233, 0.62);
     font-size: 0.66rem;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -2024,7 +2024,7 @@ nav a.active {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    box-shadow: inset 0 0 0 1px rgba(151, 255, 174, 0.055);
+    box-shadow: inset 0 0 0 1px rgba(183, 223, 94, 0.055);
 }
 
 .ecosystem-actions {
@@ -2039,9 +2039,9 @@ nav a.active {
 
 .eco-button {
     min-height: 38px;
-    border: 1px solid rgba(151, 255, 174, 0.32);
+    border: 1px solid rgba(183, 223, 94, 0.32);
     border-radius: 6px;
-    background: rgba(151, 255, 174, 0.07);
+    background: rgba(183, 223, 94, 0.07);
     color: var(--text-color);
     font-family: var(--font-mono);
     font-size: 0.68rem;
@@ -2053,8 +2053,8 @@ nav a.active {
 
 .eco-button:hover,
 .eco-button:focus-visible {
-    border-color: #97ffae;
-    background: rgba(151, 255, 174, 0.14);
+    border-color: #d2f768;
+    background: rgba(183, 223, 94, 0.14);
     outline: none;
 }
 
@@ -2063,9 +2063,9 @@ nav a.active {
 }
 
 .eco-button.primary {
-    border-color: rgba(120, 240, 255, 0.46);
-    background: rgba(120, 240, 255, 0.08);
-    color: #c9fbff;
+    border-color: rgba(156, 211, 190, 0.46);
+    background: rgba(156, 211, 190, 0.08);
+    color: #e3f5ec;
 }
 
 .eco-control {
@@ -2085,18 +2085,18 @@ nav a.active {
 }
 
 .eco-control output {
-    color: #97ffae;
+    color: #d2f768;
 }
 
 .eco-control input[type="range"] {
     width: 100%;
-    accent-color: #97ffae;
+    accent-color: #d2f768;
 }
 
 .eco-control input[type="text"] {
     width: 100%;
     min-height: 38px;
-    border: 1px solid rgba(151, 255, 174, 0.28);
+    border: 1px solid rgba(183, 223, 94, 0.28);
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.24);
     color: var(--text-color);
@@ -2106,12 +2106,12 @@ nav a.active {
 }
 
 .eco-control input[type="text"]:focus {
-    border-color: rgba(120, 240, 255, 0.5);
+    border-color: rgba(156, 211, 190, 0.5);
     outline: none;
 }
 
 .ecosystem-rules {
-    border: 1px solid rgba(151, 255, 174, 0.16);
+    border: 1px solid rgba(183, 223, 94, 0.16);
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.16);
     padding: 13px 13px 12px;
@@ -2123,7 +2123,7 @@ nav a.active {
     font-size: 0.73rem;
     letter-spacing: 1.1px;
     text-transform: uppercase;
-    color: #ffbf69;
+    color: #e2d696;
 }
 
 .ecosystem-rules p {
@@ -2150,7 +2150,7 @@ nav a.active {
 
 .eco-stat {
     min-height: 66px;
-    border: 1px solid rgba(151, 255, 174, 0.18);
+    border: 1px solid rgba(183, 223, 94, 0.18);
     border-radius: 8px;
     padding: 11px 10px 10px;
     background: rgba(0, 0, 0, 0.16);
@@ -2162,8 +2162,8 @@ nav a.active {
     font-family: var(--font-mono);
     font-size: 1.02rem;
     line-height: 1.15;
-    color: #97ffae;
-    text-shadow: 0 0 12px rgba(151, 255, 174, 0.35);
+    color: #d2f768;
+    text-shadow: 0 0 12px rgba(183, 223, 94, 0.35);
     overflow-wrap: anywhere;
 }
 
@@ -2231,7 +2231,7 @@ nav a.active {
     letter-spacing: 0;
     margin-bottom: 14px;
     color: var(--text-color);
-    text-shadow: 0 0 22px rgba(255, 138, 43, 0.42);
+    text-shadow: 0 0 22px rgba(236, 255, 182, 0.42);
 }
 
 .uniform-layout {
@@ -2246,16 +2246,16 @@ nav a.active {
     width: 100%;
     height: 675px;
     min-height: 0;
-    border: 1px solid rgba(255, 190, 105, 0.22);
+    border: 1px solid rgba(226, 214, 150, 0.22);
     border-radius: 12px;
     overflow: hidden;
     background:
-        radial-gradient(circle at 42% 36%, rgba(255, 138, 43, 0.08), rgba(5, 6, 10, 0) 44%),
-        radial-gradient(circle at 72% 70%, rgba(120, 240, 255, 0.05), rgba(5, 6, 10, 0) 40%),
-        #05060a;
+        radial-gradient(circle at 42% 36%, rgba(236, 255, 182, 0.08), rgba(9, 11, 8, 0) 44%),
+        radial-gradient(circle at 72% 70%, rgba(156, 211, 190, 0.05), rgba(9, 11, 8, 0) 40%),
+        #0c0f0b;
     box-shadow:
-        inset 0 0 0 1px rgba(255, 138, 43, 0.08),
-        inset 0 0 70px rgba(255, 138, 43, 0.08),
+        inset 0 0 0 1px rgba(236, 255, 182, 0.08),
+        inset 0 0 70px rgba(236, 255, 182, 0.08),
         0 26px 70px -36px rgba(0, 0, 0, 0.85);
     isolation: isolate;
 }
@@ -2291,8 +2291,8 @@ nav a.active {
     left: 12px;
     width: 15px;
     height: 15px;
-    border-top: 1px solid rgba(255, 138, 43, 0.62);
-    border-left: 1px solid rgba(255, 138, 43, 0.62);
+    border-top: 1px solid rgba(236, 255, 182, 0.62);
+    border-left: 1px solid rgba(236, 255, 182, 0.62);
     pointer-events: none;
     z-index: 3;
 }
@@ -2322,8 +2322,8 @@ nav a.active {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #ffbf69;
-    box-shadow: 0 0 10px rgba(255, 191, 105, 0.85);
+    background: #e2d696;
+    box-shadow: 0 0 10px rgba(226, 214, 150, 0.85);
 }
 
 .uniform-live.is-running .dot {
@@ -2335,7 +2335,7 @@ nav a.active {
     left: 15px;
     bottom: 13px;
     max-width: calc(100% - 30px);
-    color: rgba(247, 238, 240, 0.62);
+    color: rgba(241, 242, 233, 0.62);
     font-size: 0.66rem;
     letter-spacing: 1px;
     text-transform: uppercase;
@@ -2349,7 +2349,7 @@ nav a.active {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    box-shadow: inset 0 0 0 1px rgba(255, 138, 43, 0.06);
+    box-shadow: inset 0 0 0 1px rgba(236, 255, 182, 0.06);
 }
 
 .uniform-actions {
@@ -2364,9 +2364,9 @@ nav a.active {
 
 .ud-button {
     min-height: 38px;
-    border: 1px solid rgba(255, 138, 43, 0.36);
+    border: 1px solid rgba(236, 255, 182, 0.36);
     border-radius: 6px;
-    background: rgba(255, 138, 43, 0.08);
+    background: rgba(236, 255, 182, 0.08);
     color: var(--text-color);
     font-family: var(--font-mono);
     font-size: 0.68rem;
@@ -2379,7 +2379,7 @@ nav a.active {
 .ud-button:hover,
 .ud-button:focus-visible {
     border-color: var(--accent-orange);
-    background: rgba(255, 138, 43, 0.16);
+    background: rgba(236, 255, 182, 0.16);
     outline: none;
 }
 
@@ -2388,9 +2388,9 @@ nav a.active {
 }
 
 .ud-button.primary {
-    border-color: rgba(120, 240, 255, 0.46);
-    background: rgba(120, 240, 255, 0.08);
-    color: #c9fbff;
+    border-color: rgba(156, 211, 190, 0.46);
+    background: rgba(156, 211, 190, 0.08);
+    color: #e3f5ec;
 }
 
 .ud-control {
@@ -2410,7 +2410,7 @@ nav a.active {
 }
 
 .ud-control output {
-    color: #ffbf69;
+    color: #e2d696;
 }
 
 .ud-control input[type="range"] {
@@ -2421,7 +2421,7 @@ nav a.active {
 .ud-control input[type="text"] {
     width: 100%;
     min-height: 38px;
-    border: 1px solid rgba(255, 138, 43, 0.3);
+    border: 1px solid rgba(236, 255, 182, 0.3);
     border-radius: 6px;
     background: rgba(0, 0, 0, 0.24);
     color: var(--text-color);
@@ -2431,7 +2431,7 @@ nav a.active {
 }
 
 .ud-control input[type="text"]:focus {
-    border-color: rgba(120, 240, 255, 0.5);
+    border-color: rgba(156, 211, 190, 0.5);
     outline: none;
 }
 
@@ -2444,7 +2444,7 @@ nav a.active {
 
 .ud-stat {
     min-height: 66px;
-    border: 1px solid rgba(255, 138, 43, 0.18);
+    border: 1px solid rgba(236, 255, 182, 0.18);
     border-radius: 8px;
     padding: 11px 10px 10px;
     background: rgba(0, 0, 0, 0.16);
@@ -2456,8 +2456,8 @@ nav a.active {
     font-family: var(--font-mono);
     font-size: 1.08rem;
     line-height: 1.15;
-    color: #ffbf69;
-    text-shadow: 0 0 12px rgba(255, 191, 105, 0.35);
+    color: #e2d696;
+    text-shadow: 0 0 12px rgba(226, 214, 150, 0.35);
 }
 
 .ud-stat-label {

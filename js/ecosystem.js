@@ -36,7 +36,8 @@
     let W = 0, H = 0, dpr = 1;
     let rng = makeRng('mote-field');
     let seedHash = hashSeed('mote-field');
-    let running = false;
+    // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
+    let running = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     let visible = projectActive && !document.hidden;
     let rafId = 0;
     let lastTime = 0;
@@ -438,21 +439,21 @@
     function drawBackground() {
         ctx.globalCompositeOperation = 'source-over';
         const bg = ctx.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, '#05070d');
-        bg.addColorStop(0.48, '#06100d');
-        bg.addColorStop(1, '#030405');
+        bg.addColorStop(0, '#0c0f0b');
+        bg.addColorStop(0.48, '#0d130d');
+        bg.addColorStop(1, '#090b08');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, W, H);
 
         const glow = ctx.createRadialGradient(W * 0.32, H * 0.3, 0, W * 0.32, H * 0.3, Math.max(W, H) * 0.62);
-        glow.addColorStop(0, 'rgba(151,255,174,0.16)');
-        glow.addColorStop(0.32, 'rgba(120,240,255,0.055)');
+        glow.addColorStop(0, 'rgba(183,223,94,0.16)');
+        glow.addColorStop(0.32, 'rgba(156,211,190,0.055)');
         glow.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, W, H);
 
         const amber = ctx.createRadialGradient(W * 0.82, H * 0.74, 0, W * 0.82, H * 0.74, Math.max(W, H) * 0.48);
-        amber.addColorStop(0, 'rgba(255,191,105,0.11)');
+        amber.addColorStop(0, 'rgba(226,214,150,0.11)');
         amber.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = amber;
         ctx.fillRect(0, 0, W, H);
@@ -475,7 +476,7 @@
             const len = clamp(mag * 0.13, 10, 34);
             const ax = w.x / mag;
             const ay = w.y / mag;
-            ctx.strokeStyle = 'rgba(151,255,174,' + (0.035 + chaos * 0.045).toFixed(3) + ')';
+            ctx.strokeStyle = 'rgba(183,223,94,' + (0.035 + chaos * 0.045).toFixed(3) + ')';
             ctx.beginPath();
             ctx.moveTo(x - ax * len * 0.5, y - ay * len * 0.5);
             ctx.lineTo(x + ax * len * 0.5, y + ay * len * 0.5);
@@ -489,7 +490,7 @@
             const x = ((m.x + time * 0.012 * m.depth + Math.sin(time * 0.8 + m.phase) * 0.004) % 1) * W;
             const y = ((m.y + Math.sin(time * 0.47 + m.phase) * 0.014 + 1) % 1) * H;
             const alpha = (0.08 + 0.18 * m.depth) * (0.55 + 0.45 * Math.sin(time * 1.6 + m.phase));
-            ctx.fillStyle = 'rgba(247,238,240,' + Math.max(0, alpha).toFixed(3) + ')';
+            ctx.fillStyle = 'rgba(241,242,233,' + Math.max(0, alpha).toFixed(3) + ')';
             ctx.fillRect(x, y, m.size, m.size);
         }
     }
@@ -510,7 +511,7 @@
             ctx.stroke();
             if (s.bloom) {
                 ctx.globalCompositeOperation = 'lighter';
-                ctx.fillStyle = 'rgba(255,191,105,0.22)';
+                ctx.fillStyle = 'rgba(226,214,150,0.22)';
                 ctx.beginPath();
                 ctx.arc(x + sway, y0 - h, 2.4, 0, Math.PI * 2);
                 ctx.fill();
@@ -525,7 +526,7 @@
             const x = n.x * W;
             const y = n.y * H;
             const pulse = 0.62 + 0.38 * Math.sin(time * 2 + n.pulse);
-            const color = n.hue === 'cyan' ? [120, 240, 255] : [255, 191, 105];
+            const color = n.hue === 'cyan' ? [156, 211, 190] : [226, 214, 150];
             const g = ctx.createRadialGradient(x, y, 0, x, y, n.radius * (2.4 + pulse));
             g.addColorStop(0, 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',0.20)');
             g.addColorStop(1, 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',0)');
@@ -557,13 +558,13 @@
     }
 
     function drawLeaf() {
-        drawTrail(leaf.trail, [255, 191, 105], 2.2);
+        drawTrail(leaf.trail, [226, 214, 150], 2.2);
 
         ctx.save();
         ctx.translate(leaf.x, leaf.y);
         ctx.rotate(leaf.angle);
         ctx.globalCompositeOperation = 'source-over';
-        ctx.shadowColor = 'rgba(255,191,105,0.28)';
+        ctx.shadowColor = 'rgba(226,214,150,0.28)';
         ctx.shadowBlur = 14;
 
         const body = ctx.createLinearGradient(-18, -24, 18, 28);
@@ -602,7 +603,7 @@
     }
 
     function drawBug() {
-        drawTrail(bug.trail, [255, 45, 166], 2);
+        drawTrail(bug.trail, [210, 247, 104], 2);
 
         const speed = Math.hypot(bug.vx, bug.vy);
         const angle = Number.isFinite(bug.heading) ? bug.heading : 0;
@@ -612,10 +613,10 @@
         ctx.translate(bug.x, bug.y);
         ctx.rotate(angle);
         ctx.globalCompositeOperation = 'lighter';
-        ctx.shadowColor = 'rgba(255,45,166,0.55)';
+        ctx.shadowColor = 'rgba(210,247,104,0.55)';
         ctx.shadowBlur = 16;
 
-        ctx.fillStyle = 'rgba(120,240,255,0.18)';
+        ctx.fillStyle = 'rgba(156,211,190,0.18)';
         ctx.beginPath();
         ctx.ellipse(-2, -8, 13 + flap * 2, 5, -0.55, 0, Math.PI * 2);
         ctx.fill();
@@ -623,19 +624,19 @@
         ctx.ellipse(-2, 8, 13 - flap * 2, 5, 0.55, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = 'rgba(255,45,166,0.92)';
+        ctx.fillStyle = 'rgba(210,247,104,0.92)';
         ctx.beginPath();
         ctx.ellipse(0, 0, 7.5, 4.7, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = 'rgba(247,238,240,0.95)';
+        ctx.fillStyle = 'rgba(241,242,233,0.95)';
         ctx.beginPath();
         ctx.arc(6, -2, 1.5, 0, Math.PI * 2);
         ctx.arc(6, 2, 1.5, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(247,238,240,0.5)';
+        ctx.strokeStyle = 'rgba(241,242,233,0.5)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(6, -2);
@@ -652,7 +653,7 @@
         const radius = lerp(10, 150, t);
         const alpha = 1 - t;
         ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = 'rgba(120,240,255,' + (alpha * 0.35).toFixed(3) + ')';
+        ctx.strokeStyle = 'rgba(156,211,190,' + (alpha * 0.35).toFixed(3) + ')';
         ctx.lineWidth = 1 + alpha * 2;
         ctx.beginPath();
         ctx.arc(disturbance.x, disturbance.y, radius, 0, Math.PI * 2);
@@ -662,8 +663,8 @@
     function drawVignette() {
         ctx.globalCompositeOperation = 'source-over';
         const g = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.24, W * 0.5, H * 0.5, Math.max(W, H) * 0.74);
-        g.addColorStop(0, 'rgba(3,4,7,0)');
-        g.addColorStop(1, 'rgba(3,4,7,0.72)');
+        g.addColorStop(0, 'rgba(9,11,8,0)');
+        g.addColorStop(1, 'rgba(9,11,8,0.72)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
     }
@@ -780,7 +781,6 @@
             projectActive = !!event.detail.active;
             visible = projectActive && !document.hidden;
             if (!projectActive) {
-                running = false;
                 stopLoop();
             } else {
                 resize();

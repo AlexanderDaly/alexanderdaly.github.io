@@ -35,19 +35,20 @@
     };
 
     const COLORS = [
-        [120, 240, 255],
-        [255, 138, 43],
-        [255, 46, 68],
-        [255, 45, 166],
-        [247, 238, 240],
-        [151, 255, 174]
+        [210, 247, 104],
+        [156, 211, 190],
+        [241, 242, 233],
+        [183, 223, 94],
+        [226, 214, 150],
+        [118, 148, 134]
     ];
 
     let W = 0, H = 0, dpr = 1;
     let rng = makeRng('daly-2026');
     let walkers = [];
     let stepCount = 0;
-    let running = false;
+    // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
+    let running = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     let visible = projectActive && !document.hidden;
     let rafId = 0;
 
@@ -185,15 +186,15 @@
     function drawBackground() {
         ctx.globalCompositeOperation = 'source-over';
         const bg = ctx.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, '#070912');
-        bg.addColorStop(0.56, '#05060a');
-        bg.addColorStop(1, '#030407');
+        bg.addColorStop(0, '#0f130e');
+        bg.addColorStop(0.56, '#0c0f0b');
+        bg.addColorStop(1, '#090b08');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, W, H);
 
         const glow = ctx.createRadialGradient(W * 0.5, H * 0.5, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.58);
-        glow.addColorStop(0, 'rgba(120,240,255,0.075)');
-        glow.addColorStop(0.48, 'rgba(255,46,68,0.035)');
+        glow.addColorStop(0, 'rgba(156,211,190,0.075)');
+        glow.addColorStop(0.48, 'rgba(210,247,104,0.035)');
         glow.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, W, H);
@@ -206,7 +207,7 @@
 
         ctx.globalCompositeOperation = 'source-over';
         ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(120,240,255,0.075)';
+        ctx.strokeStyle = 'rgba(156,211,190,0.075)';
         ctx.beginPath();
         for (let x = min; x <= max; x += gridStep) {
             const px = cx + x * scale;
@@ -220,7 +221,7 @@
         }
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(255,46,68,0.22)';
+        ctx.strokeStyle = 'rgba(210,247,104,0.22)';
         ctx.beginPath();
         ctx.moveTo(cx, 0);
         ctx.lineTo(cx, H);
@@ -237,7 +238,7 @@
         ctx.globalCompositeOperation = 'source-over';
         ctx.save();
         ctx.setLineDash([7, 9]);
-        ctx.strokeStyle = 'rgba(255,138,43,0.46)';
+        ctx.strokeStyle = 'rgba(236,255,182,0.46)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -276,7 +277,7 @@
 
     function drawOrigin(cx, cy) {
         ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(247,238,240,0.8)';
+        ctx.strokeStyle = 'rgba(241,242,233,0.8)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(cx - 9, cy);
@@ -284,15 +285,15 @@
         ctx.moveTo(cx, cy - 9);
         ctx.lineTo(cx, cy + 9);
         ctx.stroke();
-        ctx.fillStyle = 'rgba(255,46,68,0.9)';
+        ctx.fillStyle = 'rgba(210,247,104,0.9)';
         ctx.fillRect(cx - 2, cy - 2, 4, 4);
     }
 
     function drawVignette() {
         ctx.globalCompositeOperation = 'source-over';
         const g = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.28, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-        g.addColorStop(0, 'rgba(3,4,7,0)');
-        g.addColorStop(1, 'rgba(3,4,7,0.68)');
+        g.addColorStop(0, 'rgba(9,11,8,0)');
+        g.addColorStop(1, 'rgba(9,11,8,0.68)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
     }
@@ -426,7 +427,6 @@
             projectActive = !!event.detail.active;
             visible = projectActive && !document.hidden;
             if (!projectActive) {
-                running = false;
                 stopLoop();
             } else {
                 resize();
@@ -496,7 +496,8 @@
     let lastStep = { x: 0, y: 0 };
     let lastNoise = { x: 0, y: 0 };
     let stepCount = 0;
-    let running = false;
+    // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
+    let running = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     let visible = projectActive && !document.hidden;
     let rafId = 0;
 
@@ -673,15 +674,15 @@
     function drawBackground() {
         ctx.globalCompositeOperation = 'source-over';
         const bg = ctx.createLinearGradient(0, 0, W, H);
-        bg.addColorStop(0, '#05060d');
-        bg.addColorStop(0.55, '#06070c');
-        bg.addColorStop(1, '#030407');
+        bg.addColorStop(0, '#0c0f0b');
+        bg.addColorStop(0.55, '#0d100c');
+        bg.addColorStop(1, '#090b08');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, W, H);
 
         const glow = ctx.createRadialGradient(W * 0.42, H * 0.46, 0, W * 0.42, H * 0.46, Math.max(W, H) * 0.58);
-        glow.addColorStop(0, 'rgba(120,240,255,0.08)');
-        glow.addColorStop(0.46, 'rgba(255,45,166,0.045)');
+        glow.addColorStop(0, 'rgba(156,211,190,0.08)');
+        glow.addColorStop(0.46, 'rgba(210,247,104,0.045)');
         glow.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, W, H);
@@ -696,7 +697,7 @@
 
         ctx.globalCompositeOperation = 'source-over';
         ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(120,240,255,0.065)';
+        ctx.strokeStyle = 'rgba(156,211,190,0.065)';
         ctx.beginPath();
         for (let x = minX; x <= maxX; x += gridStep) {
             const px = cx + x * scale;
@@ -710,7 +711,7 @@
         }
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(255,45,166,0.24)';
+        ctx.strokeStyle = 'rgba(210,247,104,0.24)';
         ctx.beginPath();
         ctx.moveTo(cx, 0);
         ctx.lineTo(cx, H);
@@ -745,7 +746,7 @@
         ctx.globalCompositeOperation = 'source-over';
         ctx.save();
         ctx.setLineDash([7, 9]);
-        ctx.strokeStyle = 'rgba(255,45,166,0.38)';
+        ctx.strokeStyle = 'rgba(210,247,104,0.38)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(cx, cy);
@@ -759,7 +760,7 @@
         ctx.globalCompositeOperation = 'lighter';
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.strokeStyle = 'rgba(120,240,255,0.68)';
+        ctx.strokeStyle = 'rgba(156,211,190,0.68)';
         ctx.lineWidth = 1.55;
         ctx.beginPath();
         ctx.moveTo(cx + path[0].x * scale, cy - path[0].y * scale);
@@ -771,7 +772,7 @@
         ctx.stroke();
 
         ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = 'rgba(255,45,166,0.94)';
+        ctx.fillStyle = 'rgba(210,247,104,0.94)';
         const size = 5;
         ctx.fillRect(cx + point.x * scale - size / 2, cy - point.y * scale - size / 2, size, size);
     }
@@ -788,14 +789,14 @@
         };
 
         if (!stepCount) {
-            drawArrow(px, py, px + Math.max(18, drift.x * arrowScale), py, 'rgba(255,45,166,0.72)', 1.4);
+            drawArrow(px, py, px + Math.max(18, drift.x * arrowScale), py, 'rgba(210,247,104,0.72)', 1.4);
             return;
         }
 
         ctx.globalCompositeOperation = 'source-over';
-        drawArrow(px, py, driftEnd.x, driftEnd.y, 'rgba(255,45,166,0.72)', 1.4);
-        drawArrow(driftEnd.x, driftEnd.y, noiseEnd.x, noiseEnd.y, 'rgba(120,240,255,0.72)', 1.2);
-        drawArrow(px, py, px + lastStep.x * arrowScale, py - lastStep.y * arrowScale, 'rgba(247,238,240,0.74)', 1.6);
+        drawArrow(px, py, driftEnd.x, driftEnd.y, 'rgba(210,247,104,0.72)', 1.4);
+        drawArrow(driftEnd.x, driftEnd.y, noiseEnd.x, noiseEnd.y, 'rgba(156,211,190,0.72)', 1.2);
+        drawArrow(px, py, px + lastStep.x * arrowScale, py - lastStep.y * arrowScale, 'rgba(241,242,233,0.74)', 1.6);
     }
 
     function drawVectorInset() {
@@ -808,20 +809,20 @@
         const noiseR = clamp(noise / 1.2, 0, 1) * r;
 
         ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(120,240,255,0.22)';
+        ctx.strokeStyle = 'rgba(156,211,190,0.22)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(x, y, noiseR, 0, Math.PI * 2);
         ctx.stroke();
-        drawArrow(x, y, x + driftPx, y, 'rgba(255,45,166,0.62)', 1.2);
-        ctx.fillStyle = 'rgba(247,238,240,0.46)';
+        drawArrow(x, y, x + driftPx, y, 'rgba(210,247,104,0.62)', 1.2);
+        ctx.fillStyle = 'rgba(241,242,233,0.46)';
         ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillText('noise disk', x - 30, y + r + 17);
     }
 
     function drawOrigin(cx, cy) {
         ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(247,238,240,0.76)';
+        ctx.strokeStyle = 'rgba(241,242,233,0.76)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(cx - 9, cy);
@@ -829,15 +830,15 @@
         ctx.moveTo(cx, cy - 9);
         ctx.lineTo(cx, cy + 9);
         ctx.stroke();
-        ctx.fillStyle = 'rgba(255,45,166,0.9)';
+        ctx.fillStyle = 'rgba(210,247,104,0.9)';
         ctx.fillRect(cx - 2, cy - 2, 4, 4);
     }
 
     function drawVignette() {
         ctx.globalCompositeOperation = 'source-over';
         const g = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.24, W * 0.5, H * 0.5, Math.max(W, H) * 0.76);
-        g.addColorStop(0, 'rgba(3,4,7,0)');
-        g.addColorStop(1, 'rgba(3,4,7,0.66)');
+        g.addColorStop(0, 'rgba(9,11,8,0)');
+        g.addColorStop(1, 'rgba(9,11,8,0.66)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
     }
@@ -963,7 +964,6 @@
             projectActive = !!event.detail.active;
             visible = projectActive && !document.hidden;
             if (!projectActive) {
-                running = false;
                 stopLoop();
             } else {
                 resize();
@@ -1026,7 +1026,8 @@
     let rng = makeRng('right-drift');
     let walker = { x: 0, y: 0, path: [{ x: 0, y: 0 }] };
     let stepCount = 0;
-    let running = false;
+    // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
+    let running = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     let visible = projectActive && !document.hidden;
     let rafId = 0;
 
@@ -1211,16 +1212,16 @@
     function drawBackground() {
         ctx.globalCompositeOperation = 'source-over';
         const bg = ctx.createLinearGradient(0, 0, W, H);
-        bg.addColorStop(0, '#05060a');
-        bg.addColorStop(0.56, '#060a0b');
-        bg.addColorStop(1, '#030407');
+        bg.addColorStop(0, '#0c0f0b');
+        bg.addColorStop(0.56, '#0d110c');
+        bg.addColorStop(1, '#090b08');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, W, H);
 
         const glow = ctx.createLinearGradient(0, H * 0.5, W, H * 0.5);
-        glow.addColorStop(0, 'rgba(255,46,68,0.035)');
-        glow.addColorStop(0.62, 'rgba(151,255,174,0.08)');
-        glow.addColorStop(1, 'rgba(120,240,255,0.035)');
+        glow.addColorStop(0, 'rgba(210,247,104,0.035)');
+        glow.addColorStop(0.62, 'rgba(183,223,94,0.08)');
+        glow.addColorStop(1, 'rgba(156,211,190,0.035)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, W, H);
     }
@@ -1234,7 +1235,7 @@
 
         ctx.globalCompositeOperation = 'source-over';
         ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(151,255,174,0.07)';
+        ctx.strokeStyle = 'rgba(183,223,94,0.07)';
         ctx.beginPath();
         for (let x = minX; x <= maxX; x += gridStep) {
             const px = cx + x * scale;
@@ -1248,7 +1249,7 @@
         }
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(255,46,68,0.22)';
+        ctx.strokeStyle = 'rgba(210,247,104,0.22)';
         ctx.beginPath();
         ctx.moveTo(cx, 0);
         ctx.lineTo(cx, H);
@@ -1269,7 +1270,7 @@
         ctx.globalCompositeOperation = 'source-over';
         ctx.save();
         ctx.setLineDash([7, 9]);
-        ctx.strokeStyle = 'rgba(151,255,174,0.34)';
+        ctx.strokeStyle = 'rgba(183,223,94,0.34)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.ellipse(ex, cy, radiusX, radiusY, 0, 0, Math.PI * 2);
@@ -1284,7 +1285,7 @@
         const distance = ex - cx;
 
         ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(151,255,174,0.55)';
+        ctx.strokeStyle = 'rgba(183,223,94,0.55)';
         ctx.lineWidth = 1.3;
         ctx.beginPath();
         ctx.moveTo(cx, cy);
@@ -1293,7 +1294,7 @@
 
         if (Math.abs(distance) < 18) return;
         const dir = distance >= 0 ? 1 : -1;
-        ctx.fillStyle = 'rgba(151,255,174,0.75)';
+        ctx.fillStyle = 'rgba(183,223,94,0.75)';
         ctx.beginPath();
         ctx.moveTo(ex, cy);
         ctx.lineTo(ex - dir * 10, cy - 5);
@@ -1309,7 +1310,7 @@
         ctx.globalCompositeOperation = 'lighter';
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.strokeStyle = rgba([151, 255, 174], 0.68);
+        ctx.strokeStyle = rgba([183, 223, 94], 0.68);
         ctx.lineWidth = 1.55;
         ctx.beginPath();
         ctx.moveTo(cx + path[0].x * scale, cy - path[0].y * scale);
@@ -1321,14 +1322,14 @@
         ctx.stroke();
 
         ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = rgba([120, 240, 255], 0.94);
+        ctx.fillStyle = rgba([156, 211, 190], 0.94);
         const size = 5;
         ctx.fillRect(cx + walker.x * scale - size / 2, cy - walker.y * scale - size / 2, size, size);
     }
 
     function drawOrigin(cx, cy) {
         ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(247,238,240,0.76)';
+        ctx.strokeStyle = 'rgba(241,242,233,0.76)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(cx - 9, cy);
@@ -1336,15 +1337,15 @@
         ctx.moveTo(cx, cy - 9);
         ctx.lineTo(cx, cy + 9);
         ctx.stroke();
-        ctx.fillStyle = 'rgba(255,46,68,0.9)';
+        ctx.fillStyle = 'rgba(210,247,104,0.9)';
         ctx.fillRect(cx - 2, cy - 2, 4, 4);
     }
 
     function drawVignette() {
         ctx.globalCompositeOperation = 'source-over';
         const g = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.24, W * 0.5, H * 0.5, Math.max(W, H) * 0.76);
-        g.addColorStop(0, 'rgba(3,4,7,0)');
-        g.addColorStop(1, 'rgba(3,4,7,0.66)');
+        g.addColorStop(0, 'rgba(9,11,8,0)');
+        g.addColorStop(1, 'rgba(9,11,8,0.66)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
     }
@@ -1465,7 +1466,6 @@
             projectActive = !!event.detail.active;
             visible = projectActive && !document.hidden;
             if (!projectActive) {
-                running = false;
                 stopLoop();
             } else {
                 resize();

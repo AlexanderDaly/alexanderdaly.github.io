@@ -46,7 +46,11 @@
     let total = 0;
     let sum = 0;
     let sumSq = 0;
-    let running = false;
+    // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
+    let running = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    // Autoplay settles after this many samples; pressing Start keeps going.
+    const AUTOPLAY_LIMIT = 60000;
+    let userStarted = false;
     let visible = projectActive && !document.hidden;
     let rafId = 0;
 
@@ -141,13 +145,25 @@
 
     }
 
+    // Counts samples inside the selected interval incrementally, so a long
+    // run costs only the new samples each frame instead of a full rescan.
+    const insideCache = { source: null, left: NaN, right: NaN, seen: 0, inside: 0 };
+
     function observedProbability(range) {
         if (!total) return 0;
-        let inside = 0;
-        for (const value of samples) {
-            if (value >= range.left && value <= range.right) inside++;
+        if (insideCache.source !== samples || insideCache.left !== range.left || insideCache.right !== range.right) {
+            insideCache.source = samples;
+            insideCache.left = range.left;
+            insideCache.right = range.right;
+            insideCache.seen = 0;
+            insideCache.inside = 0;
         }
-        return inside / samples.length;
+        for (let i = insideCache.seen; i < samples.length; i++) {
+            const value = samples[i];
+            if (value >= range.left && value <= range.right) insideCache.inside++;
+        }
+        insideCache.seen = samples.length;
+        return insideCache.inside / samples.length;
     }
 
     function maxBinError() {
@@ -174,15 +190,15 @@
     function drawBackground() {
         ctx.globalCompositeOperation = 'source-over';
         const bg = ctx.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, '#080912');
-        bg.addColorStop(0.54, '#05060a');
-        bg.addColorStop(1, '#030407');
+        bg.addColorStop(0, '#0f130e');
+        bg.addColorStop(0.54, '#0c0f0b');
+        bg.addColorStop(1, '#090b08');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, W, H);
 
         const glow = ctx.createRadialGradient(W * 0.48, H * 0.45, 0, W * 0.48, H * 0.45, Math.max(W, H) * 0.62);
-        glow.addColorStop(0, 'rgba(255,191,105,0.075)');
-        glow.addColorStop(0.48, 'rgba(120,240,255,0.035)');
+        glow.addColorStop(0, 'rgba(226,214,150,0.075)');
+        glow.addColorStop(0.48, 'rgba(156,211,190,0.035)');
         glow.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, W, H);
@@ -190,10 +206,10 @@
 
     function drawPanelBox(x, y, width, height, label) {
         ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(255,138,43,0.23)';
+        ctx.strokeStyle = 'rgba(236,255,182,0.23)';
         ctx.lineWidth = 1;
         ctx.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
-        ctx.fillStyle = 'rgba(255,191,105,0.72)';
+        ctx.fillStyle = 'rgba(226,214,150,0.72)';
         ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillText(label, x + 10, y + 17);
     }
@@ -206,10 +222,10 @@
         const intervalX = x + range.left * width;
         const intervalW = Math.max(1, (range.right - range.left) * width);
 
-        ctx.fillStyle = 'rgba(255,138,43,0.08)';
+        ctx.fillStyle = 'rgba(236,255,182,0.08)';
         ctx.fillRect(intervalX, y, intervalW, height);
 
-        ctx.strokeStyle = 'rgba(247,238,240,0.12)';
+        ctx.strokeStyle = 'rgba(241,242,233,0.12)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         for (let i = 0; i <= 4; i++) {
@@ -227,11 +243,11 @@
             const inBand = (i + 0.5) / bins >= range.left && (i + 0.5) / bins <= range.right;
             const grad = ctx.createLinearGradient(0, by, 0, y + height);
             if (inBand) {
-                grad.addColorStop(0, 'rgba(255,191,105,0.92)');
-                grad.addColorStop(1, 'rgba(255,138,43,0.25)');
+                grad.addColorStop(0, 'rgba(226,214,150,0.92)');
+                grad.addColorStop(1, 'rgba(236,255,182,0.25)');
             } else {
-                grad.addColorStop(0, 'rgba(120,240,255,0.78)');
-                grad.addColorStop(1, 'rgba(120,240,255,0.16)');
+                grad.addColorStop(0, 'rgba(156,211,190,0.78)');
+                grad.addColorStop(1, 'rgba(156,211,190,0.16)');
             }
             ctx.fillStyle = grad;
             ctx.fillRect(bx, by, Math.max(1, barW - 2), h);
@@ -239,7 +255,7 @@
 
         if (total) {
             const expectedY = y + height - (expectedCount / maxCount) * height;
-            ctx.strokeStyle = 'rgba(255,46,68,0.72)';
+            ctx.strokeStyle = 'rgba(210,247,104,0.72)';
             ctx.setLineDash([7, 7]);
             ctx.beginPath();
             ctx.moveTo(x, expectedY);
@@ -253,10 +269,10 @@
         const { x, y, width, height } = plot;
         const intervalX = x + range.left * width;
         const intervalW = Math.max(1, (range.right - range.left) * width);
-        ctx.fillStyle = 'rgba(255,138,43,0.08)';
+        ctx.fillStyle = 'rgba(236,255,182,0.08)';
         ctx.fillRect(intervalX, y, intervalW, height);
 
-        ctx.strokeStyle = 'rgba(247,238,240,0.12)';
+        ctx.strokeStyle = 'rgba(241,242,233,0.12)';
         ctx.lineWidth = 1;
         ctx.beginPath();
         for (let i = 0; i <= 4; i++) {
@@ -269,7 +285,7 @@
         }
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(255,46,68,0.72)';
+        ctx.strokeStyle = 'rgba(210,247,104,0.72)';
         ctx.lineWidth = 1.2;
         ctx.setLineDash([8, 8]);
         ctx.beginPath();
@@ -284,7 +300,7 @@
         for (let i = 0; i < samples.length; i += stride) subset.push(samples[i]);
         subset.sort((a, b) => a - b);
 
-        ctx.strokeStyle = 'rgba(120,240,255,0.88)';
+        ctx.strokeStyle = 'rgba(156,211,190,0.88)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(x, y + height);
@@ -298,7 +314,7 @@
     }
 
     function drawLabels(hist, cdf) {
-        ctx.fillStyle = 'rgba(247,238,240,0.48)';
+        ctx.fillStyle = 'rgba(241,242,233,0.48)';
         ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillText('0', hist.x, hist.y + hist.height + 15);
         ctx.fillText('1', hist.x + hist.width - 6, hist.y + hist.height + 15);
@@ -309,8 +325,8 @@
     function drawVignette() {
         ctx.globalCompositeOperation = 'source-over';
         const g = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.28, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-        g.addColorStop(0, 'rgba(3,4,7,0)');
-        g.addColorStop(1, 'rgba(3,4,7,0.68)');
+        g.addColorStop(0, 'rgba(9,11,8,0)');
+        g.addColorStop(1, 'rgba(9,11,8,0.68)');
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, W, H);
     }
@@ -352,7 +368,7 @@
         if (ui.observed) ui.observed.textContent = fmt(observed, 3);
         if (ui.expected) ui.expected.textContent = fmt(range.right - range.left, 3);
         if (ui.error) ui.error.textContent = fmt(maxBinError(), 3);
-        if (ui.status) ui.status.textContent = running ? 'Sampling' : 'Idle';
+        if (ui.status) ui.status.textContent = running ? 'Sampling' : (!userStarted && total >= AUTOPLAY_LIMIT ? 'Settled' : 'Idle');
         if (ui.toggle) ui.toggle.textContent = running ? 'Pause' : 'Start';
         if (ui.live) ui.live.classList.toggle('is-running', running && visible);
     }
@@ -364,9 +380,10 @@
             return;
         }
         addSamples(clamp(num(ui.rate, 80), 5, 240));
+        if (!userStarted && total >= AUTOPLAY_LIMIT) running = false;
         render();
         updateReadouts();
-        rafId = requestAnimationFrame(tick);
+        rafId = running ? requestAnimationFrame(tick) : 0;
     }
 
     function startLoop() {
@@ -382,6 +399,7 @@
 
     if (ui.toggle) {
         ui.toggle.addEventListener('click', () => {
+            userStarted = true;
             running = !running;
             updateReadouts();
             if (running && visible) startLoop();
@@ -456,7 +474,6 @@
             projectActive = !!event.detail.active;
             visible = projectActive && !document.hidden;
             if (!projectActive) {
-                running = false;
                 stopLoop();
             } else {
                 resize();

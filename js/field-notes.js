@@ -1,66 +1,6 @@
 (() => {
   'use strict';
-  const canvas = document.getElementById('field-canvas');
-  const preference = matchMedia('(prefers-reduced-motion: reduce)');
-  if (canvas) {
-    const ctx = canvas.getContext('2d');
-    const button = document.getElementById('motion-toggle');
-    let paused = preference.matches, visible = true, frame = 0, angle = .4, width = 0, height = 0;
-    let pointer = 0, rotation = 0;
-    const points = [];
-    let x = .1, y = 0, z = 0;
-    for (let i = 0; i < 16000; i++) {
-      const dt = .005;
-      const dx = 10 * (y - x), dy = x * (28 - z) - y, dz = x * y - 8 / 3 * z;
-      x += dx * dt; y += dy * dt; z += dz * dt;
-      if (i > 500) points.push([x, y, z - 25]);
-    }
-    function draw() {
-      ctx.clearRect(0, 0, width, height);
-      const scale = Math.min(width / 66, height / 68);
-      const a = angle + rotation, ca = Math.cos(a), sa = Math.sin(a);
-      ctx.lineWidth = .5;
-      ctx.strokeStyle = '#35402d';
-      for (let i = 0; i < 6; i++) {
-        ctx.beginPath(); ctx.ellipse(width * .51, height * .49, scale * (8 + i * 5), scale * (8 + i * 5), 0, 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.strokeStyle = '#414934'; ctx.setLineDash([2, 7]);
-      ctx.beginPath(); ctx.moveTo(0, height * .49); ctx.lineTo(width, height * .49); ctx.moveTo(width * .51, 35); ctx.lineTo(width * .51, height - 65); ctx.stroke(); ctx.setLineDash([]);
-      for (let i = 0; i < points.length; i++) {
-        const p = points[i], px = p[0] * ca + p[1] * sa, depth = -p[0] * sa + p[1] * ca;
-        const perspective = 95 / (95 + depth);
-        const sx = width * .51 + px * scale * perspective;
-        const sy = height * .49 - (p[2] + depth * .17) * scale * perspective;
-        ctx.fillStyle = i % 5 === 0 ? 'rgba(236,255,182,.75)' : `rgba(183,223,94,${.22 + (depth + 32) / 125})`;
-        ctx.fillRect(sx, sy, i % 5 === 0 ? 1.45 : .85, i % 5 === 0 ? 1.45 : .85);
-      }
-    }
-    function resize() {
-      const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
-      width = r.width; height = r.height; canvas.width = width * dpr; canvas.height = height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
-    }
-    function tick() {
-      frame = 0;
-      if (paused || !visible || document.hidden) return;
-      angle += .0018; rotation += (pointer - rotation) * .025; draw();
-      frame = requestAnimationFrame(tick);
-    }
-    function sync() {
-      cancelAnimationFrame(frame); frame = 0;
-      button.textContent = paused ? 'Play motion' : 'Pause motion';
-      button.setAttribute('aria-pressed', String(paused));
-      if (!paused && visible && !document.hidden) frame = requestAnimationFrame(tick);
-    }
-    canvas.addEventListener('pointermove', event => { if (!paused) pointer = (event.offsetX / width - .5) * .65; });
-    canvas.addEventListener('pointerleave', () => { pointer = 0; });
-    button.addEventListener('click', () => { paused = !paused; sync(); });
-    preference.addEventListener('change', event => { paused = event.matches; sync(); });
-    document.addEventListener('visibilitychange', sync);
-    new ResizeObserver(resize).observe(canvas);
-    new IntersectionObserver(entries => { visible = entries[0].isIntersecting; sync(); }).observe(canvas);
-    resize(); sync();
-  }
+  // The landing hero (particle field and its 2D fallback) lives in hero-field.js.
   document.querySelectorAll('canvas[data-art]').forEach(art => {
     const ctx = art.getContext('2d');
     function render() {
