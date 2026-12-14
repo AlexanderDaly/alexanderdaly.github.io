@@ -55,7 +55,8 @@
     let nectar = [];
     let motes = [];
     let stems = [];
-    // The frame size the bug and leaf were last placed in. Zero until there has been a real one.
+    // The frame size the bug and leaf were last placed in. Before the frame has
+    // been measured that is a 1 by 1 stand-in, which the first real size scales up.
     let actorW = 0, actorH = 0;
 
     function clamp(v, lo, hi) {
@@ -192,9 +193,15 @@
     }
 
     function resetActors() {
+        // A world can be seeded before its frame has a size (a closed panel, or
+        // the first pass on load). The actors are then placed in a 1 by 1 frame and
+        // scaled into the real one by resize(), so the seed's draws are spent once
+        // and a fresh link starts exactly where Reset does.
+        const w = W >= 2 ? W : 1;
+        const h = H >= 2 ? H : 1;
         bug = {
-            x: W * randomRange(0.24, 0.76),
-            y: H * randomRange(0.24, 0.58),
+            x: w * randomRange(0.24, 0.76),
+            y: h * randomRange(0.24, 0.58),
             vx: randomRange(-34, 34),
             vy: randomRange(-28, 28),
             heading: randomRange(-Math.PI, Math.PI),
@@ -208,8 +215,8 @@
         };
 
         leaf = {
-            x: W * randomRange(0.18, 0.82),
-            y: H * randomRange(0.12, 0.36),
+            x: w * randomRange(0.18, 0.82),
+            y: h * randomRange(0.12, 0.36),
             vx: randomRange(-18, 18),
             vy: randomRange(8, 28),
             angle: randomRange(-Math.PI, Math.PI),
@@ -217,8 +224,8 @@
             wobble: randomRange(0, Math.PI * 2),
             trail: []
         };
-        actorW = W >= 2 ? W : 0;
-        actorH = H >= 2 ? H : 0;
+        actorW = w;
+        actorH = h;
     }
 
     // Carry the same bug and leaf, trails and all, into a frame of a new size.

@@ -16,7 +16,7 @@
 .lab-tab:hover::after{transform:scaleX(1)}
 .lab-tab.is-active{background:var(--lime);color:var(--bg)}
 .lab-tab.is-active .lab-tab-title,.lab-tab.is-active .lab-tab-n,.lab-tab.is-active .lab-tab-meta{color:var(--bg)}
-.lab-tab.is-active:focus-visible{outline-color:var(--ink);outline-offset:-5px}
+.lab-tab.is-active:focus-visible{outline-color:var(--bg);outline-offset:-5px}
 
 .lab-panel{padding:clamp(24px,3vw,48px) 0 clamp(72px,8vw,128px);scroll-margin-top:calc(var(--head-h) + 8px)}
 .lab-intro{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:16px var(--gutter);align-items:end;margin-bottom:clamp(22px,2.4vw,36px)}
@@ -90,4 +90,9 @@
   .chamber-bar{font-size:9px}
   .lab-side{padding:16px}
   .lab-notes{grid-template-columns:1fr}
+}
+
+/* On paper the tokens are ink (see the print rules in site.css); these two only lose their dark fill. */
+@media print{
+  .lab-tab,.lab-control input[type="text"]{background:none}
 }

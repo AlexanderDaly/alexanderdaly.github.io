@@ -67,7 +67,7 @@ python3 -m http.server 8000
 
 ## The universe seed
 
-Every drawing on the site grows from one phrase, shown in the status bar (for example `quiet-lattice-42`). Reroll it there, or add `?seed=quiet-lattice-42` to any URL to rebuild the same universe. The seeded experiments (the walks, the ecosystem and the sampler) work the same way: "Copy link to this run" stores every slider in the URL.
+Every drawing on the site grows from one phrase, shown in the status bar (for example `quiet-lattice-42`). Reroll it there, or add `?seed=quiet-lattice-42` to any URL to rebuild the same universe. The seeded experiments (the walks, the ecosystem and the sampler) work the same way: "Copy settings link" stores the seed and every slider in the URL, so the link opens the same setup from its first step.
 
 In code, `FN.rng('some-salt')` returns a random generator tied to the current seed, and `FN.on('seed', fn)` fires when it changes.
 

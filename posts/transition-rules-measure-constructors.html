@@ -1069,8 +1069,11 @@
                 let t = phi[i] / 1.35;
                 if (t > 1) t = 1; else if (t < -1) t = -1;
                 const o = i * 4;
-                if (t < 0) { const a = -t; d[o] = 8; d[o + 1] = 40 + 180 * a; d[o + 2] = 60 + 195 * a; }
-                else { d[o] = 60 + 195 * t; d[o + 1] = 30 + 110 * t; d[o + 2] = 12; }
+                // The two colours the legend names: negative φ runs from a dark teal up to mint
+                // (156,211,190), positive from a dark ochre up to sand (226,214,150). Each ramp
+                // starts from a tinted floor so that the sign still reads where the field is weak.
+                if (t < 0) { const a = -t; d[o] = 14 + 142 * a; d[o + 1] = 46 + 165 * a; d[o + 2] = 40 + 150 * a; }
+                else { d[o] = 58 + 168 * t; d[o + 1] = 46 + 168 * t; d[o + 2] = 16 + 134 * t; }
                 d[o + 3] = 255;
             }
             fctx.putImageData(img, 0, 0);

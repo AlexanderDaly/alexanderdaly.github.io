@@ -553,6 +553,7 @@
     const still = () => FN.reduced || canvas.hasAttribute('data-still');
 
     p.reset = () => {
+      p.pointer.click = false;   // a press from before this frame is never replayed into it
       const r = canvas.getBoundingClientRect();
       if (r.width < 4 || r.height < 4) return;
       const dpr = Math.min(window.devicePixelRatio || 1, r.width * r.height > 520000 ? 1.25 : 2);
@@ -583,7 +584,9 @@
       p.pointer.x = event.clientX - r.left; p.pointer.y = event.clientY - r.top; p.pointer.on = true;
     };
     host.addEventListener('pointermove', track, { passive: true });
-    host.addEventListener('pointerdown', event => { track(event); p.pointer.click = true; }, { passive: true });
+    // Only a primary press on a live plate counts as a click. A still plate has nothing to
+    // answer with, and a press saved up from then would go off later, when motion came back.
+    host.addEventListener('pointerdown', event => { track(event); if (!still() && event.button === 0) p.pointer.click = true; }, { passive: true });
     host.addEventListener('pointerleave', () => { p.pointer.on = false; });
 
     let sizeKey = '';

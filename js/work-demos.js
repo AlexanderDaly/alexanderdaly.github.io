@@ -44,7 +44,7 @@
     const cells = name => root.querySelector(`[data-cells="${name}"]`);
     const out = name => root.querySelector(`[data-out="${name}"]`);
     const button = root.querySelector('[data-act="run"]');
-    let token = 0, count = 0, last = null;
+    let token = 0, count = 0, last = null, started = false;
 
     function put(el, values, format) {
       el.textContent = '';
@@ -135,13 +135,15 @@
       }
     }
 
+    // A resize redraws the stage the run has reached, not the finished picture.
     function redraw() {
       if (!last) return;
-      drawRaw(last.samples, last.features, 1);
-      drawGuess(last.cipher);
+      drawRaw(last.samples, last.features, last.k);
+      drawGuess(last.sent ? last.cipher : null);
     }
 
     async function run() {
+      started = true;
       const mine = ++token;
       const stale = () => mine !== token;
       const rand = FN.rng ? FN.rng('relay-demo/' + (count++)) : Math.random;
@@ -156,7 +158,9 @@
       let score = (encrypted - maskSum + MOD) % MOD;
       if (score >= MOD / 2) score -= MOD;
       const plain = features.reduce((sum, x, i) => sum + WEIGHTS[i] * x, 0);
-      last = { samples, features, cipher };
+      // What the two canvases show so far: how much of the trace is drawn (k, 0 to 1) and
+      // whether the evaluator has been handed the masked values yet.
+      const shown = last = { samples, features, cipher, k: 0, sent: false };
 
       put(cells('weights'), WEIGHTS, w => (w > 0 ? '+' : '−') + Math.abs(w));
       put(cells('features'), features.map(() => '··'), v => v);
@@ -167,13 +171,13 @@
       out('note').textContent = 'Reading a signal window on the device…';
       drawGuess(null);
 
-      if (reduced()) drawRaw(samples, features, 1);
+      if (reduced()) { shown.k = 1; drawRaw(samples, features, 1); }
       else {
         const start = performance.now();
         await new Promise(resolve => {
           (function frame(now) {
             if (stale()) return resolve();
-            const k = Math.min(1, (now - start) / 620);
+            const k = shown.k = Math.min(1, (now - start) / 620);
             drawRaw(samples, features, k);
             if (k < 1) requestAnimationFrame(frame); else resolve();
           })(start);
@@ -194,6 +198,7 @@
         if (stale()) return;
       }
       out('note').textContent = 'Evaluator is summing numbers it cannot read…';
+      shown.sent = true;
       drawGuess(cipher);
       await wait(520);
       if (stale()) return;
@@ -207,7 +212,8 @@
 
     button.addEventListener('click', run);
     window.addEventListener('resize', redraw);
-    whenVisible(root, run);
+    // The first run starts itself when the demo scrolls into view, unless the visitor got there first.
+    whenVisible(root, () => { if (!started) run(); });
   }
 
   /* ------------------------------------------------------------------
@@ -224,13 +230,21 @@
     const ALLOWED = ['com.example.safe'];
     const SENSITIVE = ['com.synthetic.bank', 'com.synthetic.medical'];
     const MAX_BYTES = 64 * 1024, MAX_AGE_S = 120, MAX_FUTURE_S = 30;
+    // The sanitizer's patterns, respelled where the two regex engines read the same text
+    // differently, so the demo answers as the Go server would:
+    //   - Go's \s is the ASCII set [\t\n\f\r ]. JavaScript's also takes no-break and other
+    //     Unicode spaces, so the class is written out. A number split by no-break spaces is
+    //     hashed, as the server would hash it, and not reported as redacted.
+    //   - Go's (?i) lets two non-ASCII letters stand in for ASCII ones: the long s (U+017F)
+    //     for s and the Kelvin sign (U+212A) for k. JavaScript's /i does not, so both are
+    //     named wherever a letter class or an s or a k appears.
     const RULES = [
-      { name: 'email', re: /\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b/i },
-      { name: 'phone', re: /(?:\+?1[\s.\-]?)?(?:\(?\d{3}\)?[\s.\-]?)\d{3}[\s.\-]?\d{4}\b/i },
+      { name: 'email', re: /\b[A-Z0-9._%+\-\u017F\u212A]+@[A-Z0-9.\-\u017F\u212A]+\.[A-Z\u017F\u212A]{2,}\b/i },
+      { name: 'phone', re: /(?:\+?1[\t\n\f\r .\-]?)?(?:\(?\d{3}\)?[\t\n\f\r .\-]?)\d{3}[\t\n\f\r .\-]?\d{4}\b/i },
       { name: 'ssn', re: /\b\d{3}-\d{2}-\d{4}\b/ },
       { name: 'payment_card', re: /\b(?:\d[ -]*?){13,19}\b/ },
-      { name: 'street_address', re: /\b\d{1,6}\s+[A-Z0-9][A-Z0-9 .'\-]{1,80}\s+(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way)\b/i },
-      { name: 'bearer_or_api_token', re: /\b(?:bearer\s+|api[_-]?key\s*[:=]\s*|token\s*[:=]\s*|sk[_-])[A-Z0-9._\-]{16,}\b/i },
+      { name: 'street_address', re: /\b\d{1,6}[\t\n\f\r ]+[A-Z0-9\u017F\u212A][A-Z0-9 .'\-\u017F\u212A]{1,80}[\t\n\f\r ]+(?:[s\u017F]treet|[s\u017F]t|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way)\b/i },
+      { name: 'bearer_or_api_token', re: /\b(?:bearer[\t\n\f\r ]+|api[_-]?[k\u212A]ey[\t\n\f\r ]*[:=][\t\n\f\r ]*|to[k\u212A]en[\t\n\f\r ]*[:=][\t\n\f\r ]*|[s\u017F][k\u212A][_-])[A-Z0-9._\-\u017F\u212A]{16,}\b/i },
       { name: 'long_numeric_identifier', re: /\b\d{9,}\b/ }
     ];
     const state = { app: 'com.example.safe', mode: 'honest', sent: 0, stored: 0, rejected: 0, sequence: 0, lastSequence: 0, seen: new Set(), busy: false };
@@ -396,8 +410,11 @@
     async function send() {
       if (state.busy) return;
       state.busy = true;
+      // Read the form now: this is what the visitor sent, whatever they change while the
+      // signing keys are still being made. The timestamp is taken after that wait, so the
+      // wait itself never ages the frame.
+      const mode = state.mode, app = state.app, text = part('text').value;
       await cryptoReady;
-      const mode = state.mode;
       const sequence = ++state.sequence;
       const frame = {
         protocol_version: 'golem.v1',
@@ -405,8 +422,8 @@
         sequence_number: sequence,
         device_id: mode === 'stranger' ? 'unknown-device-777' : DEVICE,
         event_time_unix_millis: Date.now() - (mode === 'late' ? 180000 : 0),
-        foreground_package: state.app,
-        raw_text_pre_storage: part('text').value,
+        foreground_package: app,
+        raw_text_pre_storage: text,
         padding: mode === 'huge' ? 'x'.repeat(70000) : ''
       };
       let signature = mode === 'unsigned' ? null : await sign(frame);

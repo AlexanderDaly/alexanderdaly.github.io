@@ -198,14 +198,21 @@
     report('the nearest plate', FN.saveImage(visible.canvas, 'plate-' + FN.seed, 'Plate · universe ' + FN.seed));
   });
 
+  // One run of chaos at a time: a second one would keep rerolling after the first had "settled".
+  let chaosTick = 0;
   define('chaos', 'you probably should not', () => {
     if (FN.reduced) { print('Reduced motion is on, so chaos stays politely still. Universe is now ' + FN.reroll() + '.', 'c-dim'); return; }
+    if (chaosTick) { print('Chaos is already loose. Give it a second.', 'c-dim'); return; }
     print('Unseeding everything…', 'c-err');
     let n = 0;
-    const tick = setInterval(() => {
+    chaosTick = setInterval(() => {
       // Reduced motion switched on mid-run ends the show on the universe already on screen.
       if (!FN.reduced) FN.reroll();
-      if (FN.reduced || ++n >= 7) { clearInterval(tick); print('Settled on ' + FN.seed + '. Order always comes back.', 'c-ok'); }
+      if (FN.reduced || ++n >= 7) {
+        clearInterval(chaosTick);
+        chaosTick = 0;
+        print('Settled on ' + FN.seed + '. Order always comes back.', 'c-ok');
+      }
     }, 260);
   });
 
@@ -250,7 +257,7 @@
   define('clear cls', 'clear the screen', () => { out.textContent = ''; });
   define('exit quit close q', 'close the console', () => toggle(false));
 
-  // Things people type anyway.
+  // Things people type anyway. An answer that can go stale is a function, read when asked.
   const eggs = {
     sudo: 'Nice try. You already have root in your own universe.',
     'rm': 'This universe is append-only.',
@@ -262,7 +269,7 @@
     coffee: '418 I’m a teapot.',
     '42': 'Correct. But what was the question?',
     ping: 'pong',
-    date: new Date().toDateString(),
+    date: () => new Date().toDateString(),
     pwd: location.pathname,
     echo: null,
     man: 'There is no manual. There is only help.',
@@ -281,7 +288,10 @@
     const args = parts.slice(1);
     if (commands[name]) { commands[name].run(args); return; }
     if (name === 'echo') { print(args.join(' ')); return; }
-    if (Object.prototype.hasOwnProperty.call(eggs, name) && eggs[name]) { print(eggs[name], 'c-dim'); return; }
+    if (Object.prototype.hasOwnProperty.call(eggs, name) && eggs[name]) {
+      print(typeof eggs[name] === 'function' ? eggs[name]() : eggs[name], 'c-dim');
+      return;
+    }
     if (pageFor(name)) { commands.open.run([name]); return; }
     print('Unknown command: ' + name + '. Type help.', 'c-err');
   }
