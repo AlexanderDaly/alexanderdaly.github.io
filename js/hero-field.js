@@ -799,6 +799,7 @@ void main() {
   function inField(x, y) { return x >= 0 && y >= 0 && x <= cssW && y <= cssH; }
 
   document.addEventListener('pointermove', event => {
+    if (lost) return;                                    // the 2D fallback has taken over
     const [x, y] = toCanvas(event);
     const now = performance.now();
     if (!inField(x, y)) { mouse.target = 0; return; }
@@ -821,7 +822,7 @@ void main() {
   // A mouse fires the shockwave on press; touch waits for a real tap (click)
   // so that starting a scroll gesture never sets one off.
   function shockwave(event) {
-    if (paused) return;                                  // a resting field stays at rest
+    if (lost || paused) return;                          // retired, or resting: nothing to shake
     if (event.target.closest('a, button, input, label, select, textarea')) return;
     const [x, y] = toCanvas(event);
     if (!inField(x, y)) return;
