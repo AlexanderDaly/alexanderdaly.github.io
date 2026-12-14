@@ -106,7 +106,8 @@
   // ---------------------------------------------------------------------------
   // Said when the home page is showing its fixed 2D drawing instead of the live field.
   const STILL_FIELD = 'The field is a still drawing right now (reduced motion is on, or this browser has no WebGL 2).';
-  const commands = {};
+  // No prototype, so typing "constructor" or "__proto__" is just an unknown command.
+  const commands = Object.create(null);
   const define = (names, help, run) => names.split(' ').forEach((name, i) => { commands[name] = { run, help: i === 0 ? help : null, name: names.split(' ')[0] }; });
 
   define('help ?', 'show this list', () => {
@@ -185,12 +186,16 @@
   });
 
   define('save export png', 'download the current drawing', () => {
-    if (FN.hero && FN.hero.save) { FN.hero.save(); print('Saved the field as a PNG.', 'c-ok'); return; }
+    // The PNG is encoded in the background, so say what happened only once it has.
+    const report = (what, saving) => Promise.resolve(saving).then(saved => {
+      if (saved) print('Saved ' + what + ' as a PNG.', 'c-ok');
+      else print('Could not save ' + what + '.', 'c-err');
+    });
+    if (FN.hero && FN.hero.save) { report('the field', FN.hero.save()); return; }
     const plates = FN.plates ? Array.from(FN.plates.all) : [];
     const visible = plates.find(plate => { const r = plate.canvas.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.width > 200; }) || plates[0];
     if (!visible) { print('No drawing on this page to save.', 'c-err'); return; }
-    FN.saveImage(visible.canvas, 'plate-' + FN.seed, 'Plate · universe ' + FN.seed);
-    print('Saved the nearest plate as a PNG.', 'c-ok');
+    report('the nearest plate', FN.saveImage(visible.canvas, 'plate-' + FN.seed, 'Plate · universe ' + FN.seed));
   });
 
   define('chaos', 'you probably should not', () => {
@@ -198,8 +203,9 @@
     print('Unseeding everything…', 'c-err');
     let n = 0;
     const tick = setInterval(() => {
-      FN.reroll();
-      if (++n >= 7) { clearInterval(tick); print('Settled on ' + FN.seed + '. Order always comes back.', 'c-ok'); }
+      // Reduced motion switched on mid-run ends the show on the universe already on screen.
+      if (!FN.reduced) FN.reroll();
+      if (FN.reduced || ++n >= 7) { clearInterval(tick); print('Settled on ' + FN.seed + '. Order always comes back.', 'c-ok'); }
     }, 260);
   });
 
@@ -299,7 +305,8 @@
 
   input.addEventListener('keydown', event => {
     if (event.key === 'Enter') { run(input.value); input.value = ''; }
-    else if (event.key === 'Tab') { event.preventDefault(); complete(); }
+    // Tab completes. Shift+Tab keeps its usual job, so the links above and Close stay reachable.
+    else if (event.key === 'Tab' && !event.shiftKey) { event.preventDefault(); complete(); }
     else if (event.key === 'ArrowUp') { if (cursor > 0) input.value = history[--cursor]; event.preventDefault(); }
     else if (event.key === 'ArrowDown') { cursor = Math.min(history.length, cursor + 1); input.value = history[cursor] || ''; event.preventDefault(); }
     else if (event.key === 'l' && event.ctrlKey) { event.preventDefault(); out.textContent = ''; }

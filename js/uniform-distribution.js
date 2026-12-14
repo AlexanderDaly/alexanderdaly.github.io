@@ -12,6 +12,8 @@
     const frame = canvas.parentElement;
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
+    // The equation caption laid over the frame. On phones it sits along the foot.
+    const caption = frame.querySelector('.lab-eq');
     const projectPanel = canvas.closest('[data-project-panel]');
     let projectActive = !projectPanel || !projectPanel.hidden;
 
@@ -40,6 +42,8 @@
     };
 
     let W = 0, H = 0, dpr = 1;
+    // How much of the frame's foot the caption covers (0 when it sits at the top).
+    let captionFoot = 0;
     let rng = makeRng('uniform-2026');
     let samples = [];
     let counts = [];
@@ -124,6 +128,7 @@
     }
 
     function reset() {
+        calmed = false;     // a fresh run is the visitor's doing, so nothing restarts it for them
         rng = makeRng(ui.seed && ui.seed.value);
         samples = [];
         total = 0;
@@ -189,6 +194,11 @@
         canvas.style.width = W + 'px';
         canvas.style.height = H + 'px';
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        captionFoot = 0;
+        if (caption) {
+            const c = caption.getBoundingClientRect();
+            if (c.height && c.top > r.top + r.height / 2) captionFoot = Math.max(0, Math.round(r.bottom - c.top) + 2);
+        }
         render();
     }
 
@@ -340,9 +350,14 @@
         if (!W || !H) return;
         const pad = W < 620 ? 24 : 34;
         const gap = W < 620 ? 32 : 38;
-        const histH = Math.max(150, Math.round((H - pad * 2 - gap) * 0.58));
-        const cdfH = Math.max(110, H - pad * 2 - gap - histH);
-        const hist = { x: pad, y: pad + 12, width: W - pad * 2, height: histH };
+        const top = pad + 12;       // room for the upper plot's title
+        const foot = 22 + captionFoot;   // room for the 0 and 1 under the lower plot, clear of the caption
+        // Split whatever height the frame offers, so neither plot nor its axis
+        // labels can run off the bottom of a short frame on a narrow screen.
+        const room = Math.max(120, H - top - gap - foot);
+        const histH = Math.round(room * 0.58);
+        const cdfH = room - histH;
+        const hist = { x: pad, y: top, width: W - pad * 2, height: histH };
         const cdf = { x: pad, y: hist.y + hist.height + gap, width: W - pad * 2, height: cdfH };
         const range = syncIntervalInputs();
 
@@ -384,7 +399,10 @@
             updateReadouts();
             return;
         }
-        addSamples(clamp(num(ui.rate, 80), 5, 240));
+        let batch = clamp(num(ui.rate, 80), 5, 240);
+        // Autoplay stops on the limit exactly. A run the visitor started keeps the full rate.
+        if (!userStarted) batch = Math.min(batch, AUTOPLAY_LIMIT - total);
+        if (batch > 0) addSamples(batch);
         if (!userStarted && total >= AUTOPLAY_LIMIT) running = false;
         render();
         updateReadouts();
@@ -415,6 +433,7 @@
 
     if (ui.draw) {
         ui.draw.addEventListener('click', () => {
+            calmed = false;
             addSamples(100);
             render();
             updateReadouts();
@@ -430,9 +449,12 @@
         });
     }
 
-    if (ui.rate) ui.rate.addEventListener('input', updateReadouts);
+    // Using any control while reduced motion holds the sampler still counts as
+    // touching it: sampling then waits for Start instead of resuming on its own.
+    if (ui.rate) ui.rate.addEventListener('input', () => { calmed = false; updateReadouts(); });
     if (ui.bins) {
         ui.bins.addEventListener('input', () => {
+            calmed = false;
             resetCounts();
             render();
             updateReadouts();
@@ -442,6 +464,7 @@
     for (const control of [ui.left, ui.right]) {
         if (!control) continue;
         control.addEventListener('input', () => {
+            calmed = false;
             syncIntervalInputs();
             render();
             updateReadouts();

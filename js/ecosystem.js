@@ -55,6 +55,8 @@
     let nectar = [];
     let motes = [];
     let stems = [];
+    // The frame size the bug and leaf were last placed in. Zero until there has been a real one.
+    let actorW = 0, actorH = 0;
 
     function clamp(v, lo, hi) {
         return v < lo ? lo : v > hi ? hi : v;
@@ -215,9 +217,31 @@
             wobble: randomRange(0, Math.PI * 2),
             trail: []
         };
+        actorW = W >= 2 ? W : 0;
+        actorH = H >= 2 ? H : 0;
+    }
+
+    // Carry the same bug and leaf, trails and all, into a frame of a new size.
+    function rescaleActors(sx, sy) {
+        for (const actor of [bug, leaf]) {
+            if (!actor) continue;
+            actor.x *= sx;
+            actor.y *= sy;
+            for (const point of actor.trail) {
+                point.x *= sx;
+                point.y *= sy;
+            }
+        }
+        if (disturbance) {
+            disturbance.x *= sx;
+            disturbance.y *= sy;
+        }
+        actorW = W;
+        actorH = H;
     }
 
     function reset() {
+        calmed = false;     // a new world is the visitor's doing, so nothing restarts it for them
         rng = makeRng(ui.seed && ui.seed.value);
         seedHash = hashSeed(ui.seed && ui.seed.value);
         time = 0;
@@ -233,16 +257,21 @@
     }
 
     function resize() {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
         const r = frame.getBoundingClientRect();
-        W = Math.max(1, Math.round(r.width));
-        H = Math.max(1, Math.round(r.height));
+        // A closed panel measures as nothing. Keep the canvas and everything in it
+        // as they are, so the same bug and leaf are waiting when the panel reopens.
+        if (r.width < 2 || r.height < 2) return;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        W = Math.round(r.width);
+        H = Math.round(r.height);
         canvas.width = Math.round(W * dpr);
         canvas.height = Math.round(H * dpr);
         canvas.style.width = W + 'px';
         canvas.style.height = H + 'px';
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        resetActors();
+        // Only a Reset starts over. A resize moves the actors with the frame.
+        if (actorW && actorH) rescaleActors(W / actorW, H / actorH);
+        else resetActors();
         render();
     }
 
@@ -299,6 +328,7 @@
     }
 
     function disturbAt(x, y) {
+        calmed = false;
         disturbance = { x, y, age: 0, life: 1.4 };
         bug.startleTimer = 0.96 + rng() * 0.5;
         bug.dartTimer = 0.28;
@@ -747,8 +777,11 @@
         });
     }
 
-    if (ui.nerves) ui.nerves.addEventListener('input', updateReadouts);
-    if (ui.chaos) ui.chaos.addEventListener('input', updateReadouts);
+    // Any control the visitor uses while reduced motion holds the lab still means
+    // the lab waits for Start afterwards, instead of resuming on its own.
+    const retune = () => { calmed = false; updateReadouts(); };
+    if (ui.nerves) ui.nerves.addEventListener('input', retune);
+    if (ui.chaos) ui.chaos.addEventListener('input', retune);
 
     if (ui.seed) {
         ui.seed.addEventListener('change', reset);

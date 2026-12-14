@@ -31,6 +31,11 @@
   const FN = window.FN || null;
   const fieldArt = landing && landing.querySelector('.field-art');
   const reduceQuery = matchMedia('(prefers-reduced-motion: reduce)');
+  // Older Safari has the query but not addEventListener on it.
+  const onMotionChange = handler => {
+    if (reduceQuery.addEventListener) reduceQuery.addEventListener('change', handler);
+    else if (reduceQuery.addListener) reduceQuery.addListener(handler);
+  };
   if (!landing) return;
 
   // ---------------------------------------------------------------------------
@@ -102,10 +107,12 @@
     flatCanvas.addEventListener('pointermove', event => { if (!paused) pointer = (event.offsetX / width - .5) * .65; });
     flatCanvas.addEventListener('pointerleave', () => { pointer = 0; });
     if (button) button.onclick = () => { paused = !paused; sync(); };
-    reduceQuery.addEventListener('change', event => { paused = event.matches; sync(); });
+    onMotionChange(event => { paused = event.matches; sync(); });
     document.addEventListener('visibilitychange', sync);
-    new ResizeObserver(resize).observe(flatCanvas);
-    new IntersectionObserver(entries => { visible = entries[0].isIntersecting; sync(); }).observe(flatCanvas);
+    // This drawing is what older browsers get, so it does not lean on newer observers.
+    if ('ResizeObserver' in window) new ResizeObserver(resize).observe(flatCanvas);
+    else addEventListener('resize', resize);
+    if ('IntersectionObserver' in window) new IntersectionObserver(entries => { visible = entries[0].isIntersecting; sync(); }).observe(flatCanvas);
     resize(); sync();
   }
 
@@ -594,8 +601,11 @@ void main() {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TEX_W, TEX_H, gl.RGBA, gl.FLOAT, b);
     describe();
     fpsShown = -1;
-    if (paused) { developStill(SETTLE_KIND); report('paused'); }
-    else if (!running) renderFrame(0);
+    if (paused) { developStill(SETTLE_KIND); report('paused'); return; }
+    // The cloud is mid-morph for a while. A pause that lands inside that window
+    // develops the new shape instead of freezing the change halfway.
+    resettle = Math.max(resettle, SETTLE_KIND);
+    if (!running) renderFrame(0);
   }
 
   function buildState() {
@@ -1053,6 +1063,9 @@ void main() {
     if (lost || running || paused || !inView || document.hidden) return;
     running = true;
     last = performance.now();
+    fpsFrames = 0;      // measure this run only, not the tail of the one before
+    fpsTime = 0;
+    slowSeconds = 0;    // and judge its speed afresh, so an old slow spell cannot cut quality now
     raf = requestAnimationFrame(tick);
     syncHeadline();
   }
@@ -1115,10 +1128,11 @@ void main() {
 
   if (nextButton) nextButton.addEventListener('click', () => { if (!lost) setKind(kind + 1); });
   const saveButton = document.getElementById('hero-save');
+  // Resolves true once the PNG has been handed to the browser, false if nothing was saved.
   const saveFrame = () => {
-    if (lost || !FN) return;
+    if (lost || !FN) return Promise.resolve(false);
     renderFrame(1 / 60);  // draw and read back in the same task, before the buffer is cleared
-    FN.saveImage(glCanvas, 'universe-' + FN.seed, KINDS[kind].name + ' attractor · universe ' + FN.seed);
+    return FN.saveImage(glCanvas, 'universe-' + FN.seed, KINDS[kind].name + ' attractor · universe ' + FN.seed);
   };
   if (saveButton) saveButton.addEventListener('click', saveFrame);
   if (FN) {
@@ -1167,7 +1181,7 @@ void main() {
       report('paused');
     });
   }
-  reduceQuery.addEventListener('change', event => {
+  onMotionChange(event => {
     if (lost) return;
     // Asking for reduced motion mid-flight gets the same still, crisp page as loading with it on.
     if (event.matches) { fallBack('', true); return; }
@@ -1178,20 +1192,26 @@ void main() {
     start();
   });
   document.addEventListener('visibilitychange', () => { if (lost) return; if (document.hidden) stop(); else start(); });
-  const viewObserver = new IntersectionObserver(entries => {
-    inView = entries.some(entry => entry.isIntersecting);
-    if (inView) start(); else stop();
-  }, { rootMargin: '80px' });
-  viewObserver.observe(glCanvas);
+  if ('IntersectionObserver' in window) {
+    const viewObserver = new IntersectionObserver(entries => {
+      inView = entries.some(entry => entry.isIntersecting);
+      if (inView) start(); else stop();
+    }, { rootMargin: '80px' });
+    viewObserver.observe(glCanvas);
+    observers.push(viewObserver);
+  }
 
   const scheduleLayout = () => {
     if (lost) return;
     clearTimeout(layoutTimer);
     layoutTimer = setTimeout(() => relayout(false), 120);
   };
-  const sizeObserver = new ResizeObserver(scheduleLayout);
-  sizeObserver.observe(landing);
-  observers.push(viewObserver, sizeObserver);
+  // The window listener below covers browsers without ResizeObserver.
+  if ('ResizeObserver' in window) {
+    const sizeObserver = new ResizeObserver(scheduleLayout);
+    sizeObserver.observe(landing);
+    observers.push(sizeObserver);
+  }
   window.addEventListener('resize', scheduleLayout);
 
   if (hint) hint.hidden = false;

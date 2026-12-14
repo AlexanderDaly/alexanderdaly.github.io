@@ -248,13 +248,25 @@
   };
 
   // --- NeuroFHE relay: raw signal stays local, only ciphertext travels --------
+  // Ciphertext shimmer: white noise that depends only on the seed, the frame and the cell.
+  // It has its own arithmetic so it never draws from the stream that drives the packets,
+  // and a still frame comes out the same on every load of the same seed.
+  const shimmer = (salt, frame, cell) => {
+    let n = Math.imul(salt ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(frame + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(cell + 0x165667b1, 0x27d4eb2f);
+    n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d);
+    n = Math.imul(n ^ (n >>> 12), 0x297a2d39);
+    return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
+  };
+
   defs.relay = {
     fps: 30, still: 260, warm: 100,
     init(p) {
-      return { packets: [], spikes: [], next: 0.2, score: [0.3, 0.5, 0.2], shown: [0.3, 0.5, 0.2], pulse: 0, o: p.rng() * 10 };
+      const o = p.rng() * 10;
+      return { packets: [], spikes: [], next: 0.2, score: [0.3, 0.5, 0.2], shown: [0.3, 0.5, 0.2], pulse: 0, o, salt: Math.floor(o * 1e8), frame: 0 };
     },
     draw(p, s, dt) {
       const { ctx, w, h, t } = p;
+      s.frame++;
       ctx.fillStyle = BG; ctx.fillRect(0, 0, w, h);
       const big = w > 560, x1 = w * 0.36, x2 = w * 0.66, laneA = h * 0.38, laneB = h * 0.7;
       const cell = Math.max(4.5, Math.min(13, Math.min(w, h * 1.75) / 62)), N = 5, size = cell * N;
@@ -290,7 +302,7 @@
       s.next -= dt;
       if (s.next <= 0) { s.next = 1.25; s.packets.push({ x: w * 0.3, lane: 0, cells: Array.from({ length: N * N }, () => p.rng() < 0.38) }); }
       const speed = w * 0.2;
-      s.packets = s.packets.filter(pk => {
+      s.packets = s.packets.filter((pk, slot) => {
         if (pk.lane === 0) { pk.x += speed * dt; if (pk.x >= ex) { pk.lane = 1; pk.wait = 0.55; s.pulse = 1; } }
         else if (pk.lane === 1) { pk.wait -= dt; if (pk.wait <= 0) pk.lane = 2; }
         else { pk.x -= speed * dt; if (pk.x <= w * 0.3) { s.score = [p.rng(), p.rng(), p.rng()]; return false; } }
@@ -298,7 +310,7 @@
         const y = pk.lane === 0 ? laneA : laneB, cipher = pk.x > x1, px = pk.x - size / 2, py = y - size / 2;
         for (let i = 0; i < N * N; i++) {
           const cx = px + (i % N) * cell, cy = py + Math.floor(i / N) * cell;
-          if (cipher) { const v = Math.random(); ctx.fillStyle = rgba(v > 0.5 ? MINT : DIM, 0.25 + v * 0.6); ctx.fillRect(cx, cy, cell - 1, cell - 1); }
+          if (cipher) { const v = shimmer(s.salt, s.frame, slot * 32 + i); ctx.fillStyle = rgba(v > 0.5 ? MINT : DIM, 0.25 + v * 0.6); ctx.fillRect(cx, cy, cell - 1, cell - 1); }
           else if (pk.lane === 0) { ctx.fillStyle = pk.cells[i] ? rgba(INK, 0.95) : rgba(DIM, 0.22); ctx.fillRect(cx, cy, cell - 1, cell - 1); }
           else { const col = i % N, row = Math.floor(i / N), on = (N - row) / N <= [0.4, 0.8, 0.6, 1, 0.2][col]; ctx.fillStyle = on ? rgba(LIME, 0.95) : rgba(DIM, 0.15); ctx.fillRect(cx, cy, cell - 1, cell - 1); }
         }
@@ -554,7 +566,13 @@
       // A still plate is drawn once, fully developed. A live one is warmed up the
       // first time it comes into view, so it never opens on an empty frame.
       const warm = still() ? (def.still || 200) : 0;
-      for (let i = 0; i < warm; i++) { p.t += 1 / 30; def.draw(p, p.s, 1 / 30); }
+      if (warm) {
+        // A still is drawn as if nobody were touching it, wherever the pointer happens to be resting.
+        const held = p.pointer;
+        p.pointer = { x: 0, y: 0, on: false, click: false };
+        for (let i = 0; i < warm; i++) { p.t += 1 / 30; def.draw(p, p.s, 1 / 30); }
+        p.pointer = held;
+      }
       p.cold = still() ? 0 : (canvas.dataset.warm != null ? +canvas.dataset.warm : (def.warm || 0));
       if (!still()) kick();
     };
@@ -610,5 +628,13 @@
 
   const boot = () => document.querySelectorAll('canvas[data-plate]').forEach(mount);
   boot();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => live.forEach(p => { if (p.def === defs.glyph) p.reset(); }));
+  // Web fonts can land after the first draw. The portrait is cut from its letters, so it starts
+  // over. A still plate is drawn only once, so it gets one more pass to set its labels in the
+  // real typeface. Live plates pick the font up on their next frame without help.
+  if (document.fonts && document.fonts.ready) {
+    const labels = document.fonts.load ? document.fonts.load(mono(10)).catch(() => null) : null;
+    Promise.all([document.fonts.ready, labels]).then(() => live.forEach(p => {
+      if (p.def === defs.glyph || FN.reduced || p.canvas.hasAttribute('data-still')) p.reset();
+    }));
+  }
 })();

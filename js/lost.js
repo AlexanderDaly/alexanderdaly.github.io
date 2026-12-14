@@ -20,6 +20,8 @@
   let home = { x: 0, y: 0 }, walker = { x: 0, y: 0 };
   let trail = [], steps = 0, round = 0, won = 0, burst = 0;
   let pointer = null, keys = new Set(), rand = Math.random;
+  // True while the reduced-motion picture is being drawn: those steps are not the visitor's.
+  let preview = false;
   let raf = 0, last = 0, bank = 0, visible = true;
 
   const store = {
@@ -54,6 +56,7 @@
       walker.x = Math.max(1, Math.min(cols - 1, walker.x));
       walker.y = Math.max(1, Math.min(rows - 1, walker.y));
       trail = trail.filter(p => p[0] < cols && p[1] < rows);
+      report();   // home may have moved, so the distance has too
       return;
     }
     rand = FN.rng ? FN.rng('lost/' + round) : Math.random;
@@ -66,9 +69,9 @@
     }
     walker = { x, y };
     trail = [[x, y]];
-    steps = 0; won = 0;
+    steps = 0; won = 0; burst = 0;
     report();
-    if (out.msg) out.msg.textContent = 'Walker is lost';
+    if (out.msg) out.msg.textContent = FN.reduced ? STILL_NOTE : 'Walker is lost';
   }
 
   const distance = () => Math.abs(walker.x - home.x) + Math.abs(walker.y - home.y);
@@ -100,6 +103,8 @@
     while (index < 3 && (pick -= weights[index]) > 0) index++;
     const nx = walker.x + DIRS[index][0], ny = walker.y + DIRS[index][1];
     if (nx < 1 || ny < 1 || nx > cols - 1 || ny > rows - 1) return;
+    // The preview never walks home: finding it is the visitor's job, and so is the score.
+    if (preview && Math.abs(nx - home.x) + Math.abs(ny - home.y) <= 1) return;
     walker.x = nx; walker.y = ny;
     trail.push([nx, ny]);
     if (trail.length > TRAIL) trail.shift();
@@ -192,9 +197,12 @@
   canvas.addEventListener('pointercancel', () => { pointer = null; });
 
   const MOVE = /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown|w|a|s|d)$/;
+  // The steering keys belong to the walker only while it is on screen and focus is not
+  // on a link, button or field somewhere else. Otherwise the arrows keep scrolling the page.
+  const CONTROL = 'a[href], button, input, textarea, select, summary, [contenteditable], [tabindex]:not([tabindex="-1"])';
+  const busyElsewhere = target => !!(target && target !== canvas && target.closest && target.closest(CONTROL));
   addEventListener('keydown', event => {
-    const typing = /^(input|textarea|select)$/i.test(event.target.tagName);
-    if (typing || event.metaKey || event.ctrlKey || event.altKey || !MOVE.test(event.key)) return;
+    if (!visible || busyElsewhere(event.target) || event.metaKey || event.ctrlKey || event.altKey || !MOVE.test(event.key)) return;
     if (event.key.startsWith('Arrow')) event.preventDefault();
     keys.add(event.key);
     // With reduced motion the walker only moves when asked to: one step per key press.
@@ -222,7 +230,9 @@
   resize();
   if (FN.reduced) {
     // A still picture of a walk already in progress, so the page is not empty.
+    preview = true;
     for (let i = 0; i < 260; i++) step();
+    preview = false;
     steps = 0; report();
     if (out.msg) out.msg.textContent = STILL_NOTE;
   }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Experiments — Alexander Daly</title>
-<meta name="description" content="Five live, seeded experiments by Alexander Daly: random walks, a WebGPU force field, an ecosystem drift model, a uniform sampler and a simulated cloud chamber. Every run can be shared with a link.">
+<meta name="description" content="Five live experiments by Alexander Daly: random walks, a WebGPU force field, an ecosystem drift model, a uniform sampler and a simulated cloud chamber. The seeded ones can be shared as a link to the exact run.">
 <meta name="author" content="Alexander Daly">
 <meta name="theme-color" content="#10120f">
 <meta name="color-scheme" content="dark">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Alexander Daly">
 <meta property="og:title" content="Experiments — Alexander Daly">
-<meta property="og:description" content="Five live, seeded experiments by Alexander Daly: random walks, a WebGPU force field, an ecosystem drift model, a uniform sampler and a simulated cloud chamber. Every run can be shared with a link.">
+<meta property="og:description" content="Five live experiments by Alexander Daly: random walks, a WebGPU force field, an ecosystem drift model, a uniform sampler and a simulated cloud chamber. The seeded ones can be shared as a link to the exact run.">
 <meta property="og:url" content="https://alexanderdaly.github.io/projects.html">
 <meta property="og:image" content="https://alexanderdaly.github.io/og/experiments.jpg">
 <meta property="og:image:width" content="1200">
@@ -51,7 +51,7 @@
 <div class="wrap">
 <span class="eyebrow"><b>02</b> The laboratory</span>
 <h1><span class="reveal-line"><span>The experiment</span></span> <span class="reveal-line"><span style="--d:.08s"><em>index.</em></span></span></h1>
-<div class="page-head-row"><p class="lede reveal" style="--d:.2s">Five ways to explore the rules behind the patterns. Everything runs live, everything is seeded, and any run can be shared with a link.</p></div>
+<div class="page-head-row"><p class="lede reveal" style="--d:.2s">Five ways to explore the rules behind the patterns. Everything runs live. The walks, the ecosystem and the sampler are seeded, so any run of those can be shared with a link.</p></div>
 </div>
 </section>
 
@@ -174,7 +174,8 @@
 <div class="lab lab--embed">
 <div class="lab-frame lab-frame--wide cloud-chamber-frame">
 <canvas id="cloud-chamber-canvas" role="img" aria-label="A simulated cloud chamber animation. Luminous pale streaks drift across a dark vapor-filled chamber: long thin muon-like tracks, shorter curling beta-like tracks, short dense alpha-like bursts, and rare branching shower events. This is an educational visual model, not live detector data."></canvas>
-<div class="lab-overlay" aria-hidden="true"><div class="lab-live is-running"><span class="dot"></span><span>Simulated · not live detection</span></div><div class="lab-eq"><span data-motion-only>Click anywhere to fire a particle shower</span><span data-calm-only>Still frame. Reduced motion is on.</span></div></div>
+<div class="lab-overlay" aria-hidden="true"><div class="lab-live is-running"><span class="dot"></span><span>Simulated · not live detection</span></div></div>
+<p class="chamber-bar"><button class="chamber-fire" type="button" data-chamber-fire data-motion-only>Fire a particle shower</button><span data-motion-only>or click anywhere in the chamber</span><span data-calm-only>Still frame. Reduced motion is on.</span></p>
 </div>
 </div>
 <div class="lab-notes"><div><span class="eyebrow">What you are seeing</span><p>Long muon-like streaks, short dense alpha-like bursts, beta tracks that curl as if a magnetic field were switched on, and the occasional branching shower.</p></div><div><span class="eyebrow">What it is not</span><p>Live detector data. This is a visual model for building intuition about how track shapes differ, not a physics measurement.</p></div></div>

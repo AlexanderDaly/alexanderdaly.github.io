@@ -63,6 +63,7 @@ strong{font-weight:620}
 .site-head{position:fixed;inset:0 0 auto 0;height:var(--head-h);z-index:60;display:flex;align-items:center;justify-content:space-between;gap:24px;padding-inline:var(--gutter);transition:transform .5s var(--ease),background-color .3s,border-color .3s;border-bottom:1px solid transparent;view-transition-name:site-head}
 .site-head.is-stuck{background:rgba(16,18,15,.78);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border-bottom-color:var(--line)}
 .site-head.is-away{transform:translateY(-102%)}
+.site-head.is-away:focus-within{transform:none}
 .brand{display:flex;align-items:baseline;gap:14px;font-size:14px;font-weight:500;letter-spacing:-.01em;color:var(--ink)}
 .brand-mark{font-weight:800;font-size:27px;letter-spacing:-.11em;color:var(--lime);line-height:1;padding-right:3px;transition:letter-spacing .5s var(--ease)}
 .brand:hover .brand-mark{letter-spacing:-.02em}
@@ -299,8 +300,12 @@ a:hover .plate-go{background:var(--lime);border-color:var(--lime);color:var(--bg
 .chamber-hero .page-head-bg{z-index:0}
 .chamber-hero .wrap{position:relative;z-index:1;pointer-events:none}
 .chamber-hero .wrap a,.chamber-hero .wrap button{pointer-events:auto}
-.chamber-hero canvas{cursor:crosshair}
 .chamber-note{display:flex;gap:10px 28px;flex-wrap:wrap;justify-content:space-between;font:400 10.5px/1.6 var(--font-mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);margin-top:clamp(28px,3vw,48px);padding-top:16px;border-top:1px solid var(--line)}
+/* Fires a shower from the middle of the chamber, for anyone not using a pointer. */
+.chamber-fire{position:relative;pointer-events:auto;font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--ink);padding:2px 0;border-bottom:1px solid rgba(210,247,104,.6);transition:color .2s,border-color .2s}
+/* The label is small, so the area that takes a tap reaches a little past it. */
+.chamber-fire::after{content:"";position:absolute;inset:-9px -8px}
+.chamber-fire:hover{color:var(--lime);border-bottom-color:var(--lime)}
 .post-list{border-top:1px solid var(--line)}
 .post-item{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,56px);padding:clamp(24px,3vw,48px) 0;border-bottom:1px solid var(--line);align-items:stretch}
 .post-item .plate{min-height:clamp(220px,24vw,380px)}
@@ -611,6 +616,8 @@ a:hover .plate-go{background:var(--lime);border-color:var(--lime);color:var(--bg
 @media print{
   .site-head,.statusbar,.site-foot,.post-rail,.hero-gl,.console,.site-menu{display:none!important}
   .js .reveal,.js .reveal-line>span{opacity:1!important;transform:none!important}
+  .landing.gl-live h1{color:inherit!important;transition:none!important}
+  .landing.gl-live h1 em{color:var(--lime)!important;transition:none!important}
   body{background:#fff;color:#000;padding:0}
   .article-content,.case-body{color:#000;max-width:none}
 }

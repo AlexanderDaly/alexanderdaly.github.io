@@ -535,12 +535,19 @@
         // until someone uses a control in its card.
         const motion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
         const host = cv.closest('.demo-card') || cv.parentElement;
-        let visible = true, budget = motion && motion.matches ? 150 : Infinity, chip = null;
-        const st = { W: 0, H: 0, dpr: 1 };
+        let visible = true, budget = motion && motion.matches ? 150 : Infinity, chip = null, repaint = false;
+        // st.still is true for a frame that should only draw what the model already holds.
+        const st = { W: 0, H: 0, dpr: 1, still: false };
         Object.defineProperty(st, 'running', {
             get() {
-                if (!visible || budget <= 0) return false;
-                if (--budget === 0) {
+                st.still = false;
+                if (!visible) return false;
+                if (repaint) {
+                    repaint = false;
+                    if (budget <= 0) { st.still = true; return true; }
+                }
+                if (budget <= 0) return false;
+                if (--budget === 0 && !chip) {
                     chip = document.createElement('span');
                     chip.className = 'sim-calm';
                     chip.textContent = 'Resting for reduced motion. Use a control to run.';
@@ -566,6 +573,9 @@
             st.W = r.width || 640; st.H = r.height || 400;
             cv.width = Math.round(st.W * st.dpr); cv.height = Math.round(st.H * st.dpr);
             ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+            // Sizing a canvas wipes it. A resting model would stay blank, so it draws
+            // itself once more as it stands: no new samples, and it stays at rest.
+            if (budget <= 0) repaint = true;
         }
         resize();
         if (window.ResizeObserver) { new ResizeObserver(resize).observe(cv); }
@@ -659,11 +669,12 @@
             const dt = Math.min((now - last) / 1000, 0.05); last = now;
             requestAnimationFrame(frame);
             if (!st.running) return;
-            frameN++;
-
-            if (fast) { for (let k = 0; k < 400; k++) mcStep(false); }
-            else if (frameN % 4 === 0) { mcStep(true); }
-            if (flash) { flash.t -= dt * 2.2; if (flash.t <= 0) flash = null; }
+            if (!st.still) {
+                frameN++;
+                if (fast) { for (let k = 0; k < 400; k++) mcStep(false); }
+                else if (frameN % 4 === 0) { mcStep(true); }
+                if (flash) { flash.t -= dt * 2.2; if (flash.t <= 0) flash = null; }
+            }
 
             const W = st.W, H = st.H;
             ctx.globalCompositeOperation = 'source-over';
@@ -791,7 +802,7 @@
                 const y = -YB + 2 * YB * j / (bg.height - 1);
                 const w = Math.exp(-A(x, y));
                 const o = (j * bg.width + i) * 4;
-                img.data[o] = 255; img.data[o + 1] = 46; img.data[o + 2] = 68;
+                img.data[o] = 210; img.data[o + 1] = 247; img.data[o + 2] = 104;
                 img.data[o + 3] = Math.round(150 * Math.min(1, w));
             }
             bctx.putImageData(img, 0, 0);
@@ -821,7 +832,7 @@
             const W = st.W, H = st.H;
             const scale = Math.min(W / 4.8, H / 2.85), cx = W / 2, cy = H / 2 - 8;
 
-            for (let s = 0; s < SUB; s++) {
+            for (let s = 0; s < (st.still ? 0 : SUB); s++) {
                 const amp = noise ? Math.sqrt(2 * h) : 0;
                 for (let i = 0; i < N; i++) {
                     let x = P[i * 2], y = P[i * 2 + 1];
@@ -912,8 +923,10 @@
             const dt = Math.min((now - last) / 1000, 0.05); last = now;
             requestAnimationFrame(frame);
             if (!st.running) return;
-            clock += dt;
-            for (let k = 0; k < 7; k++) sample();
+            if (!st.still) {
+                clock += dt;
+                for (let k = 0; k < 7; k++) sample();
+            }
 
             const W = st.W, H = st.H;
             const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.36;
@@ -1042,13 +1055,13 @@
             last = now;
             requestAnimationFrame(frame);
             if (!st.running) return;
-            sweep(3);
+            if (!st.still) sweep(3);
 
             // magnetization
             let M = 0;
             for (let i = 0; i < NSITE; i++) M += phi[i];
             M /= NSITE;
-            mTrace.push(M); if (mTrace.length > 360) mTrace.shift();
+            if (!st.still) { mTrace.push(M); if (mTrace.length > 360) mTrace.shift(); }
 
             // paint field
             const d = img.data;

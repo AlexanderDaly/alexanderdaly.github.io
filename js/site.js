@@ -98,7 +98,9 @@
       clearTimeout(FN._toast);
       FN._toast = setTimeout(() => el.classList.remove('on'), 1900);
     },
-    // Download a canvas as a PNG with a caption strip underneath.
+    // Download a canvas as a PNG with a caption strip underneath. The PNG is encoded
+    // off the main thread, so this returns a promise: true once the download has been
+    // handed to the browser, false if the image could not be made.
     saveImage(source, name, caption) {
       const bar = Math.round(Math.max(40, source.width * 0.032));
       const out = doc.createElement('canvas');
@@ -114,15 +116,16 @@
       c.fillStyle = '#a6ad9e'; c.fillText(String(caption || '').toUpperCase(), bar * 1.7, mid);
       const site = 'ALEXANDERDALY.GITHUB.IO';
       c.fillText(site, out.width - bar * 0.45 - c.measureText(site).width, mid);
-      out.toBlob(blob => {
-        if (!blob) { FN.toast('Could not save the image'); return; }
+      return new Promise(resolve => out.toBlob(blob => {
+        if (!blob) { FN.toast('Could not save the image'); resolve(false); return; }
         const a = doc.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = String(name || 'field-notes').replace(/[^a-z0-9-]+/gi, '-') + '.png';
         doc.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
         FN.toast('Image saved');
-      }, 'image/png');
+        resolve(true);
+      }, 'image/png'));
     },
     copy(text, message) {
       const done = () => FN.toast(message || 'Link copied');
@@ -130,7 +133,10 @@
       const area = doc.createElement('textarea');
       area.value = text; area.style.cssText = 'position:fixed;opacity:0';
       doc.body.appendChild(area); area.select();
-      try { doc.execCommand('copy'); done(); } catch (e) { FN.toast('Copy failed'); }
+      // execCommand reports a refused copy by returning false, not by throwing.
+      let copied = false;
+      try { copied = doc.execCommand('copy'); } catch (e) { copied = false; }
+      if (copied) done(); else FN.toast('Copy failed');
       area.remove();
     }
   };

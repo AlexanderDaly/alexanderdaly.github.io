@@ -123,6 +123,7 @@
     }
 
     function reset() {
+        calmed = false;     // a fresh run is the visitor's doing, so nothing restarts it for them
         rng = makeRng(ui.seed && ui.seed.value);
         stepCount = 0;
         resetWalkers();
@@ -395,12 +396,15 @@
 
     if (ui.walkers) {
         ui.walkers.addEventListener('input', () => {
+            calmed = false;
             updateReadouts();
         });
         ui.walkers.addEventListener('change', reset);
     }
 
-    if (ui.speed) ui.speed.addEventListener('input', updateReadouts);
+    // Changing a setting while reduced motion holds the walk still counts as
+    // touching the controls: the walk then waits for Start instead of resuming.
+    if (ui.speed) ui.speed.addEventListener('input', () => { calmed = false; updateReadouts(); });
 
     if (ui.seed) {
         ui.seed.addEventListener('change', reset);
@@ -598,6 +602,7 @@
     }
 
     function reset() {
+        calmed = false;     // a fresh run is the visitor's doing, so nothing restarts it for them
         rng = makeRng(ui.seed && ui.seed.value);
         stepCount = 0;
         resetWalker();
@@ -961,7 +966,9 @@
 
     if (ui.drift) ui.drift.addEventListener('input', reset);
     if (ui.noise) ui.noise.addEventListener('input', reset);
-    if (ui.speed) ui.speed.addEventListener('input', updateReadouts);
+    // Changing a setting while reduced motion holds the walk still counts as
+    // touching the controls: the walk then waits for Start instead of resuming.
+    if (ui.speed) ui.speed.addEventListener('input', () => { calmed = false; updateReadouts(); });
 
     if (ui.seed) {
         ui.seed.addEventListener('change', reset);
@@ -1165,6 +1172,7 @@
     }
 
     function reset() {
+        calmed = false;     // a fresh run is the visitor's doing, so nothing restarts it for them
         rng = makeRng(ui.seed && ui.seed.value);
         stepCount = 0;
         resetWalker();
@@ -1487,7 +1495,9 @@
     }
 
     if (ui.bias) ui.bias.addEventListener('input', reset);
-    if (ui.speed) ui.speed.addEventListener('input', updateReadouts);
+    // Changing a setting while reduced motion holds the walk still counts as
+    // touching the controls: the walk then waits for Start instead of resuming.
+    if (ui.speed) ui.speed.addEventListener('input', () => { calmed = false; updateReadouts(); });
 
     if (ui.seed) {
         ui.seed.addEventListener('change', reset);

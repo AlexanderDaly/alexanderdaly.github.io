@@ -42,6 +42,7 @@
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         buildVapor();
         if (reduceMotion) renderStill();
+        else if (!warmed) prewarm();
     }
 
     // ============================================================
@@ -300,6 +301,8 @@
     //  Spawning — stochastic (exponential inter-arrival ≈ Poisson)
     // ============================================================
     const tracks = [];
+    // False until the chamber has been filled with tracks at a real size.
+    let warmed = false;
     const SPAWN_RATE = 3.4;          // mean tracks per second
     let nextSpawn = -Math.log(Math.random()) / SPAWN_RATE;
     let spawnAcc = 0;
@@ -395,10 +398,17 @@
         ro.observe(frame);
     } else {
         window.addEventListener('resize', resize);
+        // Without ResizeObserver nothing reports a panel opening, so measure again when one does.
+        document.addEventListener('project-panel-change', (event) => {
+            if (event.detail && event.detail.active && event.target.contains(canvas)) resize();
+        });
     }
 
     // Pre-warm: the chamber is already busy the first time it scrolls into view.
+    // A closed panel measures as nothing, so this waits for the first real size.
     function prewarm() {
+        if (W < 2 || H < 2) return;
+        warmed = true;
         for (let i = 0; i < 9; i++) {
             const t = makeTrack(chooseType());
             t.age = R(0, t.lifetime * 0.6);
@@ -414,12 +424,19 @@
     // Click (or tap) the chamber to fire a particle shower from that point.
     // With reduced motion the chamber is a still, so a click does nothing; the
     // on-page hint is hidden by the same media query (see [data-motion-only]).
-    canvas.addEventListener('click', (event) => {
-        if (reduceMotion) return;
-        const r = canvas.getBoundingClientRect();
-        tracks.push(makeTrack('shower', { x: event.clientX - r.left, y: event.clientY - r.top }));
+    function fireShower(x, y) {
+        if (reduceMotion || W < 2 || H < 2) return;
+        tracks.push(makeTrack('shower', { x, y }));
         if (tracks.length > 70) tracks.splice(0, tracks.length - 70);
         if (!rafId) startLoop();
+    }
+    canvas.addEventListener('click', (event) => {
+        const r = canvas.getBoundingClientRect();
+        fireShower(event.clientX - r.left, event.clientY - r.top);
+    });
+    // The same shower without a pointer: a button on the page fires one from the middle.
+    document.querySelectorAll('[data-chamber-fire]').forEach((button) => {
+        button.addEventListener('click', () => fireShower(W * 0.5, H * 0.46));
     });
 
     document.addEventListener('visibilitychange', () => {
@@ -443,9 +460,10 @@
         if (reduceMotion) {
             stopLoop();
             tracks.length = 0;
+            warmed = false;
             renderStill();
         } else {
-            if (!tracks.length) prewarm();
+            if (!warmed) prewarm();
             wake();
         }
     }

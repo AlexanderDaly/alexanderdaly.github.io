@@ -376,6 +376,8 @@ dwell to kill  ~  required energy / intensity</code></pre>
         const TAU = Math.PI * 2;
         const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         let W = 0, H = 0, dpr = 1;
+        // Set further down, once the frame budget exists.
+        let afterResize = null;
 
         function resize() {
             dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -383,6 +385,7 @@ dwell to kill  ~  required energy / intensity</code></pre>
             W = r.width || 640; H = r.height || 480;
             cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            if (afterResize) afterResize();
         }
         resize();
         if (window.ResizeObserver) { new ResizeObserver(resize).observe(cv); } else { window.addEventListener('resize', resize); }
@@ -490,8 +493,11 @@ dwell to kill  ~  required energy / intensity</code></pre>
 
         // With reduced motion the scene runs briefly to develop a frame, then rests
         // until someone uses a control.
-        let running = true, budget = reduceMotion ? 150 : Infinity, chip = null;
+        let running = true, budget = reduceMotion ? 150 : Infinity, chip = null, repaint = false;
         const wake = () => { budget = Infinity; if (chip) { chip.remove(); chip = null; } };
+        // Sizing a canvas wipes it. A resting scene would stay blank, so it draws
+        // itself once more as it stands: no time passes, and it stays at rest.
+        afterResize = () => { if (budget <= 0) repaint = true; };
         cv.addEventListener('pointerdown', wake);
         document.querySelectorAll('.sim-controls .sim-btn').forEach(b => b.addEventListener('click', wake));
         // The preference can change mid-read: rest at once when it turns on, wake when it lifts.
@@ -505,9 +511,13 @@ dwell to kill  ~  required energy / intensity</code></pre>
 
         function frame(now) {
             const dt = Math.min((now - last) / 1000, 0.05); last = now;
+            if (running && repaint) {
+                repaint = false;
+                if (budget <= 0) step(0, true);
+            }
             if (running && budget > 0) {
                 step(dt);
-                if (--budget === 0) {
+                if (--budget === 0 && !chip) {
                     chip = document.createElement('span');
                     chip.className = 'sim-calm';
                     chip.textContent = 'Resting for reduced motion. Use a control to run.';
@@ -517,7 +527,8 @@ dwell to kill  ~  required energy / intensity</code></pre>
             requestAnimationFrame(frame);
         }
 
-        function step(dt) {
+        // frozen: draw the scene as it stands. No time passes and no threat is engaged.
+        function step(dt, frozen) {
             clock += dt;
             acc += dt;
             if (acc > 1.5) { acc = 0; const r = Math.random(); spawn(r < 0.12 ? 'kkv' : r < 0.28 ? 'heavy' : 'missile'); }
@@ -569,7 +580,7 @@ dwell to kill  ~  required energy / intensity</code></pre>
             const sensor = g.R * 1.9;
 
             // update threats, run intercept bidding
-            for (let ti = threats.length - 1; ti >= 0; ti--) {
+            for (let ti = frozen ? -1 : threats.length - 1; ti >= 0; ti--) {
                 const tr = threats[ti];
                 tr.age += dt;
                 let sp = Math.hypot(tr.vx, tr.vy) || 1;

@@ -328,7 +328,11 @@
       else if (rules.length) value = { status: 'redacted' };
       else {
         const digest = await sha256(text);
-        value = digest ? { status: 'hashed', sha256: digest.slice(0, 12) + '…' + digest.slice(-4) } : { status: 'hashed' };
+        // No digest means this browser would not hash here (WebCrypto needs a secure
+        // context). Say so, and keep the text out, instead of claiming a hash.
+        value = digest
+          ? { status: 'hashed', sha256: digest.slice(0, 12) + '…' + digest.slice(-4) }
+          : { status: 'withheld', note: 'SHA-256 is not available in this browser, so nothing was hashed' };
       }
       return { ok: true, reasons: [rules.length ? 'regex_sensitive_value_redacted' : 'accepted'], rules, value };
     }
