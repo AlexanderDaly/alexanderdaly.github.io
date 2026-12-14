@@ -328,6 +328,12 @@
     }
 
     function updateReadouts() {
+        // The readouts are a live region only while the lab is idle, when every change
+        // is one the visitor made. While it plays they change on every frame. The state is
+        // set before anything is written, so a Step that stops a playing walk is read out too.
+        const announce = running ? 'off' : 'polite';
+        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
+
         setText(ui.walkersValue, String(clamp(num(ui.walkers, 12), 1, 64)));
         setText(ui.speedValue, String(clamp(num(ui.speed, 12), 1, 36)));
 
@@ -346,10 +352,6 @@
         setText(ui.status, running ? 'Running' : 'Idle');
         setText(ui.toggle, running ? 'Pause' : 'Start');
         if (ui.live) ui.live.classList.toggle('is-running', running && visible);
-        // The readouts are a live region only while the lab is idle, when every change
-        // is one the visitor made. While it plays they change on every frame.
-        const announce = running ? 'off' : 'polite';
-        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
     }
 
     function tick() {
@@ -910,6 +912,12 @@
     }
 
     function updateReadouts() {
+        // The readouts are a live region only while the lab is idle, when every change
+        // is one the visitor made. While it plays they change on every frame. The state is
+        // set before anything is written, so a Step that stops a playing walk is read out too.
+        const announce = running ? 'off' : 'polite';
+        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
+
         const drift = driftStrength();
         const noise = noiseStrength();
         const mag = Math.hypot(point.x, point.y);
@@ -927,10 +935,6 @@
         setText(ui.status, running ? 'Running' : 'Idle');
         setText(ui.toggle, running ? 'Pause' : 'Start');
         if (ui.live) ui.live.classList.toggle('is-running', running && visible);
-        // The readouts are a live region only while the lab is idle, when every change
-        // is one the visitor made. While it plays they change on every frame.
-        const announce = running ? 'off' : 'polite';
-        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
     }
 
     function tick() {
@@ -1454,6 +1458,12 @@
     }
 
     function updateReadouts() {
+        // The readouts are a live region only while the lab is idle, when every change
+        // is one the visitor made. While it plays they change on every frame. The state is
+        // set before anything is written, so a Step that stops a playing walk is read out too.
+        const announce = running ? 'off' : 'polite';
+        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
+
         const east = rightProbability();
         const side = sideProbability();
         const expectedX = driftPerStep() * stepCount;
@@ -1468,10 +1478,6 @@
         setText(ui.status, running ? 'Running' : 'Idle');
         setText(ui.toggle, running ? 'Pause' : 'Start');
         if (ui.live) ui.live.classList.toggle('is-running', running && visible);
-        // The readouts are a live region only while the lab is idle, when every change
-        // is one the visitor made. While it plays they change on every frame.
-        const announce = running ? 'off' : 'polite';
-        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
     }
 
     function tick() {

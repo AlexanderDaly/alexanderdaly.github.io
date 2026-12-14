@@ -380,6 +380,13 @@
     }
 
     function updateReadouts() {
+        // The readouts are a live region only while the lab is idle, when every change
+        // is one the visitor made. While it plays they change on every frame. The state is
+        // set before anything is written, so the totals the sampler settles on by itself
+        // are read out once, as the result of the run.
+        const announce = running ? 'off' : 'polite';
+        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
+
         const bins = currentBins();
         const rate = clamp(num(ui.rate, 80), 5, 240);
         const range = syncIntervalInputs();
@@ -400,10 +407,6 @@
         setText(ui.status, running ? 'Sampling' : (!userStarted && total >= AUTOPLAY_LIMIT ? 'Settled' : 'Idle'));
         setText(ui.toggle, running ? 'Pause' : 'Start');
         if (ui.live) ui.live.classList.toggle('is-running', running && visible);
-        // The readouts are a live region only while the lab is idle, when every change
-        // is one the visitor made. While it plays they change on every frame.
-        const announce = running ? 'off' : 'polite';
-        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
     }
 
     function tick() {
