@@ -451,10 +451,20 @@
   const lab = K.create({
     root, prefix: 'eco', canvas,
     resize(w, h) {
+      const oldA = A;
       A = w / h;
       paintBackdrop();
       if (!flies.length) reset(true);
-      else if (Math.abs(A - grassFor) > 0.01) buildGrass();
+      else if (Math.abs(A - grassFor) > 0.01) {
+        // The meadow keeps its height and changes width: everything keeps its place
+        // across it, so a narrower frame (a phone turned) does not hide the swarm.
+        const k = A / oldA;
+        for (const f of flies) f.x *= k;
+        for (const l of leaves) l.x *= k;
+        for (const m of motes) { m.x *= k; m.px *= k; }
+        buildGrass();
+        if (!lab.running) draw();
+      }
     },
     frame(dt) {
       acc += dt;
