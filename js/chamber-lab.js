@@ -310,9 +310,17 @@
   const lab = K.create({
     root, prefix: 'cc', canvas,
     resize(w, h) {
-      // Sources keep their place relative to the chamber, so a smaller frame keeps them in view.
-      if (lastW && lastH) for (const s of sources) { s.x = clamp(s.x * w / lastW, 8, w - 8); s.y = clamp(s.y * h / lastH, 8, h - 8); }
-      if (cursor) { cursor.x = clamp(cursor.x * w / (lastW || w), 8, w - 8); cursor.y = clamp(cursor.y * h / (lastH || h), 8, h - 8); }
+      // When the chamber changes size, everything in it is scaled about the centre by one
+      // factor (so tracks keep their true curvature) and fitted to the new frame: sources,
+      // droplets, labels and the crosshair. A stopped chamber keeps its whole picture.
+      if (lastW && lastH && (w !== lastW || h !== lastH)) {
+        const k = Math.min(w / lastW, h / lastH);
+        const ox = (w - lastW * k) / 2, oy = (h - lastH * k) / 2;
+        for (let i = 0; i < CAP; i++) { dx[i] = dx[i] * k + ox; dy[i] = dy[i] * k + oy; }
+        for (const g of tags) { g.x = g.x * k + ox; g.y = g.y * k + oy; }
+        for (const s of sources) { s.x = clamp(s.x * k + ox, 8, w - 8); s.y = clamp(s.y * k + oy, 8, h - 8); }
+        if (cursor) { cursor.x = clamp(cursor.x * k + ox, 8, w - 8); cursor.y = clamp(cursor.y * k + oy, 8, h - 8); }
+      }
       lastW = w; lastH = h;
       if (!haze.length) { seedHaze(); if (lab.reduced) still(); }
     },
