@@ -1,1610 +1,882 @@
-// Traditional random walk generator and visualization.
+// Experiment 01: random walks, three ways.
 //
-// A seeded, unbiased 2D lattice walk: every step moves north, east, south, or
-// west with probability 0.25. The module is self-contained, responsive, and
-// pauses animation work when the panel is not visible.
+//   1. The ensemble. Up to 65,536 unbiased lattice walkers at once. Every site they
+//      visit is counted, so the picture is the walk's own density: a cloud whose
+//      radius grows like the square root of time. Two insets test the theory live:
+//      the distribution of r/sqrt(t) against 2u·exp(-u²), and RMS radius against t
+//      on log axes, where diffusion is a straight line of slope one half.
+//   2. Drift. The same lattice with east made more likely. The ensemble paints a
+//      plume: its centre moves like t, its width like sqrt(t), inside the predicted
+//      two-sigma envelope, with the histogram of x checked against the normal curve.
+//   3. Vectors. A continuous walker whose every step is a steady drift plus a random
+//      vector. The camera follows it, ghosts show where it could have gone, and the
+//      insets take the last step apart tip to tail and keep a rose of its headings.
+//
+// Every run is seeded: the seed and the sliders fix every step.
 
-(function () {
-    'use strict';
+(() => {
+  'use strict';
+  const K = window.LabKit;
+  if (!K) return;
+  const { ink, clamp } = K;
+  const TAU = Math.PI * 2;
 
-    const canvas = document.getElementById('random-walk-canvas');
-    if (!canvas) return;
-
-    const frame = canvas.parentElement;
-    const ctx = canvas.getContext('2d', { alpha: false });
-    if (!ctx) return;
-    const projectPanel = canvas.closest('[data-project-panel]');
-    let projectActive = !projectPanel || !projectPanel.hidden;
-
-    const ui = {
-        toggle: document.getElementById('rw-toggle'),
-        step: document.getElementById('rw-step'),
-        reset: document.getElementById('rw-reset'),
-        reroll: document.getElementById('rw-reroll'),
-        walkers: document.getElementById('rw-walkers'),
-        walkersValue: document.getElementById('rw-walkers-value'),
-        speed: document.getElementById('rw-speed'),
-        speedValue: document.getElementById('rw-speed-value'),
-        seed: document.getElementById('rw-seed'),
-        status: document.getElementById('rw-status'),
-        live: document.querySelector('.random-walk-live'),
-        stats: document.querySelector('[data-lab="random-walk"] .lab-stats'),
-        steps: document.getElementById('rw-steps'),
-        mean: document.getElementById('rw-mean'),
-        rms: document.getElementById('rw-rms'),
-        expected: document.getElementById('rw-expected')
+  // A fast seeded 32-bit source for the inner loops (xorshift128), separate from the
+  // float helpers in LabKit so a lattice step costs two bits, not a function call.
+  function bits32(text) {
+    let x = K.hash('x/' + text) | 1, y = K.hash('y/' + text), z = K.hash('z/' + text), w = K.hash('w/' + text);
+    return () => {
+      const t = x ^ (x << 11);
+      x = y; y = z; z = w;
+      w = (w ^ (w >>> 19) ^ (t ^ (t >>> 8))) >>> 0;
+      return w;
     };
+  }
 
-    const COLORS = [
-        [210, 247, 104],
-        [156, 211, 190],
-        [241, 242, 233],
-        [183, 223, 94],
-        [226, 214, 150],
-        [118, 148, 134]
-    ];
+  const num = (el, d) => { const v = parseFloat(el && el.value); return Number.isFinite(v) ? v : d; };
+  const fmt = v => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(2));
+  const $ = id => document.getElementById(id);
 
-    let W = 0, H = 0, dpr = 1;
-    let rng = makeRng('daly-2026');
-    let walkers = [];
-    let stepCount = 0;
-    // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
-    const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    let running = !(motionQuery && motionQuery.matches);
-    // True while reduced motion, not the visitor, is what stopped the lab.
-    let calmed = false;
-    // The last answer from the IntersectionObserver, kept apart from tab and panel state.
-    let onScreen = true;
-    let visible = projectActive && !document.hidden;
-    let rafId = 0;
+  function niceStep(raw) {
+    const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+    const f = raw / pow;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
+  }
 
-    function clamp(v, lo, hi) {
-        return v < lo ? lo : v > hi ? hi : v;
+  // A small framed panel drawn on the canvas, with a mono caption.
+  function inset(c, x, y, w, h, title) {
+    c.save();
+    c.fillStyle = 'rgba(10,12,9,.82)';
+    c.fillRect(x, y, w, h);
+    c.strokeStyle = 'rgba(61,70,54,.9)';
+    c.lineWidth = 1;
+    c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    c.restore();
+    ink.label(c, title, x + 10, y + 16, { size: 9, color: ink.ink4 });
+  }
+
+  // Shared, so the walks share one look.
+  const PALETTE = [[210, 247, 104], [156, 211, 190], [241, 242, 233], [226, 214, 150], [183, 223, 94], [125, 196, 205]];
+  const rgba = (rgb, a) => 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + a + ')';
+
+  // A heat palette that stays in the site's colours: night green, moss, lime, then white hot.
+  const HEAT = (() => {
+    const stops = [[0, [12, 14, 11]], [0.18, [22, 40, 24]], [0.42, [52, 96, 54]], [0.66, [150, 205, 92]], [0.86, [210, 247, 104]], [1, [250, 255, 226]]];
+    const lut = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      const t = i / 255;
+      let k = 0;
+      while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
+      const [t0, c0] = stops[k], [t1, c1] = stops[k + 1];
+      const u = clamp((t - t0) / (t1 - t0), 0, 1);
+      const r = Math.round(c0[0] + (c1[0] - c0[0]) * u), g = Math.round(c0[1] + (c1[1] - c0[1]) * u), b = Math.round(c0[2] + (c1[2] - c0[2]) * u);
+      lut[i] = (255 << 24) | (b << 16) | (g << 8) | r; // little-endian RGBA
     }
+    return lut;
+  })();
 
-    function num(el, fallback) {
-        const value = parseInt(el && el.value, 10);
-        return Number.isFinite(value) ? value : fallback;
-    }
+  // ===========================================================================
+  // 1. The ensemble
+  // ===========================================================================
+  (() => {
+    const root = document.querySelector('[data-lab="random-walk"]');
+    const canvas = $('random-walk-canvas');
+    if (!root || !canvas) return;
+    const c = canvas.getContext('2d', { alpha: false });
+    const ui = {
+      step: $('rw-step'), reset: $('rw-reset'), reroll: $('rw-reroll'),
+      walkers: $('rw-walkers'), walkersValue: $('rw-walkers-value'),
+      speed: $('rw-speed'), speedValue: $('rw-speed-value'), seed: $('rw-seed'),
+      steps: $('rw-steps'), mean: $('rw-mean'), rms: $('rw-rms'), expected: $('rw-expected'),
+      sites: $('rw-sites'), home: $('rw-home')
+    };
+    const COUNTS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536];
+    const G = 512, HALF = 256;
+    const counts = new Uint32Array(G * G);
+    const img = new ImageData(G, G);
+    const pix = new Uint32Array(img.data.buffer);
+    const layer = document.createElement('canvas');
+    layer.width = G; layer.height = G;
+    const lc = layer.getContext('2d');
+    const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
+    const NAMED = 6, TAIL = 900;
 
-    function fmt(value) {
-        if (value >= 1000) return Math.round(value).toString();
-        if (value >= 100) return value.toFixed(1);
-        return value.toFixed(2);
-    }
+    let n = 0, xs, ys, home, rand, t = 0, visited = 0, homeCount = 0;
+    // Random bits left over from the last call, so Step and playback use one sequence.
+    let word = 0, left = 0;
+    let tails = [];
+    let history = [];
+    let viewE = 10;
+    let peak = 1;
 
-    function hashSeed(text) {
-        let h = 2166136261;
-        const input = String(text || 'random-walk');
-        for (let i = 0; i < input.length; i++) {
-            h ^= input.charCodeAt(i);
-            h = Math.imul(h, 16777619);
-        }
-        return h >>> 0 || 1;
-    }
+    const walkerCount = () => COUNTS[clamp(Math.round(num(ui.walkers, 6)), 0, COUNTS.length - 1)];
+    const speed = () => clamp(Math.round(num(ui.speed, 8)), 1, 64);
 
-    function makeRng(seedText) {
-        let a = hashSeed(seedText);
-        return function () {
-            a += 0x6D2B79F5;
-            let t = a;
-            t = Math.imul(t ^ (t >>> 15), t | 1);
-            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-    }
-
-    function walkerLimit() {
-        return Math.max(700, Math.floor(42000 / Math.max(1, walkers.length)));
-    }
-
-    function compactPath(walker) {
-        const limit = walkerLimit();
-        if (walker.path.length <= limit) return;
-
-        const path = walker.path;
-        const compact = [path[0]];
-        const offset = path.length % 2 ? 1 : 2;
-        for (let i = offset; i < path.length - 1; i += 2) compact.push(path[i]);
-        compact.push(path[path.length - 1]);
-        walker.path = compact;
-    }
-
-    function resetWalkers() {
-        const count = clamp(num(ui.walkers, 12), 1, 64);
-        walkers = [];
-        for (let i = 0; i < count; i++) {
-            walkers.push({
-                x: 0,
-                y: 0,
-                path: [{ x: 0, y: 0 }],
-                color: COLORS[i % COLORS.length]
-            });
-        }
-    }
-
-    function reset() {
-        calmed = false;     // a fresh run is the visitor's doing, so nothing restarts it for them
-        rng = makeRng(ui.seed && ui.seed.value);
-        stepCount = 0;
-        resetWalkers();
-        updateReadouts();
-        render();
-        if (running && visible) startLoop();
+    function reset(initial) {
+      n = walkerCount();
+      xs = new Int16Array(n); ys = new Int16Array(n); home = new Uint8Array(n);
+      rand = bits32((ui.seed && ui.seed.value) || 'daly-2026');
+      word = 0; left = 0;
+      counts.fill(0);
+      counts[HALF * G + HALF] = n;
+      visited = 1; homeCount = 0; t = 0; peak = n;
+      tails = [];
+      for (let i = 0; i < Math.min(NAMED, n); i++) tails.push({ x: new Int16Array(TAIL), y: new Int16Array(TAIL), len: 1, head: 0 });
+      history = [];
+      viewE = 10;
+      // Reduced motion shows a still: make it a few hundred steps in.
+      if (lab.reduced) { advance(400); viewE = clamp(Math.ceil(3.3 * Math.sqrt(t) + 6), 10, HALF - 1); }
+      if (initial !== true) lab.touched();
+      lab.draw();
+      lab.refresh();
     }
 
     function advance(steps) {
-        for (let s = 0; s < steps; s++) {
-            for (const walker of walkers) {
-                const r = rng();
-                if (r < 0.25) walker.y += 1;
-                else if (r < 0.5) walker.x += 1;
-                else if (r < 0.75) walker.y -= 1;
-                else walker.x -= 1;
-
-                walker.path.push({ x: walker.x, y: walker.y });
-                compactPath(walker);
-            }
-            stepCount++;
+      for (let s = 0; s < steps; s++) {
+        for (let i = 0; i < n; i++) {
+          if (left === 0) { word = rand(); left = 16; }
+          const d = word & 3; word >>>= 2; left--;
+          const x = xs[i] + DX[d], y = ys[i] + DY[d];
+          xs[i] = x; ys[i] = y;
+          if (x > -HALF && x < HALF && y > -HALF && y < HALF) {
+            const k = (y + HALF) * G + x + HALF;
+            if (counts[k]++ === 0) visited++;
+            if (counts[k] > peak) peak = counts[k];
+          }
+          if (x === 0 && y === 0 && !home[i]) { home[i] = 1; homeCount++; }
         }
-    }
-
-    function measureExtent() {
-        let extent = Math.max(16, Math.sqrt(Math.max(1, stepCount)) * 3.1);
-        for (const walker of walkers) {
-            extent = Math.max(extent, Math.abs(walker.x), Math.abs(walker.y));
-            const path = walker.path;
-            const stride = Math.max(1, Math.floor(path.length / 600));
-            for (let i = 0; i < path.length; i += stride) {
-                const p = path[i];
-                extent = Math.max(extent, Math.abs(p.x), Math.abs(p.y));
-            }
+        t++;
+        for (let j = 0; j < tails.length; j++) {
+          const tl = tails[j];
+          tl.head = (tl.head + 1) % TAIL;
+          tl.x[tl.head] = xs[j]; tl.y[tl.head] = ys[j];
+          if (tl.len < TAIL) tl.len++;
         }
-        return extent * 1.12;
+        const last = history.length ? history[history.length - 1][0] : 0;
+        if (t >= last * 1.06 + 1) history.push([t, rmsNow()]);
+      }
     }
 
-    function niceStep(raw) {
-        if (!Number.isFinite(raw) || raw <= 0) return 1;
-        const pow = Math.pow(10, Math.floor(Math.log10(raw)));
-        const f = raw / pow;
-        if (f <= 1) return pow;
-        if (f <= 2) return 2 * pow;
-        if (f <= 5) return 5 * pow;
-        return 10 * pow;
+    function rmsNow() {
+      let s2 = 0;
+      for (let i = 0; i < n; i++) s2 += xs[i] * xs[i] + ys[i] * ys[i];
+      return Math.sqrt(s2 / Math.max(1, n));
     }
 
-    function rgba(rgb, alpha) {
-        return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + alpha + ')';
-    }
+    function draw() {
+      const W = lab.w, H = lab.h, dpr = lab.dpr;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.fillStyle = ink.bg;
+      c.fillRect(0, 0, W, H);
 
-    function resize() {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const r = frame.getBoundingClientRect();
-        W = Math.max(1, Math.round(r.width));
-        H = Math.max(1, Math.round(r.height));
-        canvas.width = Math.round(W * dpr);
-        canvas.height = Math.round(H * dpr);
-        canvas.style.width = W + 'px';
-        canvas.style.height = H + 'px';
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        render();
-    }
+      // The view grows with the cloud: about 3.3 standard radii, eased so it breathes.
+      const target = clamp(Math.ceil(3.3 * Math.sqrt(Math.max(t, 1)) + 6), 10, HALF - 1);
+      viewE += (target - viewE) * 0.08;
+      if (Math.abs(target - viewE) < 0.05) viewE = target;
+      const E = viewE;
+      const crop = Math.min(HALF, Math.ceil(E) + 1);
+      const S = crop * 2;
+      const fit = Math.min(W, H) - 40;
+      const cell = fit / (2 * E);
+      const cx = W / 2, cy = H / 2;
 
-    function drawBackground() {
-        ctx.globalCompositeOperation = 'source-over';
-        const bg = ctx.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, '#0f130e');
-        bg.addColorStop(0.56, '#0c0f0b');
-        bg.addColorStop(1, '#090b08');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, W, H);
-
-        const glow = ctx.createRadialGradient(W * 0.5, H * 0.5, 0, W * 0.5, H * 0.5, Math.max(W, H) * 0.58);
-        glow.addColorStop(0, 'rgba(156,211,190,0.075)');
-        glow.addColorStop(0.48, 'rgba(210,247,104,0.035)');
-        glow.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, W, H);
-    }
-
-    function drawGrid(cx, cy, scale, extent) {
-        const gridStep = niceStep(46 / scale);
-        const min = -Math.ceil(extent / gridStep) * gridStep;
-        const max = Math.ceil(extent / gridStep) * gridStep;
-
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(156,211,190,0.075)';
-        ctx.beginPath();
-        for (let x = min; x <= max; x += gridStep) {
-            const px = cx + x * scale;
-            ctx.moveTo(px, 0);
-            ctx.lineTo(px, H);
+      // Tone map the visit counts inside the view (log scale, so rare sites still show).
+      const lp = 1 / Math.log1p(peak);
+      for (let y = 0; y < S; y++) {
+        const row = (y + HALF - crop) * G + HALF - crop;
+        const o = y * G;
+        for (let x = 0; x < S; x++) {
+          const v = counts[row + x];
+          pix[o + x] = v ? HEAT[24 + ((Math.log1p(v) * lp * 231) | 0)] : 0xff0b0e0c;
         }
-        for (let y = min; y <= max; y += gridStep) {
-            const py = cy - y * scale;
-            ctx.moveTo(0, py);
-            ctx.lineTo(W, py);
+      }
+      // Where the walkers are right now, in white.
+      if (n > 64) {
+        for (let i = 0; i < n; i++) {
+          const x = xs[i] + crop, y = ys[i] + crop;
+          if (x >= 0 && y >= 0 && x < S && y < S) pix[y * G + x] = 0xffd6f2e4;
         }
-        ctx.stroke();
+      }
+      lc.putImageData(img, 0, 0, 0, 0, S, S);
+      c.imageSmoothingEnabled = false;
+      c.drawImage(layer, 0, 0, S, S, cx - crop * cell - cell / 2, cy - crop * cell - cell / 2, S * cell, S * cell);
+      c.imageSmoothingEnabled = true;
 
-        ctx.strokeStyle = 'rgba(210,247,104,0.22)';
-        ctx.beginPath();
-        ctx.moveTo(cx, 0);
-        ctx.lineTo(cx, H);
-        ctx.moveTo(0, cy);
-        ctx.lineTo(W, cy);
-        ctx.stroke();
-    }
-
-    function drawExpectedRadius(cx, cy, scale) {
-        if (!stepCount) return;
-        const radius = Math.sqrt(stepCount) * scale;
-        if (radius < 4 || radius > Math.max(W, H) * 1.6) return;
-
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.save();
-        ctx.setLineDash([7, 9]);
-        ctx.strokeStyle = 'rgba(236,255,182,0.46)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-    }
-
-    function drawPaths(cx, cy, scale) {
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        const baseAlpha = walkers.length > 24 ? 0.34 : 0.56;
-        for (let i = 0; i < walkers.length; i++) {
-            const walker = walkers[i];
-            const path = walker.path;
-            const stride = Math.max(1, Math.floor(path.length / 1500));
-            const rgb = walker.color;
-
-            ctx.strokeStyle = rgba(rgb, i === 0 ? Math.min(0.86, baseAlpha + 0.22) : baseAlpha);
-            ctx.lineWidth = i === 0 && walkers.length <= 12 ? 1.75 : 1.1;
-            ctx.beginPath();
-            ctx.moveTo(cx + path[0].x * scale, cy - path[0].y * scale);
-            for (let p = stride; p < path.length; p += stride) {
-                ctx.lineTo(cx + path[p].x * scale, cy - path[p].y * scale);
-            }
-            const last = path[path.length - 1];
-            ctx.lineTo(cx + last.x * scale, cy - last.y * scale);
-            ctx.stroke();
-
-            const size = i === 0 && walkers.length <= 12 ? 5 : 3.4;
-            ctx.fillStyle = rgba(rgb, 0.92);
-            ctx.fillRect(cx + walker.x * scale - size / 2, cy - walker.y * scale - size / 2, size, size);
+      // Lattice lines while the cells are big enough to read.
+      if (cell >= 7) {
+        c.strokeStyle = 'rgba(42,48,38,' + clamp((cell - 7) / 14, 0, 0.7) + ')';
+        c.lineWidth = 1;
+        c.beginPath();
+        for (let k = -Math.ceil(E); k <= Math.ceil(E); k++) {
+          const p = Math.round(cx + (k + 0.5) * cell) + 0.5, q = Math.round(cy + (k + 0.5) * cell) + 0.5;
+          c.moveTo(p, 0); c.lineTo(p, H); c.moveTo(0, q); c.lineTo(W, q);
         }
-    }
+        c.stroke();
+      }
 
-    function drawOrigin(cx, cy) {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(241,242,233,0.8)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(cx - 9, cy);
-        ctx.lineTo(cx + 9, cy);
-        ctx.moveTo(cx, cy - 9);
-        ctx.lineTo(cx, cy + 9);
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(210,247,104,0.9)';
-        ctx.fillRect(cx - 2, cy - 2, 4, 4);
-    }
+      // Axes.
+      c.strokeStyle = 'rgba(210,247,104,.16)';
+      c.beginPath();
+      c.moveTo(0, Math.round(cy) + 0.5); c.lineTo(W, Math.round(cy) + 0.5);
+      c.moveTo(Math.round(cx) + 0.5, 0); c.lineTo(Math.round(cx) + 0.5, H);
+      c.stroke();
+      const tick = niceStep(E / 3);
+      for (let k = tick; k < E; k += tick) {
+        ink.label(c, String(k), cx + k * cell + 4, cy - 5, { size: 9, color: ink.ink4, spacing: 0 });
+        ink.label(c, String(-k), cx - k * cell + 4, cy - 5, { size: 9, color: ink.ink4, spacing: 0 });
+      }
 
-    function drawVignette() {
-        ctx.globalCompositeOperation = 'source-over';
-        const g = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.28, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-        g.addColorStop(0, 'rgba(9,11,8,0)');
-        g.addColorStop(1, 'rgba(9,11,8,0.68)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-    }
+      // Theory and measurement: sqrt(t) dashed, the measured RMS radius solid.
+      if (t > 0) {
+        const rms = rmsNow();
+        c.strokeStyle = 'rgba(8,10,7,.75)';
+        c.lineWidth = 4;
+        c.beginPath(); c.arc(cx, cy, Math.sqrt(t) * cell, 0, TAU); c.stroke();
+        c.beginPath(); c.arc(cx, cy, rms * cell, 0, TAU); c.stroke();
+        c.setLineDash([6, 6]);
+        c.strokeStyle = 'rgba(241,242,233,.95)';
+        c.lineWidth = 1.5;
+        c.beginPath(); c.arc(cx, cy, Math.sqrt(t) * cell, 0, TAU); c.stroke();
+        c.setLineDash([]);
+        c.strokeStyle = ink.mint;
+        c.lineWidth = 2;
+        c.beginPath(); c.arc(cx, cy, rms * cell, Math.PI * 0.1, Math.PI * 1.9); c.stroke();
+        c.lineWidth = 1;
+        const a = -0.72;
+        ink.label(c, '√t', cx + Math.cos(a) * Math.sqrt(t) * cell + 6, cy + Math.sin(a) * Math.sqrt(t) * cell - 4, { size: 10, color: ink.ink, raw: true });
+      }
 
-    function render() {
-        if (!W || !H) return;
-        const pad = W < 620 ? 24 : 34;
-        const extent = measureExtent();
-        const scale = Math.min((W - pad * 2) / (extent * 2), (H - pad * 2) / (extent * 2));
-        const cx = W * 0.5;
-        const cy = H * 0.5;
-
-        drawBackground();
-        drawGrid(cx, cy, scale, extent);
-        drawExpectedRadius(cx, cy, scale);
-        drawPaths(cx, cy, scale);
-        drawOrigin(cx, cy);
-        drawVignette();
-    }
-
-    // Writes text only where it differs. A readout that has not changed is left alone, so
-    // a live region is never handed the same words twice.
-    function setText(el, text) {
-        if (el && el.textContent !== text) el.textContent = text;
-    }
-
-    function updateReadouts() {
-        // The readouts are a live region only while the lab is idle, when every change
-        // is one the visitor made. While it plays they change on every frame. The state is
-        // set before anything is written, so a Step that stops a playing walk is read out too.
-        const announce = running ? 'off' : 'polite';
-        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
-
-        setText(ui.walkersValue, String(clamp(num(ui.walkers, 12), 1, 64)));
-        setText(ui.speedValue, String(clamp(num(ui.speed, 12), 1, 36)));
-
-        let sum = 0;
-        let sumSq = 0;
-        for (const walker of walkers) {
-            const r2 = walker.x * walker.x + walker.y * walker.y;
-            sum += Math.sqrt(r2);
-            sumSq += r2;
+      // The named walkers: their last few hundred steps as lines, heads as dots.
+      for (let j = 0; j < tails.length; j++) {
+        const tl = tails[j], col = PALETTE[j % PALETTE.length];
+        const len = tl.len;
+        const chunk = 60;
+        c.lineJoin = 'round';
+        c.strokeStyle = 'rgba(8,10,7,.6)';
+        c.lineWidth = 3.5;
+        c.beginPath();
+        for (let s = Math.floor(len / 2); s < len; s++) {
+          const k = (tl.head - (len - 1) + s + TAIL * 2) % TAIL;
+          if (s === Math.floor(len / 2)) c.moveTo(cx + tl.x[k] * cell, cy + tl.y[k] * cell); else c.lineTo(cx + tl.x[k] * cell, cy + tl.y[k] * cell);
         }
-        const count = Math.max(1, walkers.length);
-        setText(ui.steps, String(stepCount));
-        setText(ui.mean, fmt(sum / count));
-        setText(ui.rms, fmt(Math.sqrt(sumSq / count)));
-        setText(ui.expected, fmt(Math.sqrt(stepCount)));
-        setText(ui.status, running ? 'Running' : 'Idle');
-        setText(ui.toggle, running ? 'Pause' : 'Start');
-        if (ui.live) ui.live.classList.toggle('is-running', running && visible);
-    }
-
-    function tick() {
-        if (!(running && visible)) {
-            rafId = 0;
-            updateReadouts();
-            return;
+        c.stroke();
+        for (let s0 = 0; s0 < len - 1; s0 += chunk) {
+          c.strokeStyle = rgba(col, 0.15 + 0.85 * ((s0 + chunk) / len));
+          c.lineWidth = n <= 16 ? 2 : 1.4;
+          c.beginPath();
+          for (let s = s0; s <= Math.min(len - 1, s0 + chunk); s++) {
+            const k = (tl.head - (len - 1) + s + TAIL * 2) % TAIL;
+            const px = cx + tl.x[k] * cell, py = cy + tl.y[k] * cell;
+            if (s === s0) c.moveTo(px, py); else c.lineTo(px, py);
+          }
+          c.stroke();
         }
-        advance(clamp(num(ui.speed, 12), 1, 36));
-        render();
-        updateReadouts();
-        rafId = requestAnimationFrame(tick);
+        const hx = cx + xs[j] * cell, hy = cy + ys[j] * cell;
+        c.fillStyle = rgba(col, 1);
+        c.beginPath(); c.arc(hx, hy, 3, 0, TAU); c.fill();
+        c.strokeStyle = rgba(col, 0.35);
+        c.beginPath(); c.arc(hx, hy, 7, 0, TAU); c.stroke();
+      }
+      // Few walkers: show each of the rest as a dot.
+      if (n <= 64) {
+        c.fillStyle = 'rgba(241,242,233,.85)';
+        for (let i = tails.length; i < n; i++) c.fillRect(cx + xs[i] * cell - 1.5, cy + ys[i] * cell - 1.5, 3, 3);
+      }
+      // Origin.
+      c.strokeStyle = ink.lime;
+      c.strokeRect(cx - 4.5, cy - 4.5, 9, 9);
+
+      if (W >= 560 && n >= 64 && t > 4) drawInsets(W, H);
     }
 
-    function startLoop() {
-        if (rafId) return;
-        rafId = requestAnimationFrame(tick);
+    function drawInsets(W, H) {
+      const iw = Math.min(230, W * 0.27), ih = 124, pad = 16;
+      // Radial distribution: u = r / sqrt(t) against p(u) = 2u·exp(-u²).
+      const x0 = pad, y0 = H - ih - pad;
+      inset(c, x0, y0, iw, ih, 'r/√t  vs  2u·e^(−u²)');
+      const BINS = 28, UMAX = 2.8;
+      const hist = new Float32Array(BINS);
+      const st = 1 / Math.sqrt(t);
+      for (let i = 0; i < n; i++) {
+        const u = Math.sqrt(xs[i] * xs[i] + ys[i] * ys[i]) * st;
+        const b = (u / UMAX * BINS) | 0;
+        if (b < BINS) hist[b]++;
+      }
+      const du = UMAX / BINS, gx = x0 + 10, gy = y0 + ih - 14, gw = iw - 20, gh = ih - 40;
+      const ymax = 1.0;
+      c.fillStyle = 'rgba(210,247,104,.55)';
+      for (let b = 0; b < BINS; b++) {
+        const dens = hist[b] / (n * du);
+        const hgt = Math.min(gh, dens / ymax * gh);
+        c.fillRect(gx + b * gw / BINS + 0.5, gy - hgt, gw / BINS - 1, hgt);
+      }
+      c.strokeStyle = ink.ink;
+      c.lineWidth = 1.4;
+      c.beginPath();
+      for (let k = 0; k <= 80; k++) {
+        const u = k / 80 * UMAX, p = 2 * u * Math.exp(-u * u);
+        const px = gx + u / UMAX * gw, py = gy - p / ymax * gh;
+        if (k) c.lineTo(px, py); else c.moveTo(px, py);
+      }
+      c.stroke();
+      c.lineWidth = 1;
+      c.strokeStyle = ink.line2;
+      c.beginPath(); c.moveTo(gx, gy + 0.5); c.lineTo(gx + gw, gy + 0.5); c.stroke();
+
+      // RMS radius against steps on log axes: the slope is one half.
+      const x1 = W - iw - pad;
+      inset(c, x1, y0, iw, ih, 'log RMS vs log t · slope ½');
+      if (history.length > 1) {
+        const tMax = Math.max(16, t), rMax = Math.sqrt(tMax) * 1.25;
+        const lx = v => x1 + 12 + Math.log(v) / Math.log(tMax) * (iw - 24);
+        const ly = v => y0 + ih - 14 - Math.log(Math.max(v, 1)) / Math.log(rMax) * (ih - 40);
+        c.setLineDash([4, 5]);
+        c.strokeStyle = 'rgba(241,242,233,.6)';
+        c.beginPath(); c.moveTo(lx(1), ly(1)); c.lineTo(lx(tMax), ly(Math.sqrt(tMax))); c.stroke();
+        c.setLineDash([]);
+        c.strokeStyle = ink.lime;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        history.forEach(([tt, r], i) => { if (i) c.lineTo(lx(tt), ly(r)); else c.moveTo(lx(tt), ly(r)); });
+        c.stroke();
+        c.lineWidth = 1;
+      }
     }
 
-    function stopLoop() {
-        if (!rafId) return;
-        cancelAnimationFrame(rafId);
-        rafId = 0;
+    function readouts() {
+      K.text(ui.walkersValue, walkerCount().toLocaleString('en-US'));
+      K.text(ui.speedValue, String(speed()));
+      let s1 = 0, s2 = 0;
+      for (let i = 0; i < n; i++) { const r2 = xs[i] * xs[i] + ys[i] * ys[i]; s1 += Math.sqrt(r2); s2 += r2; }
+      const m = Math.max(1, n);
+      K.text(ui.steps, t.toLocaleString('en-US'));
+      K.text(ui.mean, fmt(s1 / m));
+      K.text(ui.rms, fmt(Math.sqrt(s2 / m)));
+      K.text(ui.expected, fmt(Math.sqrt(t)));
+      K.text(ui.sites, visited.toLocaleString('en-US'));
+      K.text(ui.home, (100 * homeCount / m).toFixed(1) + '%');
     }
 
-    if (ui.toggle) {
-        ui.toggle.addEventListener('click', () => {
-            running = !running;
-            calmed = false;
-            updateReadouts();
-            if (running && visible) startLoop();
-            else stopLoop();
-        });
-    }
+    const lab = K.create({
+      root, prefix: 'rw', canvas,
+      frame() { advance(speed()); draw(); },
+      draw, readouts
+    });
+    if (!lab) return;
 
-    if (ui.step) {
-        ui.step.addEventListener('click', () => {
-            running = false;
-            calmed = false;
-            stopLoop();
-            advance(1);
-            render();
-            updateReadouts();
-        });
-    }
-
+    if (ui.step) ui.step.addEventListener('click', () => { lab.pause(); advance(1); viewE = clamp(Math.ceil(3.3 * Math.sqrt(Math.max(t, 1)) + 6), 10, HALF - 1); draw(); lab.refresh(); });
     if (ui.reset) ui.reset.addEventListener('click', reset);
-
-    if (ui.reroll) {
-        ui.reroll.addEventListener('click', () => {
-            if (ui.seed) ui.seed.value = Date.now().toString(36).slice(-8);
-            reset();
-        });
-    }
-
-    if (ui.walkers) {
-        ui.walkers.addEventListener('input', () => {
-            calmed = false;
-            updateReadouts();
-        });
-        ui.walkers.addEventListener('change', reset);
-    }
-
-    // Changing a setting while reduced motion holds the walk still counts as
-    // touching the controls: the walk then waits for Start instead of resuming.
-    if (ui.speed) ui.speed.addEventListener('input', () => { calmed = false; updateReadouts(); });
-
+    if (ui.reroll) ui.reroll.addEventListener('click', () => { ui.seed.value = K.freshSeed(); reset(); });
+    if (ui.walkers) { ui.walkers.addEventListener('input', () => { lab.touched(); lab.refresh(); }); ui.walkers.addEventListener('change', reset); }
+    if (ui.speed) ui.speed.addEventListener('input', () => { lab.touched(); lab.refresh(); });
     if (ui.seed) {
-        ui.seed.addEventListener('change', reset);
-        ui.seed.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                reset();
-            }
-        });
+      ui.seed.addEventListener('change', reset);
+      ui.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reset(); } });
     }
+    reset(true);
+  })();
 
-    // A lab can be out of sight for three unrelated reasons: the browser tab is in
-    // the background, the lab is scrolled away, or its panel is not the open one.
-    // Each is tracked on its own, so one of them coming back never overrides another.
-    function syncVisibility() {
-        visible = projectActive && onScreen && !document.hidden;
-        if (visible && running) startLoop();
-        else stopLoop();
-        updateReadouts();
-    }
-
-    document.addEventListener('visibilitychange', syncVisibility);
-
-    if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver((entries) => {
-            onScreen = entries[entries.length - 1].isIntersecting;
-            syncVisibility();
-        }, { threshold: 0, rootMargin: '100px' });
-        observer.observe(frame);
-    }
-
-    if (projectPanel) {
-        projectPanel.addEventListener('project-panel-change', (event) => {
-            projectActive = !!event.detail.active;
-            if (projectActive) resize();
-            syncVisibility();
-        });
-    }
-
-    // Reduced motion can be switched on while a lab is already playing. Stop it
-    // then, and pick it back up only if the preference is lifted again and the
-    // visitor has not touched the controls in between.
-    if (motionQuery) {
-        const onMotionChange = () => {
-            if (motionQuery.matches) {
-                if (running) {
-                    running = false;
-                    calmed = true;
-                }
-            } else if (calmed) {
-                calmed = false;
-                running = true;
-            }
-            syncVisibility();
-        };
-        if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
-        else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
-    }
-
-    if ('ResizeObserver' in window) {
-        const ro = new ResizeObserver(resize);
-        ro.observe(frame);
-    } else {
-        window.addEventListener('resize', resize);
-    }
-
-    reset();
-    resize();
-    updateReadouts();
-    if (running && visible) startLoop();
-})();
-
-// Right-biased vector walk subproject.
-//
-// Each step is a vector sum: a steady rightward drift plus an isotropic random
-// noise vector. The result is a continuous version of the right-biased walker.
-
-(function () {
-    'use strict';
-
-    const canvas = document.getElementById('vector-walk-canvas');
-    if (!canvas) return;
-
-    const frame = canvas.parentElement;
-    const ctx = canvas.getContext('2d', { alpha: false });
-    if (!ctx) return;
-    const projectPanel = canvas.closest('[data-project-panel]');
-    let projectActive = !projectPanel || !projectPanel.hidden;
-
-    const ui = {
-        toggle: document.getElementById('vw-toggle'),
-        step: document.getElementById('vw-step'),
-        reset: document.getElementById('vw-reset'),
-        reroll: document.getElementById('vw-reroll'),
-        drift: document.getElementById('vw-drift'),
-        driftValue: document.getElementById('vw-drift-value'),
-        noise: document.getElementById('vw-noise'),
-        noiseValue: document.getElementById('vw-noise-value'),
-        speed: document.getElementById('vw-speed'),
-        speedValue: document.getElementById('vw-speed-value'),
-        seed: document.getElementById('vw-seed'),
-        status: document.getElementById('vw-status'),
-        live: document.querySelector('.vector-walk-live'),
-        stats: document.querySelector('[data-lab="vector-walk"] .lab-stats'),
-        equation: document.getElementById('vw-equation'),
-        steps: document.getElementById('vw-steps'),
-        x: document.getElementById('vw-x'),
-        y: document.getElementById('vw-y'),
-        resultant: document.getElementById('vw-resultant'),
-        lastVector: document.getElementById('vw-last-vector'),
-        heading: document.getElementById('vw-heading')
+  // ===========================================================================
+  // A canvas that remembers: a world-space accumulation layer that survives the
+  // camera moving or zooming out, by redrawing itself under the new view.
+  // ===========================================================================
+  function makeMemory() {
+    const cv = document.createElement('canvas');
+    const mc = cv.getContext('2d');
+    const m = { cv, c: mc, cx: 0, cy: 0, s: 1, w: 0, h: 0, dpr: 1 };
+    // Resizing a canvas wipes it, so what is drawn is carried over: the old picture is
+    // placed so the camera centre stays in the middle at the same scale.
+    m.size = (w, h, dpr) => {
+      let keep = null;
+      if (m.w && cv.width && cv.height) {
+        keep = document.createElement('canvas');
+        keep.width = cv.width; keep.height = cv.height;
+        keep.getContext('2d').drawImage(cv, 0, 0);
+      }
+      const ow = m.w, oh = m.h;
+      m.w = w; m.h = h; m.dpr = dpr;
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      mc.setTransform(1, 0, 0, 1, 0, 0);
+      if (keep) mc.drawImage(keep, (w - ow) / 2 * dpr, (h - oh) / 2 * dpr, ow * dpr, oh * dpr);
+      mc.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
+    m.clear = () => { mc.setTransform(1, 0, 0, 1, 0, 0); mc.clearRect(0, 0, cv.width, cv.height); mc.setTransform(m.dpr, 0, 0, m.dpr, 0, 0); };
+    m.X = x => m.w / 2 + (x - m.cx) * m.s;
+    m.Y = y => m.h / 2 + (y - m.cy) * m.s;
+    // Move the camera to (cx, cy) at scale s, carrying what is already drawn.
+    m.view = (cx, cy, s) => {
+      if (cx === m.cx && cy === m.cy && s === m.s) return;
+      const k = s / m.s;
+      const tmp = document.createElement('canvas');
+      tmp.width = cv.width; tmp.height = cv.height;
+      tmp.getContext('2d').drawImage(cv, 0, 0);
+      m.clear();
+      // A world point p sat at w/2 + (p - old)·s0; it now sits at w/2 + (p - new)·s.
+      const ox = m.w / 2 + (m.cx - cx) * s - (m.w / 2) * k;
+      const oy = m.h / 2 + (m.cy - cy) * s - (m.h / 2) * k;
+      mc.setTransform(1, 0, 0, 1, 0, 0);
+      mc.drawImage(tmp, ox * m.dpr, oy * m.dpr, cv.width * k, cv.height * k);
+      mc.setTransform(m.dpr, 0, 0, m.dpr, 0, 0);
+      m.cx = cx; m.cy = cy; m.s = s;
+    };
+    return m;
+  }
 
-    let W = 0, H = 0, dpr = 1;
-    let rng = makeRng('vector-drift');
-    let point = { x: 0, y: 0 };
-    let path = [{ x: 0, y: 0 }];
-    let lastStep = { x: 0, y: 0 };
-    let lastNoise = { x: 0, y: 0 };
-    let stepCount = 0;
-    // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
-    const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    let running = !(motionQuery && motionQuery.matches);
-    // True while reduced motion, not the visitor, is what stopped the lab.
-    let calmed = false;
-    // The last answer from the IntersectionObserver, kept apart from tab and panel state.
-    let onScreen = true;
-    let visible = projectActive && !document.hidden;
-    let rafId = 0;
+  // ===========================================================================
+  // 2. Drift: a lattice walk that favours east
+  // ===========================================================================
+  (() => {
+    const root = document.querySelector('[data-lab="biased-walk"]');
+    const canvas = $('biased-walk-canvas');
+    if (!root || !canvas) return;
+    const c = canvas.getContext('2d', { alpha: false });
+    const ui = {
+      step: $('bw-step'), reset: $('bw-reset'), reroll: $('bw-reroll'),
+      bias: $('bw-bias'), biasValue: $('bw-bias-value'), speed: $('bw-speed'), speedValue: $('bw-speed-value'),
+      walkers: $('bw-walkers'), walkersValue: $('bw-walkers-value'), seed: $('bw-seed'), eq: $('bw-equation'),
+      steps: $('bw-steps'), x: $('bw-x'), ex: $('bw-expected-x'), y: $('bw-y'), mx: $('bw-mean-x'), sx: $('bw-spread')
+    };
+    const COUNTS = [1, 16, 64, 256, 1024, 2048, 4096];
+    const mem = makeMemory();
+    let n = 1, xs = new Int32Array(1), ys = new Int32Array(1), rand, t = 0, p = 0.55;
+    let path = [0, 0];
 
-    function clamp(v, lo, hi) {
-        return v < lo ? lo : v > hi ? hi : v;
+    const walkerCount = () => COUNTS[clamp(Math.round(num(ui.walkers, 4)), 0, COUNTS.length - 1)];
+    const bias = () => clamp(num(ui.bias, 55), 26, 85) / 100;
+    const speed = () => clamp(Math.round(num(ui.speed, 6)), 1, 32);
+    // Per step: mean and variance of x, and the variance of y.
+    const moments = q => { const o = (1 - q) / 3; const mu = q - o; return { mu, vx: q + o - mu * mu, vy: 2 * o }; };
+
+    // A still prepared before the lab has a size would draw into nothing, so it waits
+    // for the first real size (a lab in a hidden panel gets one when it is shown).
+    let stillPending = false;
+    function prepareStill() {
+      stillPending = false;
+      for (let i = 0; i < 300; i++) { advance(1); if (i % 20 === 0) frameView(); }
     }
 
-    function num(el, fallback) {
-        const value = parseInt(el && el.value, 10);
-        return Number.isFinite(value) ? value : fallback;
+    function reset(initial) {
+      n = walkerCount();
+      p = bias();
+      xs = new Int32Array(n); ys = new Int32Array(n);
+      rand = bits32((ui.seed && ui.seed.value) || 'right-drift');
+      t = 0;
+      path = [0, 0];
+      mem.cx = 6; mem.cy = 0; mem.s = Math.max(4, Math.min(mem.w, mem.h || 1) / 32);
+      mem.clear();
+      if (lab.reduced) { if (mem.w) prepareStill(); else stillPending = true; }
+      if (initial !== true) lab.touched();
+      lab.draw();
+      lab.refresh();
     }
 
-    function fmt(value) {
-        const abs = Math.abs(value);
-        if (abs >= 1000) return Math.round(value).toString();
-        if (abs >= 100) return value.toFixed(1);
-        return value.toFixed(2);
-    }
-
-    function fmtUnit(value) {
-        return value.toFixed(2);
-    }
-
-    function hashSeed(text) {
-        let h = 2166136261;
-        const input = String(text || 'vector-biased-walk');
-        for (let i = 0; i < input.length; i++) {
-            h ^= input.charCodeAt(i);
-            h = Math.imul(h, 16777619);
+    // East with probability p, the other three share the rest. Threshold on 32 bits.
+    function advance(steps) {
+      const tE = p * 4294967296, tN = tE + (1 - p) / 3 * 4294967296, tS = tN + (1 - p) / 3 * 4294967296;
+      for (let s = 0; s < steps; s++) {
+        for (let i = 0; i < n; i++) {
+          const r = rand();
+          if (r < tE) xs[i]++; else if (r < tN) ys[i]--; else if (r < tS) ys[i]++; else xs[i]--;
         }
-        return h >>> 0 || 1;
+        t++;
+        path.push(xs[0], ys[0]);
+        if (path.length > 120000) path = path.filter((v, i) => (i >> 1) % 2 === 0 || i >= path.length - 2);
+        if (t % 2 === 0 || n < 512) stamp();
+      }
     }
 
-    function makeRng(seedText) {
-        let a = hashSeed(seedText);
-        return function () {
-            a += 0x6D2B79F5;
-            let t = a;
-            t = Math.imul(t ^ (t >>> 15), t | 1);
-            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
+    // Lay the current cloud into memory: the plume is the record of where it has been.
+    function stamp() {
+      const mc = mem.c;
+      mc.globalCompositeOperation = 'lighter';
+      mc.fillStyle = n >= 1024 ? 'rgba(120,170,80,.05)' : 'rgba(140,190,90,.12)';
+      const sz = Math.max(1, Math.min(3, mem.s * 0.6));
+      for (let i = 0; i < n; i++) mc.fillRect(mem.X(xs[i]) - sz / 2, mem.Y(ys[i]) - sz / 2, sz, sz);
+      mc.globalCompositeOperation = 'source-over';
     }
 
-    function driftStrength() {
-        return clamp(num(ui.drift, 36), 0, 90) / 100;
+    function frameView() {
+      const { mu, vx, vy } = moments(p);
+      const W = mem.w, H = mem.h;
+      // Room for the origin, the cloud's far edge and the plotted strips.
+      let minX = -4, maxX = 8, maxY = 6;
+      minX = Math.min(minX, mu * t - 3.2 * Math.sqrt(vx * t) - 2, xs[0] - 2);
+      maxX = Math.max(maxX, mu * t + 3.2 * Math.sqrt(vx * t) + 2, xs[0] + 2);
+      maxY = Math.max(maxY, 3.2 * Math.sqrt(vy * t) + 2, Math.abs(ys[0]) + 2);
+      const plotH = H - 90;
+      const need = Math.min((W - 60) / (maxX - minX), plotH / (2 * maxY));
+      let s = mem.s;
+      if (need < s * 0.98 || need > s * 3) s = need * 0.86;
+      const cx = (minX + maxX) / 2, cy = 0;
+      const half = (W / 2) / s;
+      // Pan in steps only when the cloud nears an edge; zoom out when it no longer fits.
+      if (s !== mem.s || maxX > mem.cx + half * 0.92 || minX < mem.cx - half * 0.92) mem.view(cx + (W > 700 ? 0 : 0), cy - 30 / s, s);
     }
 
-    function noiseStrength() {
-        return clamp(num(ui.noise, 74), 10, 120) / 100;
+    function draw() {
+      const W = lab.w, H = lab.h, dpr = lab.dpr;
+      frameView();
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.fillStyle = ink.bg; c.fillRect(0, 0, W, H);
+      const X = mem.X, Y = mem.Y, s = mem.s;
+
+      // Grid in lattice units.
+      const g = niceStep(60 / s);
+      c.strokeStyle = 'rgba(42,48,38,.55)';
+      c.beginPath();
+      const x0 = mem.cx - W / 2 / s, x1 = mem.cx + W / 2 / s, y0 = mem.cy - H / 2 / s, y1 = mem.cy + H / 2 / s;
+      for (let gx = Math.ceil(x0 / g) * g; gx < x1; gx += g) { c.moveTo(Math.round(X(gx)) + 0.5, 0); c.lineTo(Math.round(X(gx)) + 0.5, H); }
+      for (let gy = Math.ceil(y0 / g) * g; gy < y1; gy += g) { c.moveTo(0, Math.round(Y(gy)) + 0.5); c.lineTo(W, Math.round(Y(gy)) + 0.5); }
+      c.stroke();
+      c.strokeStyle = 'rgba(210,247,104,.18)';
+      c.beginPath(); c.moveTo(0, Math.round(Y(0)) + 0.5); c.lineTo(W, Math.round(Y(0)) + 0.5); c.moveTo(Math.round(X(0)) + 0.5, 0); c.lineTo(Math.round(X(0)) + 0.5, H); c.stroke();
+
+      c.drawImage(mem.cv, 0, 0, W, H);
+
+      const { mu, vx, vy } = moments(p);
+      // The predicted envelope: centre at mu·t, two standard deviations of y at each x.
+      if (mu > 0.01 && t > 0) {
+        c.setLineDash([5, 6]);
+        c.strokeStyle = 'rgba(241,242,233,.5)';
+        for (const sgn of [-1, 1]) {
+          c.beginPath();
+          for (let k = 0; k <= 80; k++) {
+            const tt = t * k / 80, x = mu * tt, y = sgn * 2 * Math.sqrt(vy * tt);
+            if (k) c.lineTo(X(x), Y(y)); else c.moveTo(X(x), Y(y));
+          }
+          c.stroke();
+        }
+        c.setLineDash([]);
+      }
+      // Now: the cloud, its predicted two-sigma ellipse, and the expected centre.
+      if (t > 0) {
+        c.fillStyle = 'rgba(244,255,240,.75)';
+        const sz = n > 1024 ? 1.2 : 2;
+        for (let i = 1; i < n; i++) c.fillRect(X(xs[i]) - sz / 2, Y(ys[i]) - sz / 2, sz, sz);
+        c.strokeStyle = 'rgba(156,211,190,.9)';
+        c.lineWidth = 1.4;
+        c.beginPath(); c.ellipse(X(mu * t), Y(0), Math.max(1, 2 * Math.sqrt(vx * t) * s), Math.max(1, 2 * Math.sqrt(vy * t) * s), 0, 0, TAU); c.stroke();
+        c.lineWidth = 1;
+        c.fillStyle = ink.mint;
+        c.beginPath(); c.arc(X(mu * t), Y(0), 3, 0, TAU); c.fill();
+        ink.label(c, 'E[x] = ' + (mu * t).toFixed(1), X(mu * t) + 8, Y(0) - 2 * Math.sqrt(vy * t) * s - 8, { size: 9, color: ink.mint });
+      }
+
+      // The one walker you can follow: its whole lattice path.
+      c.strokeStyle = ink.lime;
+      c.lineWidth = 1.6;
+      c.lineJoin = 'round';
+      c.beginPath();
+      const stride = Math.max(1, Math.floor(path.length / 2 / 6000)) * 2;
+      c.moveTo(X(path[0]), Y(path[1]));
+      for (let i = stride; i < path.length; i += stride) c.lineTo(X(path[i]), Y(path[i + 1]));
+      c.lineTo(X(xs[0]), Y(ys[0]));
+      c.stroke();
+      c.lineWidth = 1;
+      c.fillStyle = ink.lime;
+      c.beginPath(); c.arc(X(xs[0]), Y(ys[0]), 4, 0, TAU); c.fill();
+      c.strokeStyle = ink.lime;
+      c.strokeRect(X(0) - 4.5, Y(0) - 4.5, 9, 9);
+
+      // Bottom strip: the histogram of x against the normal curve it should approach.
+      if (n >= 64 && t > 2) {
+        const sh = 64, sy = H - sh - 12;
+        c.fillStyle = 'rgba(10,12,9,.82)'; c.fillRect(0, sy - 6, W, sh + 18);
+        c.strokeStyle = ink.line2; c.beginPath(); c.moveTo(0, sy - 5.5); c.lineTo(W, sy - 5.5); c.stroke();
+        const bw = Math.max(2, Math.round(s * Math.max(1, Math.round(4 / s)))), bins = Math.ceil(W / bw);
+        const unit = bw / s;
+        const hist = new Float32Array(bins);
+        for (let i = 0; i < n; i++) { const b = Math.floor(X(xs[i]) / bw); if (b >= 0 && b < bins) hist[b]++; }
+        const sd = Math.sqrt(vx * t), peakD = 1 / (sd * Math.sqrt(TAU));
+        const scaleY = (sh - 8) / (peakD * 1.15);
+        c.fillStyle = 'rgba(210,247,104,.5)';
+        for (let b = 0; b < bins; b++) if (hist[b]) { const d = hist[b] / (n * unit); const hh = Math.min(sh, d * scaleY); c.fillRect(b * bw, sy + sh - hh, bw - 1, hh); }
+        c.strokeStyle = ink.ink; c.lineWidth = 1.4;
+        c.beginPath();
+        for (let px = 0; px <= W; px += 3) {
+          const x = mem.cx + (px - W / 2) / s, z = (x - mu * t) / sd;
+          const yv = sy + sh - Math.exp(-z * z / 2) * peakD * scaleY;
+          if (px) c.lineTo(px, yv); else c.moveTo(px, yv);
+        }
+        c.stroke(); c.lineWidth = 1;
+        ink.label(c, 'x now  vs  N(μt, σ²t)', 16, sy + 8, { size: 9, color: ink.ink4 });
+      }
     }
 
-    function resetWalker() {
-        point = { x: 0, y: 0 };
-        path = [{ x: 0, y: 0 }];
-        lastStep = { x: 0, y: 0 };
-        lastNoise = { x: 0, y: 0 };
+    function readouts() {
+      // The slider's value is previewed while it is dragged; the run keeps the bias it
+      // started with (p) until the slider is let go and a new run begins.
+      const q = bias();
+      const { mu, vx } = moments(p);
+      K.text(ui.biasValue, q.toFixed(2));
+      K.text(ui.speedValue, String(speed()));
+      K.text(ui.walkersValue, walkerCount().toLocaleString('en-US'));
+      K.text(ui.eq, 'P(E) = ' + q.toFixed(2) + ' · P(N,S,W) = ' + ((1 - q) / 3).toFixed(2) + ' · drift ' + moments(q).mu.toFixed(2) + '/step');
+      let sx = 0, sxx = 0;
+      for (let i = 0; i < n; i++) { sx += xs[i]; sxx += xs[i] * xs[i]; }
+      const m = sx / Math.max(1, n), sd = Math.sqrt(Math.max(0, sxx / Math.max(1, n) - m * m));
+      K.text(ui.steps, t.toLocaleString('en-US'));
+      K.text(ui.x, String(xs[0]));
+      K.text(ui.ex, (mu * t).toFixed(1));
+      K.text(ui.y, String(ys[0]));
+      K.text(ui.mx, m.toFixed(1));
+      K.text(ui.sx, sd.toFixed(1) + ' / ' + Math.sqrt(vx * t).toFixed(1));
     }
 
-    function compactPath() {
-        const limit = 11000;
-        if (path.length <= limit) return;
+    const lab = K.create({
+      root, prefix: 'bw', canvas,
+      resize(w, h, dpr) {
+        const keep = mem.w > 0;
+        mem.size(w, h, dpr);
+        if (!keep) { mem.s = Math.max(4, Math.min(w, h) / 32); if (stillPending) prepareStill(); }
+      },
+      frame() { advance(speed()); draw(); },
+      draw, readouts
+    });
+    if (!lab) return;
+    if (ui.step) ui.step.addEventListener('click', () => { lab.pause(); advance(1); draw(); lab.refresh(); });
+    if (ui.reset) ui.reset.addEventListener('click', reset);
+    if (ui.reroll) ui.reroll.addEventListener('click', () => { ui.seed.value = K.freshSeed(); reset(); });
+    if (ui.bias) { ui.bias.addEventListener('input', () => { lab.touched(); lab.refresh(); }); ui.bias.addEventListener('change', reset); }
+    if (ui.walkers) { ui.walkers.addEventListener('input', () => { lab.touched(); lab.refresh(); }); ui.walkers.addEventListener('change', reset); }
+    if (ui.speed) ui.speed.addEventListener('input', () => { lab.touched(); lab.refresh(); });
+    if (ui.seed) {
+      ui.seed.addEventListener('change', reset);
+      ui.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reset(); } });
+    }
+    requestAnimationFrame(() => reset(true));
+  })();
 
-        const compact = [path[0]];
-        const offset = path.length % 2 ? 1 : 2;
-        for (let i = offset; i < path.length - 1; i += 2) compact.push(path[i]);
-        compact.push(path[path.length - 1]);
-        path = compact;
+  // ===========================================================================
+  // 3. Vectors: drift plus a random vector, integrated into a continuous path
+  // ===========================================================================
+  (() => {
+    const root = document.querySelector('[data-lab="vector-walk"]');
+    const canvas = $('vector-walk-canvas');
+    if (!root || !canvas) return;
+    const c = canvas.getContext('2d', { alpha: false });
+    const ui = {
+      step: $('vw-step'), reset: $('vw-reset'), reroll: $('vw-reroll'),
+      drift: $('vw-drift'), driftValue: $('vw-drift-value'), noise: $('vw-noise'), noiseValue: $('vw-noise-value'),
+      speed: $('vw-speed'), speedValue: $('vw-speed-value'), ghosts: $('vw-ghosts'), ghostsValue: $('vw-ghosts-value'),
+      seed: $('vw-seed'), eq: $('vw-equation'),
+      steps: $('vw-steps'), x: $('vw-x'), y: $('vw-y'), res: $('vw-resultant'), last: $('vw-last-vector'), heading: $('vw-heading')
+    };
+    const mem = makeMemory();
+    const ROSE = 36;
+    let rnd, t = 0, hx = 0, hy = 0, gx = new Float32Array(0), gy = new Float32Array(0), gn = 0, last = { dx: 0, dy: 0, nx: 0, ny: 0 }, rose = new Float32Array(ROSE);
+    let camX = 0, camY = 0;
+    let driftSum = 0;               // drift actually applied, step by step (it can be changed mid-run)
+
+    const drift = () => clamp(num(ui.drift, 36), 0, 90) / 100;
+    const noise = () => clamp(num(ui.noise, 74), 10, 120) / 100;
+    const speed = () => clamp(Math.round(num(ui.speed, 4)), 1, 28);
+    const ghosts = () => clamp(Math.round(num(ui.ghosts, 160)), 0, 600);
+    const SCALE = () => Math.max(6, Math.min(lab.w, lab.h) / 64);
+
+    let stillPending = false;
+    function prepareStill() {
+      stillPending = false;
+      for (let i = 0; i < 160; i++) { advance(1); if (i % 10 === 0) { camX = hx + (lab.w * 0.12) / mem.s; camY = hy; mem.view(camX, camY, mem.s); } }
     }
 
-    function reset() {
-        calmed = false;     // a fresh run is the visitor's doing, so nothing restarts it for them
-        rng = makeRng(ui.seed && ui.seed.value);
-        stepCount = 0;
-        resetWalker();
-        updateReadouts();
-        render();
-        if (running && visible) startLoop();
-    }
-
-    function sampleStep() {
-        const drift = driftStrength();
-        const noise = noiseStrength();
-        const angle = rng() * Math.PI * 2;
-        const radius = noise * Math.sqrt(rng());
-        lastNoise = {
-            x: Math.cos(angle) * radius,
-            y: Math.sin(angle) * radius
-        };
-        lastStep = {
-            x: drift + lastNoise.x,
-            y: lastNoise.y
-        };
-        return lastStep;
+    function reset(initial) {
+      rnd = K.rng((ui.seed && ui.seed.value) || 'vector-drift');
+      t = 0; hx = 0; hy = 0; camX = 0; camY = 0; driftSum = 0;
+      gn = ghosts();
+      gx = new Float32Array(gn); gy = new Float32Array(gn);
+      rose = new Float32Array(ROSE);
+      last = { dx: 0, dy: 0, nx: 0, ny: 0 };
+      mem.cx = 0; mem.cy = 0; mem.s = SCALE();
+      mem.clear();
+      if (lab.reduced) { if (mem.w) prepareStill(); else stillPending = true; }
+      if (initial !== true) lab.touched();
+      lab.draw();
+      lab.refresh();
     }
 
     function advance(steps) {
-        for (let i = 0; i < steps; i++) {
-            const v = sampleStep();
-            point.x += v.x;
-            point.y += v.y;
-            path.push({ x: point.x, y: point.y });
-            compactPath();
-            stepCount++;
+      const d = drift(), sg = noise() / Math.SQRT2;
+      const mc = mem.c;
+      for (let s = 0; s < steps; s++) {
+        const nx = rnd.gauss() * sg, ny = rnd.gauss() * sg;
+        const px = hx, py = hy;
+        hx += d + nx; hy += ny;
+        driftSum += d;
+        last = { dx: d, dy: 0, nx, ny };
+        const a = Math.atan2(ny, d + nx);
+        rose[Math.floor(((a + TAU) % TAU) / TAU * ROSE) % ROSE]++;
+        t++;
+        // Ghosts: the same rule, other luck.
+        mc.globalCompositeOperation = 'lighter';
+        mc.fillStyle = 'rgba(156,211,190,.075)';
+        for (let i = 0; i < gn; i++) {
+          gx[i] += d + rnd.gauss() * sg; gy[i] += rnd.gauss() * sg;
+          mc.fillRect(mem.X(gx[i]) - 1, mem.Y(gy[i]) - 1, 2, 2);
         }
+        mc.globalCompositeOperation = 'source-over';
+        // The walker's own path, shading from mint to lime as time passes.
+        const hue = (t % 600) / 600;
+        mc.strokeStyle = 'rgba(' + Math.round(156 + 54 * hue) + ',' + Math.round(211 + 36 * hue) + ',' + Math.round(190 - 86 * hue) + ',.95)';
+        mc.lineWidth = 1.6;
+        mc.lineCap = 'round';
+        mc.beginPath(); mc.moveTo(mem.X(px), mem.Y(py)); mc.lineTo(mem.X(hx), mem.Y(hy)); mc.stroke();
+        keepInView();
+      }
     }
 
-    function niceStep(raw) {
-        if (!Number.isFinite(raw) || raw <= 0) return 1;
-        const pow = Math.pow(10, Math.floor(Math.log10(raw)));
-        const f = raw / pow;
-        if (f <= 1) return pow;
-        if (f <= 2) return 2 * pow;
-        if (f <= 5) return 5 * pow;
-        return 10 * pow;
+    // The eased camera can fall behind a fast walker. Whenever the walker would leave a
+    // margin around the edge, the camera jumps to bring it well inside (to 35% in from
+    // that edge), so a fast walker does not make it jump again on the very next step.
+    function keepInView() {
+      if (!mem.w) return;
+      const m = Math.min(mem.w, mem.h) * 0.14;
+      const sx = mem.X(hx), sy = mem.Y(hy);
+      if (sx >= m && sx <= mem.w - m && sy >= m && sy <= mem.h - m) return;
+      const ix = mem.w * 0.35, iy = mem.h * 0.35;
+      const tx = sx < m ? ix : sx > mem.w - m ? mem.w - ix : sx;
+      const ty = sy < m ? iy : sy > mem.h - m ? mem.h - iy : sy;
+      const cx = mem.cx + (sx - tx) / mem.s, cy = mem.cy + (sy - ty) / mem.s;
+      mem.view(cx, cy, mem.s);
+      camX = cx; camY = cy;
     }
 
-    function rgba(rgb, alpha) {
-        return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + alpha + ')';
+    function draw() {
+      const W = lab.w, H = lab.h, dpr = lab.dpr;
+      // The camera follows the walker, keeping it a little left of centre so you see where it heads.
+      const s = mem.s;
+      camX += (hx + (W * 0.12) / s - camX) * 0.12;
+      camY += (hy - camY) * 0.12;
+      if (Math.abs(camX - mem.cx) * s > 40 || Math.abs(camY - mem.cy) * s > 40) mem.view(camX, camY, s);
+      keepInView();
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.fillStyle = ink.bg; c.fillRect(0, 0, W, H);
+      const X = mem.X, Y = mem.Y;
+
+      const g = 5;
+      c.strokeStyle = 'rgba(42,48,38,.6)';
+      c.beginPath();
+      const x0 = mem.cx - W / 2 / s, x1 = mem.cx + W / 2 / s, y0 = mem.cy - H / 2 / s, y1 = mem.cy + H / 2 / s;
+      for (let k = Math.ceil(x0 / g) * g; k < x1; k += g) { c.moveTo(Math.round(X(k)) + 0.5, 0); c.lineTo(Math.round(X(k)) + 0.5, H); }
+      for (let k = Math.ceil(y0 / g) * g; k < y1; k += g) { c.moveTo(0, Math.round(Y(k)) + 0.5); c.lineTo(W, Math.round(Y(k)) + 0.5); }
+      c.stroke();
+      for (let k = Math.ceil(x0 / 25) * 25; k < x1; k += 25) ink.label(c, String(k), X(k) + 4, H - 10, { size: 9, color: ink.ink4, spacing: 0 });
+      c.strokeStyle = 'rgba(210,247,104,.16)';
+      c.beginPath(); c.moveTo(0, Math.round(Y(0)) + 0.5); c.lineTo(W, Math.round(Y(0)) + 0.5); c.stroke();
+
+      c.drawImage(mem.cv, 0, 0, W, H);
+      c.fillStyle = 'rgba(200,236,222,.8)';
+      for (let i = 0; i < gn; i++) c.fillRect(X(gx[i]) - 1, Y(gy[i]) - 1, 2, 2);
+
+      // The drift line: where the walker would be with no noise at all.
+      c.setLineDash([3, 6]);
+      c.strokeStyle = 'rgba(241,242,233,.4)';
+      c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(X(driftSum), Y(0)); c.stroke();
+      c.setLineDash([]);
+      c.fillStyle = 'rgba(241,242,233,.7)';
+      c.beginPath(); c.arc(X(driftSum), Y(0), 2.5, 0, TAU); c.fill();
+
+      // The last step, drawn large at the walker: drift, then noise, then the sum.
+      const k = s * 1.6;
+      const ax = X(hx - last.dx - last.nx), ay = Y(hy - last.dy - last.ny);
+      arrow(c, ax, ay, ax + last.dx * k, ay + last.dy * k, ink.lime, 1.6);
+      arrow(c, ax + last.dx * k, ay + last.dy * k, ax + (last.dx + last.nx) * k, ay + (last.dy + last.ny) * k, ink.mint, 1.6);
+      arrow(c, ax, ay, ax + (last.dx + last.nx) * k, ay + (last.dy + last.ny) * k, ink.ink, 1.2);
+      c.fillStyle = ink.lime;
+      c.beginPath(); c.arc(X(hx), Y(hy), 4.5, 0, TAU); c.fill();
+      c.strokeStyle = 'rgba(210,247,104,.35)';
+      c.beginPath(); c.arc(X(hx), Y(hy), 10 + 3 * Math.sin(lab.time * 4), 0, TAU); c.stroke();
+
+      if (W >= 520) drawInsets(W, H);
     }
 
-    function measureBounds() {
-        const drift = driftStrength() * stepCount;
-        const spread = noiseStrength() * Math.sqrt(Math.max(1, stepCount)) * 2.8;
-        let minX = Math.min(-10, drift - spread);
-        let maxX = Math.max(18, drift + spread);
-        let minY = Math.min(-14, -spread);
-        let maxY = Math.max(14, spread);
-        const stride = Math.max(1, Math.floor(path.length / 900));
-
-        for (let i = 0; i < path.length; i += stride) {
-            const p = path[i];
-            minX = Math.min(minX, p.x);
-            maxX = Math.max(maxX, p.x);
-            minY = Math.min(minY, p.y);
-            maxY = Math.max(maxY, p.y);
-        }
-
-        minX = Math.min(minX, point.x, 0);
-        maxX = Math.max(maxX, point.x, 0);
-        minY = Math.min(minY, point.y, 0);
-        maxY = Math.max(maxY, point.y, 0);
-
-        return { minX, maxX, minY, maxY };
+    function arrow(cx2, x0, y0, x1, y1, col, w) {
+      const a = Math.atan2(y1 - y0, x1 - x0), L = Math.hypot(x1 - x0, y1 - y0);
+      if (L < 1) return;
+      const hd = Math.min(8, L * 0.4);
+      cx2.strokeStyle = col; cx2.fillStyle = col; cx2.lineWidth = w;
+      cx2.beginPath(); cx2.moveTo(x0, y0); cx2.lineTo(x1 - Math.cos(a) * hd * 0.6, y1 - Math.sin(a) * hd * 0.6); cx2.stroke();
+      cx2.beginPath(); cx2.moveTo(x1, y1);
+      cx2.lineTo(x1 - Math.cos(a - 0.42) * hd, y1 - Math.sin(a - 0.42) * hd);
+      cx2.lineTo(x1 - Math.cos(a + 0.42) * hd, y1 - Math.sin(a + 0.42) * hd);
+      cx2.closePath(); cx2.fill();
+      cx2.lineWidth = 1;
     }
 
-    function viewTransform() {
-        const pad = W < 620 ? 24 : 34;
-        const bounds = measureBounds();
-        const width = Math.max(1, bounds.maxX - bounds.minX);
-        const height = Math.max(1, bounds.maxY - bounds.minY);
-        const plotW = Math.max(1, W - pad * 2);
-        const plotH = Math.max(1, H - pad * 2);
-        const scale = Math.min(plotW / width, plotH / height);
-        const extraX = plotW - width * scale;
-        const extraY = plotH - height * scale;
-        const cx = pad + extraX / 2 - bounds.minX * scale;
-        const cy = pad + extraY / 2 + bounds.maxY * scale;
-        return { cx, cy, scale, bounds };
+    function drawInsets(W, H) {
+      const iw = 190, ih = 150, pad = 16, y0 = H - ih - pad - 14;
+      // Tip to tail.
+      inset(c, pad, y0, iw, ih, 'Last step · tip to tail');
+      const k = 44 / Math.max(0.35, drift() + noise() * 0.8), ox = pad + 24 + Math.max(0, 70 - drift() * k), oy = y0 + ih / 2 - 4;
+      c.strokeStyle = ink.line; c.beginPath(); c.arc(ox, oy, k * noise(), 0, TAU); c.stroke();
+      arrow(c, ox, oy, ox + last.dx * k, oy + last.dy * k, ink.lime, 2);
+      arrow(c, ox + last.dx * k, oy, ox + (last.dx + last.nx) * k, oy + last.ny * k, ink.mint, 2);
+      arrow(c, ox, oy, ox + (last.dx + last.nx) * k, oy + last.ny * k, ink.ink, 1.4);
+      ink.label(c, 'drift', pad + 10, y0 + ih - 30, { size: 9, color: ink.lime });
+      ink.label(c, '+ noise', pad + 62, y0 + ih - 30, { size: 9, color: ink.mint });
+      ink.label(c, '= step', pad + 128, y0 + ih - 30, { size: 9, color: ink.ink });
+      ink.label(c, '|step| ' + Math.hypot(last.dx + last.nx, last.ny).toFixed(2), pad + 10, y0 + ih - 12, { size: 9, color: ink.ink4 });
+
+      // The rose: which way the steps have pointed.
+      const rx = W - iw - pad;
+      inset(c, rx, y0, iw, ih, 'Rose of headings');
+      const cx2 = rx + iw / 2, cy2 = y0 + ih / 2 + 8, R = 54;
+      let max = 1;
+      for (let i = 0; i < ROSE; i++) max = Math.max(max, rose[i]);
+      c.strokeStyle = ink.line;
+      c.beginPath(); c.arc(cx2, cy2, R, 0, TAU); c.moveTo(cx2 - R, cy2); c.lineTo(cx2 + R, cy2); c.moveTo(cx2, cy2 - R); c.lineTo(cx2, cy2 + R); c.stroke();
+      c.fillStyle = 'rgba(210,247,104,.55)';
+      for (let i = 0; i < ROSE; i++) {
+        const r = Math.sqrt(rose[i] / max) * R;
+        const a0 = i / ROSE * TAU, a1 = (i + 1) / ROSE * TAU;
+        c.beginPath(); c.moveTo(cx2, cy2); c.arc(cx2, cy2, r, a0, a1); c.closePath(); c.fill();
+      }
+      // The mean direction and how concentrated the headings are.
+      let sx = 0, sy = 0, tot = 0;
+      for (let i = 0; i < ROSE; i++) { const a = (i + 0.5) / ROSE * TAU; sx += Math.cos(a) * rose[i]; sy += Math.sin(a) * rose[i]; tot += rose[i]; }
+      if (tot) {
+        const Rbar = Math.hypot(sx, sy) / tot;
+        arrow(c, cx2, cy2, cx2 + sx / tot * R, cy2 + sy / tot * R, ink.ink, 1.6);
+        ink.label(c, 'R̄ ' + Rbar.toFixed(2), rx + 10, y0 + ih - 12, { size: 9, color: ink.ink4, raw: true });
+      }
+      ink.label(c, 'E', cx2 + R + 4, cy2 + 3, { size: 9, color: ink.ink4 });
     }
 
-    function resize() {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const r = frame.getBoundingClientRect();
-        W = Math.max(1, Math.round(r.width));
-        H = Math.max(1, Math.round(r.height));
-        canvas.width = Math.round(W * dpr);
-        canvas.height = Math.round(H * dpr);
-        canvas.style.width = W + 'px';
-        canvas.style.height = H + 'px';
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        render();
+    function readouts() {
+      K.text(ui.driftValue, drift().toFixed(2));
+      K.text(ui.noiseValue, noise().toFixed(2));
+      K.text(ui.speedValue, String(speed()));
+      K.text(ui.ghostsValue, String(ghosts()));
+      K.text(ui.eq, 'step = (' + drift().toFixed(2) + ', 0) + N(0, ' + (noise() * noise() / 2).toFixed(2) + '·I)');
+      const sx = last.dx + last.nx, sy = last.dy + last.ny;
+      K.text(ui.steps, t.toLocaleString('en-US'));
+      K.text(ui.x, hx.toFixed(2));
+      K.text(ui.y, (-hy).toFixed(2));
+      K.text(ui.res, Math.hypot(hx, hy).toFixed(2));
+      K.text(ui.last, sx.toFixed(2) + ', ' + (-sy).toFixed(2));
+      K.text(ui.heading, Math.round((Math.atan2(-hy, hx) * 180 / Math.PI + 360) % 360) + ' deg');
     }
 
-    function drawBackground() {
-        ctx.globalCompositeOperation = 'source-over';
-        const bg = ctx.createLinearGradient(0, 0, W, H);
-        bg.addColorStop(0, '#0c0f0b');
-        bg.addColorStop(0.55, '#0d100c');
-        bg.addColorStop(1, '#090b08');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, W, H);
-
-        const glow = ctx.createRadialGradient(W * 0.42, H * 0.46, 0, W * 0.42, H * 0.46, Math.max(W, H) * 0.58);
-        glow.addColorStop(0, 'rgba(156,211,190,0.08)');
-        glow.addColorStop(0.46, 'rgba(210,247,104,0.045)');
-        glow.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, W, H);
-    }
-
-    function drawGrid(cx, cy, scale, bounds) {
-        const gridStep = niceStep(44 / scale);
-        const minX = Math.floor(bounds.minX / gridStep) * gridStep;
-        const maxX = Math.ceil(bounds.maxX / gridStep) * gridStep;
-        const minY = Math.floor(bounds.minY / gridStep) * gridStep;
-        const maxY = Math.ceil(bounds.maxY / gridStep) * gridStep;
-
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(156,211,190,0.065)';
-        ctx.beginPath();
-        for (let x = minX; x <= maxX; x += gridStep) {
-            const px = cx + x * scale;
-            ctx.moveTo(px, 0);
-            ctx.lineTo(px, H);
-        }
-        for (let y = minY; y <= maxY; y += gridStep) {
-            const py = cy - y * scale;
-            ctx.moveTo(0, py);
-            ctx.lineTo(W, py);
-        }
-        ctx.stroke();
-
-        ctx.strokeStyle = 'rgba(210,247,104,0.24)';
-        ctx.beginPath();
-        ctx.moveTo(cx, 0);
-        ctx.lineTo(cx, H);
-        ctx.moveTo(0, cy);
-        ctx.lineTo(W, cy);
-        ctx.stroke();
-    }
-
-    function drawArrow(x0, y0, x1, y1, color, width) {
-        const angle = Math.atan2(y1 - y0, x1 - x0);
-        const head = Math.max(7, width * 4.5);
-        ctx.strokeStyle = color;
-        ctx.fillStyle = color;
-        ctx.lineWidth = width;
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        ctx.lineTo(x1, y1);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(x1, y1);
-        ctx.lineTo(x1 - Math.cos(angle - 0.55) * head, y1 - Math.sin(angle - 0.55) * head);
-        ctx.lineTo(x1 - Math.cos(angle + 0.55) * head, y1 - Math.sin(angle + 0.55) * head);
-        ctx.closePath();
-        ctx.fill();
-    }
-
-    function drawExpectedDrift(cx, cy, scale) {
-        if (!stepCount) return;
-        const expectedX = driftStrength() * stepCount;
-        const ex = cx + expectedX * scale;
-
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.save();
-        ctx.setLineDash([7, 9]);
-        ctx.strokeStyle = 'rgba(210,247,104,0.38)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(ex, cy);
-        ctx.stroke();
-        ctx.restore();
-    }
-
-    function drawPath(cx, cy, scale) {
-        const stride = Math.max(1, Math.floor(path.length / 1800));
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = 'rgba(156,211,190,0.68)';
-        ctx.lineWidth = 1.55;
-        ctx.beginPath();
-        ctx.moveTo(cx + path[0].x * scale, cy - path[0].y * scale);
-        for (let i = stride; i < path.length; i += stride) {
-            ctx.lineTo(cx + path[i].x * scale, cy - path[i].y * scale);
-        }
-        const last = path[path.length - 1];
-        ctx.lineTo(cx + last.x * scale, cy - last.y * scale);
-        ctx.stroke();
-
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = 'rgba(210,247,104,0.94)';
-        const size = 5;
-        ctx.fillRect(cx + point.x * scale - size / 2, cy - point.y * scale - size / 2, size, size);
-    }
-
-    function drawVectorDecomposition(cx, cy, scale) {
-        const px = cx + point.x * scale;
-        const py = cy - point.y * scale;
-        const arrowScale = clamp(scale, 14, 38);
-        const drift = { x: driftStrength(), y: 0 };
-        const driftEnd = { x: px + drift.x * arrowScale, y: py };
-        const noiseEnd = {
-            x: driftEnd.x + lastNoise.x * arrowScale,
-            y: driftEnd.y - lastNoise.y * arrowScale
-        };
-
-        if (!stepCount) {
-            drawArrow(px, py, px + Math.max(18, drift.x * arrowScale), py, 'rgba(210,247,104,0.72)', 1.4);
-            return;
-        }
-
-        ctx.globalCompositeOperation = 'source-over';
-        drawArrow(px, py, driftEnd.x, driftEnd.y, 'rgba(210,247,104,0.72)', 1.4);
-        drawArrow(driftEnd.x, driftEnd.y, noiseEnd.x, noiseEnd.y, 'rgba(156,211,190,0.72)', 1.2);
-        drawArrow(px, py, px + lastStep.x * arrowScale, py - lastStep.y * arrowScale, 'rgba(241,242,233,0.74)', 1.6);
-    }
-
-    function drawVectorInset() {
-        const x = W - 116;
-        const y = H - 86;
-        const r = 36;
-        const drift = driftStrength();
-        const noise = noiseStrength();
-        const driftPx = clamp(drift / 0.9, 0, 1) * r;
-        const noiseR = clamp(noise / 1.2, 0, 1) * r;
-
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(156,211,190,0.22)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(x, y, noiseR, 0, Math.PI * 2);
-        ctx.stroke();
-        drawArrow(x, y, x + driftPx, y, 'rgba(210,247,104,0.62)', 1.2);
-        ctx.fillStyle = 'rgba(241,242,233,0.46)';
-        ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
-        ctx.fillText('noise disk', x - 30, y + r + 17);
-    }
-
-    function drawOrigin(cx, cy) {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(241,242,233,0.76)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(cx - 9, cy);
-        ctx.lineTo(cx + 9, cy);
-        ctx.moveTo(cx, cy - 9);
-        ctx.lineTo(cx, cy + 9);
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(210,247,104,0.9)';
-        ctx.fillRect(cx - 2, cy - 2, 4, 4);
-    }
-
-    function drawVignette() {
-        ctx.globalCompositeOperation = 'source-over';
-        const g = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.24, W * 0.5, H * 0.5, Math.max(W, H) * 0.76);
-        g.addColorStop(0, 'rgba(9,11,8,0)');
-        g.addColorStop(1, 'rgba(9,11,8,0.66)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-    }
-
-    function render() {
-        if (!W || !H) return;
-        const view = viewTransform();
-
-        drawBackground();
-        drawGrid(view.cx, view.cy, view.scale, view.bounds);
-        drawExpectedDrift(view.cx, view.cy, view.scale);
-        drawPath(view.cx, view.cy, view.scale);
-        drawOrigin(view.cx, view.cy);
-        drawVectorDecomposition(view.cx, view.cy, view.scale);
-        drawVectorInset();
-        drawVignette();
-    }
-
-    // Writes text only where it differs. A readout that has not changed is left alone, so
-    // a live region is never handed the same words twice.
-    function setText(el, text) {
-        if (el && el.textContent !== text) el.textContent = text;
-    }
-
-    function updateReadouts() {
-        // The readouts are a live region only while the lab is idle, when every change
-        // is one the visitor made. While it plays they change on every frame. The state is
-        // set before anything is written, so a Step that stops a playing walk is read out too.
-        const announce = running ? 'off' : 'polite';
-        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
-
-        const drift = driftStrength();
-        const noise = noiseStrength();
-        const mag = Math.hypot(point.x, point.y);
-        const heading = stepCount ? Math.atan2(point.y, point.x) * 180 / Math.PI : 0;
-        setText(ui.driftValue, fmtUnit(drift));
-        setText(ui.noiseValue, fmtUnit(noise));
-        setText(ui.speedValue, String(clamp(num(ui.speed, 8), 1, 28)));
-        setText(ui.equation, 'step = (' + fmtUnit(drift) + ', 0) + random vector');
-        setText(ui.steps, String(stepCount));
-        setText(ui.x, fmt(point.x));
-        setText(ui.y, fmt(point.y));
-        setText(ui.resultant, fmt(mag));
-        setText(ui.lastVector, fmt(lastStep.x) + ', ' + fmt(lastStep.y));
-        setText(ui.heading, Math.round(heading) + ' deg');
-        setText(ui.status, running ? 'Running' : 'Idle');
-        setText(ui.toggle, running ? 'Pause' : 'Start');
-        if (ui.live) ui.live.classList.toggle('is-running', running && visible);
-    }
-
-    function tick() {
-        if (!(running && visible)) {
-            rafId = 0;
-            updateReadouts();
-            return;
-        }
-        advance(clamp(num(ui.speed, 8), 1, 28));
-        render();
-        updateReadouts();
-        rafId = requestAnimationFrame(tick);
-    }
-
-    function startLoop() {
-        if (rafId) return;
-        rafId = requestAnimationFrame(tick);
-    }
-
-    function stopLoop() {
-        if (!rafId) return;
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-    }
-
-    if (ui.toggle) {
-        ui.toggle.addEventListener('click', () => {
-            running = !running;
-            calmed = false;
-            updateReadouts();
-            if (running && visible) startLoop();
-            else stopLoop();
-        });
-    }
-
-    if (ui.step) {
-        ui.step.addEventListener('click', () => {
-            running = false;
-            calmed = false;
-            stopLoop();
-            advance(1);
-            render();
-            updateReadouts();
-        });
-    }
-
+    const lab = K.create({
+      root, prefix: 'vw', canvas,
+      resize(w, h, dpr) {
+        const first = !mem.w;
+        mem.size(w, h, dpr);
+        if (first) { mem.s = SCALE(); mem.cx = camX; mem.cy = camY; if (stillPending) prepareStill(); }
+      },
+      frame() { advance(speed()); draw(); },
+      draw, readouts
+    });
+    if (!lab) return;
+    if (ui.step) ui.step.addEventListener('click', () => { lab.pause(); advance(1); draw(); lab.refresh(); });
     if (ui.reset) ui.reset.addEventListener('click', reset);
-
-    if (ui.reroll) {
-        ui.reroll.addEventListener('click', () => {
-            if (ui.seed) ui.seed.value = Date.now().toString(36).slice(-8);
-            reset();
-        });
-    }
-
-    if (ui.drift) ui.drift.addEventListener('input', reset);
-    if (ui.noise) ui.noise.addEventListener('input', reset);
-    // Changing a setting while reduced motion holds the walk still counts as
-    // touching the controls: the walk then waits for Start instead of resuming.
-    if (ui.speed) ui.speed.addEventListener('input', () => { calmed = false; updateReadouts(); });
-
+    if (ui.reroll) ui.reroll.addEventListener('click', () => { ui.seed.value = K.freshSeed(); reset(); });
+    for (const el of [ui.drift, ui.noise, ui.speed]) if (el) el.addEventListener('input', () => { lab.touched(); lab.refresh(); });
+    if (ui.ghosts) { ui.ghosts.addEventListener('input', () => { lab.touched(); lab.refresh(); }); ui.ghosts.addEventListener('change', reset); }
     if (ui.seed) {
-        ui.seed.addEventListener('change', reset);
-        ui.seed.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                reset();
-            }
-        });
+      ui.seed.addEventListener('change', reset);
+      ui.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reset(); } });
     }
-
-    // A lab can be out of sight for three unrelated reasons: the browser tab is in
-    // the background, the lab is scrolled away, or its panel is not the open one.
-    // Each is tracked on its own, so one of them coming back never overrides another.
-    function syncVisibility() {
-        visible = projectActive && onScreen && !document.hidden;
-        if (visible && running) startLoop();
-        else stopLoop();
-        updateReadouts();
-    }
-
-    document.addEventListener('visibilitychange', syncVisibility);
-
-    if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver((entries) => {
-            onScreen = entries[entries.length - 1].isIntersecting;
-            syncVisibility();
-        }, { threshold: 0, rootMargin: '100px' });
-        observer.observe(frame);
-    }
-
-    if (projectPanel) {
-        projectPanel.addEventListener('project-panel-change', (event) => {
-            projectActive = !!event.detail.active;
-            if (projectActive) resize();
-            syncVisibility();
-        });
-    }
-
-    // Reduced motion can be switched on while a lab is already playing. Stop it
-    // then, and pick it back up only if the preference is lifted again and the
-    // visitor has not touched the controls in between.
-    if (motionQuery) {
-        const onMotionChange = () => {
-            if (motionQuery.matches) {
-                if (running) {
-                    running = false;
-                    calmed = true;
-                }
-            } else if (calmed) {
-                calmed = false;
-                running = true;
-            }
-            syncVisibility();
-        };
-        if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
-        else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
-    }
-
-    if ('ResizeObserver' in window) {
-        const ro = new ResizeObserver(resize);
-        ro.observe(frame);
-    } else {
-        window.addEventListener('resize', resize);
-    }
-
-    reset();
-    resize();
-    updateReadouts();
-    if (running && visible) startLoop();
-})();
-
-// Right-biased random walk subproject.
-//
-// A single seeded lattice walker where the eastward step receives probability
-// p, and north/south/west split the remaining probability equally.
-
-(function () {
-    'use strict';
-
-    const canvas = document.getElementById('biased-walk-canvas');
-    if (!canvas) return;
-
-    const frame = canvas.parentElement;
-    const ctx = canvas.getContext('2d', { alpha: false });
-    if (!ctx) return;
-    const projectPanel = canvas.closest('[data-project-panel]');
-    let projectActive = !projectPanel || !projectPanel.hidden;
-
-    const ui = {
-        toggle: document.getElementById('bw-toggle'),
-        step: document.getElementById('bw-step'),
-        reset: document.getElementById('bw-reset'),
-        reroll: document.getElementById('bw-reroll'),
-        bias: document.getElementById('bw-bias'),
-        biasValue: document.getElementById('bw-bias-value'),
-        speed: document.getElementById('bw-speed'),
-        speedValue: document.getElementById('bw-speed-value'),
-        seed: document.getElementById('bw-seed'),
-        status: document.getElementById('bw-status'),
-        live: document.querySelector('.biased-walk-live'),
-        stats: document.querySelector('[data-lab="biased-walk"] .lab-stats'),
-        equation: document.getElementById('bw-equation'),
-        steps: document.getElementById('bw-steps'),
-        x: document.getElementById('bw-x'),
-        y: document.getElementById('bw-y'),
-        expectedX: document.getElementById('bw-expected-x')
-    };
-
-    let W = 0, H = 0, dpr = 1;
-    let rng = makeRng('right-drift');
-    let walker = { x: 0, y: 0, path: [{ x: 0, y: 0 }] };
-    let stepCount = 0;
-    // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
-    const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    let running = !(motionQuery && motionQuery.matches);
-    // True while reduced motion, not the visitor, is what stopped the lab.
-    let calmed = false;
-    // The last answer from the IntersectionObserver, kept apart from tab and panel state.
-    let onScreen = true;
-    let visible = projectActive && !document.hidden;
-    let rafId = 0;
-
-    function clamp(v, lo, hi) {
-        return v < lo ? lo : v > hi ? hi : v;
-    }
-
-    function num(el, fallback) {
-        const value = parseInt(el && el.value, 10);
-        return Number.isFinite(value) ? value : fallback;
-    }
-
-    function fmt(value) {
-        const abs = Math.abs(value);
-        if (abs >= 1000) return Math.round(value).toString();
-        if (abs >= 100) return value.toFixed(1);
-        return value.toFixed(2);
-    }
-
-    function fmtProb(value) {
-        return value.toFixed(2);
-    }
-
-    function hashSeed(text) {
-        let h = 2166136261;
-        const input = String(text || 'right-biased-walk');
-        for (let i = 0; i < input.length; i++) {
-            h ^= input.charCodeAt(i);
-            h = Math.imul(h, 16777619);
-        }
-        return h >>> 0 || 1;
-    }
-
-    function makeRng(seedText) {
-        let a = hashSeed(seedText);
-        return function () {
-            a += 0x6D2B79F5;
-            let t = a;
-            t = Math.imul(t ^ (t >>> 15), t | 1);
-            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
-    }
-
-    function rightProbability() {
-        return clamp(num(ui.bias, 55), 26, 85) / 100;
-    }
-
-    function sideProbability() {
-        return (1 - rightProbability()) / 3;
-    }
-
-    function driftPerStep() {
-        return rightProbability() - sideProbability();
-    }
-
-    function varianceXPerStep() {
-        const east = rightProbability();
-        const west = sideProbability();
-        const drift = east - west;
-        return east + west - drift * drift;
-    }
-
-    function varianceYPerStep() {
-        return 2 * sideProbability();
-    }
-
-    function resetWalker() {
-        walker = { x: 0, y: 0, path: [{ x: 0, y: 0 }] };
-    }
-
-    function compactPath() {
-        const limit = 9000;
-        if (walker.path.length <= limit) return;
-
-        const path = walker.path;
-        const compact = [path[0]];
-        const offset = path.length % 2 ? 1 : 2;
-        for (let i = offset; i < path.length - 1; i += 2) compact.push(path[i]);
-        compact.push(path[path.length - 1]);
-        walker.path = compact;
-    }
-
-    function reset() {
-        calmed = false;     // a fresh run is the visitor's doing, so nothing restarts it for them
-        rng = makeRng(ui.seed && ui.seed.value);
-        stepCount = 0;
-        resetWalker();
-        updateReadouts();
-        render();
-        if (running && visible) startLoop();
-    }
-
-    function advance(steps) {
-        const east = rightProbability();
-        const side = sideProbability();
-        const northCutoff = side;
-        const eastCutoff = northCutoff + east;
-        const southCutoff = eastCutoff + side;
-
-        for (let s = 0; s < steps; s++) {
-            const r = rng();
-            if (r < northCutoff) walker.y += 1;
-            else if (r < eastCutoff) walker.x += 1;
-            else if (r < southCutoff) walker.y -= 1;
-            else walker.x -= 1;
-
-            walker.path.push({ x: walker.x, y: walker.y });
-            compactPath();
-            stepCount++;
-        }
-    }
-
-    function niceStep(raw) {
-        if (!Number.isFinite(raw) || raw <= 0) return 1;
-        const pow = Math.pow(10, Math.floor(Math.log10(raw)));
-        const f = raw / pow;
-        if (f <= 1) return pow;
-        if (f <= 2) return 2 * pow;
-        if (f <= 5) return 5 * pow;
-        return 10 * pow;
-    }
-
-    function rgba(rgb, alpha) {
-        return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + alpha + ')';
-    }
-
-    function measureBounds() {
-        const expectedX = driftPerStep() * stepCount;
-        const stdX = Math.sqrt(Math.max(0, varianceXPerStep() * stepCount));
-        const stdY = Math.sqrt(Math.max(0, varianceYPerStep() * stepCount));
-        let minX = Math.min(-8, expectedX - stdX * 2.2);
-        let maxX = Math.max(24, expectedX + stdX * 2.2);
-        let minY = Math.min(-16, -stdY * 2.6);
-        let maxY = Math.max(16, stdY * 2.6);
-        const path = walker.path;
-        const stride = Math.max(1, Math.floor(path.length / 900));
-
-        for (let i = 0; i < path.length; i += stride) {
-            const p = path[i];
-            minX = Math.min(minX, p.x);
-            maxX = Math.max(maxX, p.x);
-            minY = Math.min(minY, p.y);
-            maxY = Math.max(maxY, p.y);
-        }
-
-        minX = Math.min(minX, walker.x, 0);
-        maxX = Math.max(maxX, walker.x, 0);
-        minY = Math.min(minY, walker.y, 0);
-        maxY = Math.max(maxY, walker.y, 0);
-
-        return { minX, maxX, minY, maxY };
-    }
-
-    function viewTransform() {
-        const pad = W < 620 ? 24 : 34;
-        const bounds = measureBounds();
-        const width = Math.max(1, bounds.maxX - bounds.minX);
-        const height = Math.max(1, bounds.maxY - bounds.minY);
-        const plotW = Math.max(1, W - pad * 2);
-        const plotH = Math.max(1, H - pad * 2);
-        const scale = Math.min(plotW / width, plotH / height);
-        const extraX = plotW - width * scale;
-        const extraY = plotH - height * scale;
-        const cx = pad + extraX / 2 - bounds.minX * scale;
-        const cy = pad + extraY / 2 + bounds.maxY * scale;
-        return { cx, cy, scale, bounds };
-    }
-
-    function resize() {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const r = frame.getBoundingClientRect();
-        W = Math.max(1, Math.round(r.width));
-        H = Math.max(1, Math.round(r.height));
-        canvas.width = Math.round(W * dpr);
-        canvas.height = Math.round(H * dpr);
-        canvas.style.width = W + 'px';
-        canvas.style.height = H + 'px';
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        render();
-    }
-
-    function drawBackground() {
-        ctx.globalCompositeOperation = 'source-over';
-        const bg = ctx.createLinearGradient(0, 0, W, H);
-        bg.addColorStop(0, '#0c0f0b');
-        bg.addColorStop(0.56, '#0d110c');
-        bg.addColorStop(1, '#090b08');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, W, H);
-
-        const glow = ctx.createLinearGradient(0, H * 0.5, W, H * 0.5);
-        glow.addColorStop(0, 'rgba(210,247,104,0.035)');
-        glow.addColorStop(0.62, 'rgba(183,223,94,0.08)');
-        glow.addColorStop(1, 'rgba(156,211,190,0.035)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, W, H);
-    }
-
-    function drawGrid(cx, cy, scale, bounds) {
-        const gridStep = niceStep(44 / scale);
-        const minX = Math.floor(bounds.minX / gridStep) * gridStep;
-        const maxX = Math.ceil(bounds.maxX / gridStep) * gridStep;
-        const minY = Math.floor(bounds.minY / gridStep) * gridStep;
-        const maxY = Math.ceil(bounds.maxY / gridStep) * gridStep;
-
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(183,223,94,0.07)';
-        ctx.beginPath();
-        for (let x = minX; x <= maxX; x += gridStep) {
-            const px = cx + x * scale;
-            ctx.moveTo(px, 0);
-            ctx.lineTo(px, H);
-        }
-        for (let y = minY; y <= maxY; y += gridStep) {
-            const py = cy - y * scale;
-            ctx.moveTo(0, py);
-            ctx.lineTo(W, py);
-        }
-        ctx.stroke();
-
-        ctx.strokeStyle = 'rgba(210,247,104,0.22)';
-        ctx.beginPath();
-        ctx.moveTo(cx, 0);
-        ctx.lineTo(cx, H);
-        ctx.moveTo(0, cy);
-        ctx.lineTo(W, cy);
-        ctx.stroke();
-    }
-
-    function drawDriftEnvelope(cx, cy, scale) {
-        if (!stepCount) return;
-        const expectedX = driftPerStep() * stepCount;
-        const stdX = Math.sqrt(Math.max(0, varianceXPerStep() * stepCount));
-        const stdY = Math.sqrt(Math.max(0, varianceYPerStep() * stepCount));
-        const ex = cx + expectedX * scale;
-        const radiusX = Math.max(5, stdX * scale);
-        const radiusY = Math.max(5, stdY * scale);
-
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.save();
-        ctx.setLineDash([7, 9]);
-        ctx.strokeStyle = 'rgba(183,223,94,0.34)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.ellipse(ex, cy, radiusX, radiusY, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-    }
-
-    function drawDriftVector(cx, cy, scale) {
-        if (!stepCount) return;
-        const expectedX = driftPerStep() * stepCount;
-        const ex = cx + expectedX * scale;
-        const distance = ex - cx;
-
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(183,223,94,0.55)';
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(ex, cy);
-        ctx.stroke();
-
-        if (Math.abs(distance) < 18) return;
-        const dir = distance >= 0 ? 1 : -1;
-        ctx.fillStyle = 'rgba(183,223,94,0.75)';
-        ctx.beginPath();
-        ctx.moveTo(ex, cy);
-        ctx.lineTo(ex - dir * 10, cy - 5);
-        ctx.lineTo(ex - dir * 10, cy + 5);
-        ctx.closePath();
-        ctx.fill();
-    }
-
-    function drawPath(cx, cy, scale) {
-        const path = walker.path;
-        const stride = Math.max(1, Math.floor(path.length / 1800));
-
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = rgba([183, 223, 94], 0.68);
-        ctx.lineWidth = 1.55;
-        ctx.beginPath();
-        ctx.moveTo(cx + path[0].x * scale, cy - path[0].y * scale);
-        for (let i = stride; i < path.length; i += stride) {
-            ctx.lineTo(cx + path[i].x * scale, cy - path[i].y * scale);
-        }
-        const last = path[path.length - 1];
-        ctx.lineTo(cx + last.x * scale, cy - last.y * scale);
-        ctx.stroke();
-
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = rgba([156, 211, 190], 0.94);
-        const size = 5;
-        ctx.fillRect(cx + walker.x * scale - size / 2, cy - walker.y * scale - size / 2, size, size);
-    }
-
-    function drawOrigin(cx, cy) {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(241,242,233,0.76)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(cx - 9, cy);
-        ctx.lineTo(cx + 9, cy);
-        ctx.moveTo(cx, cy - 9);
-        ctx.lineTo(cx, cy + 9);
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(210,247,104,0.9)';
-        ctx.fillRect(cx - 2, cy - 2, 4, 4);
-    }
-
-    function drawVignette() {
-        ctx.globalCompositeOperation = 'source-over';
-        const g = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.24, W * 0.5, H * 0.5, Math.max(W, H) * 0.76);
-        g.addColorStop(0, 'rgba(9,11,8,0)');
-        g.addColorStop(1, 'rgba(9,11,8,0.66)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-    }
-
-    function render() {
-        if (!W || !H) return;
-        const view = viewTransform();
-
-        drawBackground();
-        drawGrid(view.cx, view.cy, view.scale, view.bounds);
-        drawDriftEnvelope(view.cx, view.cy, view.scale);
-        drawDriftVector(view.cx, view.cy, view.scale);
-        drawPath(view.cx, view.cy, view.scale);
-        drawOrigin(view.cx, view.cy);
-        drawVignette();
-    }
-
-    // Writes text only where it differs. A readout that has not changed is left alone, so
-    // a live region is never handed the same words twice.
-    function setText(el, text) {
-        if (el && el.textContent !== text) el.textContent = text;
-    }
-
-    function updateReadouts() {
-        // The readouts are a live region only while the lab is idle, when every change
-        // is one the visitor made. While it plays they change on every frame. The state is
-        // set before anything is written, so a Step that stops a playing walk is read out too.
-        const announce = running ? 'off' : 'polite';
-        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
-
-        const east = rightProbability();
-        const side = sideProbability();
-        const expectedX = driftPerStep() * stepCount;
-
-        setText(ui.biasValue, fmtProb(east));
-        setText(ui.speedValue, String(clamp(num(ui.speed, 10), 1, 32)));
-        setText(ui.equation, 'P(E) = ' + fmtProb(east) + '; P(N,S,W) = ' + fmtProb(side));
-        setText(ui.steps, String(stepCount));
-        setText(ui.x, String(walker.x));
-        setText(ui.y, String(walker.y));
-        setText(ui.expectedX, fmt(expectedX));
-        setText(ui.status, running ? 'Running' : 'Idle');
-        setText(ui.toggle, running ? 'Pause' : 'Start');
-        if (ui.live) ui.live.classList.toggle('is-running', running && visible);
-    }
-
-    function tick() {
-        if (!(running && visible)) {
-            rafId = 0;
-            updateReadouts();
-            return;
-        }
-        advance(clamp(num(ui.speed, 10), 1, 32));
-        render();
-        updateReadouts();
-        rafId = requestAnimationFrame(tick);
-    }
-
-    function startLoop() {
-        if (rafId) return;
-        rafId = requestAnimationFrame(tick);
-    }
-
-    function stopLoop() {
-        if (!rafId) return;
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-    }
-
-    if (ui.toggle) {
-        ui.toggle.addEventListener('click', () => {
-            running = !running;
-            calmed = false;
-            updateReadouts();
-            if (running && visible) startLoop();
-            else stopLoop();
-        });
-    }
-
-    if (ui.step) {
-        ui.step.addEventListener('click', () => {
-            running = false;
-            calmed = false;
-            stopLoop();
-            advance(1);
-            render();
-            updateReadouts();
-        });
-    }
-
-    if (ui.reset) ui.reset.addEventListener('click', reset);
-
-    if (ui.reroll) {
-        ui.reroll.addEventListener('click', () => {
-            if (ui.seed) ui.seed.value = Date.now().toString(36).slice(-8);
-            reset();
-        });
-    }
-
-    if (ui.bias) ui.bias.addEventListener('input', reset);
-    // Changing a setting while reduced motion holds the walk still counts as
-    // touching the controls: the walk then waits for Start instead of resuming.
-    if (ui.speed) ui.speed.addEventListener('input', () => { calmed = false; updateReadouts(); });
-
-    if (ui.seed) {
-        ui.seed.addEventListener('change', reset);
-        ui.seed.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                reset();
-            }
-        });
-    }
-
-    // A lab can be out of sight for three unrelated reasons: the browser tab is in
-    // the background, the lab is scrolled away, or its panel is not the open one.
-    // Each is tracked on its own, so one of them coming back never overrides another.
-    function syncVisibility() {
-        visible = projectActive && onScreen && !document.hidden;
-        if (visible && running) startLoop();
-        else stopLoop();
-        updateReadouts();
-    }
-
-    document.addEventListener('visibilitychange', syncVisibility);
-
-    if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver((entries) => {
-            onScreen = entries[entries.length - 1].isIntersecting;
-            syncVisibility();
-        }, { threshold: 0, rootMargin: '100px' });
-        observer.observe(frame);
-    }
-
-    if (projectPanel) {
-        projectPanel.addEventListener('project-panel-change', (event) => {
-            projectActive = !!event.detail.active;
-            if (projectActive) resize();
-            syncVisibility();
-        });
-    }
-
-    // Reduced motion can be switched on while a lab is already playing. Stop it
-    // then, and pick it back up only if the preference is lifted again and the
-    // visitor has not touched the controls in between.
-    if (motionQuery) {
-        const onMotionChange = () => {
-            if (motionQuery.matches) {
-                if (running) {
-                    running = false;
-                    calmed = true;
-                }
-            } else if (calmed) {
-                calmed = false;
-                running = true;
-            }
-            syncVisibility();
-        };
-        if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
-        else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
-    }
-
-    if ('ResizeObserver' in window) {
-        const ro = new ResizeObserver(resize);
-        ro.observe(frame);
-    } else {
-        window.addEventListener('resize', resize);
-    }
-
-    reset();
-    resize();
-    updateReadouts();
-    if (running && visible) startLoop();
+    requestAnimationFrame(() => reset(true));
+  })();
 })();
