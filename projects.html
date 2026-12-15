@@ -31,8 +31,10 @@
 <script defer src="/js/site.js"></script>
 <script defer src="/js/plates.js"></script>
 <script defer src="/js/lab-share.js"></script>
+<script defer src="/js/lab-kit.js"></script>
 <script defer src="/js/projects-organizer.js"></script>
 <script defer src="/js/random-walk.js"></script>
+<script defer src="/js/force-field.js"></script>
 <script defer src="/js/ecosystem.js"></script>
 <script defer src="/js/uniform-distribution.js"></script>
 <script defer src="/js/cloud-chamber.js"></script>
@@ -60,7 +62,7 @@
 <h2 class="sr-only" id="rack-title">Choose an experiment</h2>
 <div class="project-switcher lab-tabs" role="tablist" aria-label="Experiments">
 <button class="project-switch lab-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="project-random-walk" id="project-tab-random-walk" data-project-target="random-walk"><span class="lab-tab-n">01</span><span class="lab-tab-title">Random Walk Lab</span><span class="lab-tab-meta">Probability</span></button>
-<button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-vectors" id="project-tab-vectors" data-project-target="vectors"><span class="lab-tab-n">02</span><span class="lab-tab-title">GPU Force Field</span><span class="lab-tab-meta">WebGPU</span></button>
+<button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-vectors" id="project-tab-vectors" data-project-target="vectors"><span class="lab-tab-n">02</span><span class="lab-tab-title">GPU Force Field</span><span class="lab-tab-meta">WebGL2 · 1M particles</span></button>
 <button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-ecosystem" id="project-tab-ecosystem" data-project-target="ecosystem"><span class="lab-tab-n">03</span><span class="lab-tab-title">Ecosystem Drift Lab</span><span class="lab-tab-meta">Motion</span></button>
 <button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-uniform" id="project-tab-uniform" data-project-target="uniform"><span class="lab-tab-n">04</span><span class="lab-tab-title">Uniform Distribution Lab</span><span class="lab-tab-meta">Sampling</span></button>
 <button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-chamber" id="project-tab-chamber" data-project-target="chamber"><span class="lab-tab-n">05</span><span class="lab-tab-title">Cloud Chamber</span><span class="lab-tab-meta">Particle physics</span></button>
@@ -70,61 +72,87 @@
 
 <section class="project-panel lab-panel is-active" id="project-random-walk" data-project-panel="random-walk" role="tabpanel" aria-labelledby="project-tab-random-walk">
 <div class="wrap">
-<header class="lab-intro"><div><span class="eyebrow">Experiment 01 · Probability</span><h2 id="random-walk-title">Traditional random walk</h2></div><p>Unbiased two-dimensional lattice walks, generated from a seed and rendered as a live path ensemble.</p></header>
+<header class="lab-intro"><div><span class="eyebrow">Experiment 01 · Probability</span><h2 id="random-walk-title">Sixty-five thousand <em>drunkards.</em></h2></div><p>Every walker flips a four-sided coin at every step. No single path means anything. Together they draw a law: the cloud's radius grows like the square root of time, and the two insets test that live against the theory.</p></header>
 <div class="lab" data-lab="random-walk">
 <div class="lab-frame">
-<canvas id="random-walk-canvas" role="img" aria-label="A live visualization of two-dimensional unbiased random walks on a lattice."></canvas>
-<div class="lab-overlay" aria-hidden="true"><div class="lab-live random-walk-live"><span class="dot"></span><span id="rw-status">Idle</span></div><div class="lab-eq">P(N,E,S,W) = 0.25</div></div>
+<canvas id="random-walk-canvas" role="img" aria-label="Up to 65,536 lattice random walkers spreading from the origin. A heat map counts every site visited, six walkers are traced in colour, and circles compare the square root of the step count with the measured RMS radius."></canvas>
+<div class="lab-overlay" aria-hidden="true"><div class="lab-live"><span class="dot"></span><span id="rw-status">Idle</span></div><div class="lab-eq">P(N) = P(E) = P(S) = P(W) = ¼ · E[r²] = t</div></div>
 </div>
 <aside class="lab-side" aria-label="Random walk controls">
 <div class="lab-actions"><button class="lab-btn primary" type="button" id="rw-toggle">Start</button><button class="lab-btn" type="button" id="rw-step">Step</button><button class="lab-btn" type="button" id="rw-reset">Reset</button></div>
-<label class="lab-control" for="rw-walkers"><span>Walkers <output id="rw-walkers-value" for="rw-walkers">12</output></span><input id="rw-walkers" type="range" min="1" max="64" value="12"></label>
-<label class="lab-control" for="rw-speed"><span>Steps/frame <output id="rw-speed-value" for="rw-speed">12</output></span><input id="rw-speed" type="range" min="1" max="36" value="12"></label>
+<label class="lab-control" for="rw-walkers"><span>Walkers <output id="rw-walkers-value" for="rw-walkers">4,096</output></span><input id="rw-walkers" type="range" min="0" max="8" step="1" value="6"></label>
+<label class="lab-control" for="rw-speed"><span>Steps/frame <output id="rw-speed-value" for="rw-speed">4</output></span><input id="rw-speed" type="range" min="1" max="64" value="4"></label>
 <label class="lab-control" for="rw-seed"><span>Seed</span><input id="rw-seed" type="text" value="daly-2026" maxlength="32" spellcheck="false" autocomplete="off"></label>
-<div class="lab-actions"><button class="lab-btn" type="button" id="rw-reroll">New seed</button><button class="lab-btn" type="button" data-lab-link>Copy settings link</button><button class="lab-btn" type="button" data-lab-save>Save image</button></div>
-<div class="lab-stats" aria-live="polite" aria-atomic="true"><div class="lab-stat"><span class="lab-stat-value" id="rw-steps">0</span><span class="lab-stat-label">steps</span></div><div class="lab-stat"><span class="lab-stat-value" id="rw-mean">0.0</span><span class="lab-stat-label">mean radius</span></div><div class="lab-stat"><span class="lab-stat-value" id="rw-rms">0.0</span><span class="lab-stat-label">RMS radius</span></div><div class="lab-stat"><span class="lab-stat-value" id="rw-expected">0.0</span><span class="lab-stat-label">sqrt(steps)</span></div></div>
+<div class="lab-actions"><button class="lab-btn" type="button" id="rw-reroll">New seed</button><button class="lab-btn" type="button" data-lab-link>Copy settings link</button><button class="lab-btn" type="button" data-lab-save>Save image</button><button class="lab-btn" type="button" data-lab-full>Full screen</button></div>
+<div class="lab-key"><span><i class="k-dash"></i>√t, the theory</span><span><i class="k-mint"></i>measured RMS radius</span><span><i class="k-heat"></i>visits per site</span></div>
+<div class="lab-stats" aria-live="polite" aria-atomic="true"><div class="lab-stat"><span class="lab-stat-value" id="rw-steps">0</span><span class="lab-stat-label">steps</span></div><div class="lab-stat"><span class="lab-stat-value" id="rw-expected">0.00</span><span class="lab-stat-label">sqrt(steps)</span></div><div class="lab-stat"><span class="lab-stat-value" id="rw-rms">0.00</span><span class="lab-stat-label">RMS radius</span></div><div class="lab-stat"><span class="lab-stat-value" id="rw-mean">0.00</span><span class="lab-stat-label">mean radius</span></div><div class="lab-stat"><span class="lab-stat-value" id="rw-sites">1</span><span class="lab-stat-label">sites visited</span></div><div class="lab-stat"><span class="lab-stat-value" id="rw-home">0.0%</span><span class="lab-stat-label">have come home</span></div></div>
 </aside>
 </div>
-<header class="lab-intro lab-intro--sub"><div><span class="eyebrow">Variation</span><h3 id="biased-walk-title">A walker that tends to move right</h3></div><p>One lattice walker keeps the same north, south and west alternatives, but gives east a larger share of the probability mass.</p></header>
+<div class="lab-notes"><div><span class="eyebrow">Why √t</span><p>Each step adds one unit of squared distance on average and the cross terms cancel, so the mean squared distance after t steps is exactly t. On the log plot that is a line of slope one half. The distribution of r/√t settles onto 2u·e<sup>−u²</sup> whatever the seed.</p></div><div><span class="eyebrow">Coming home</span><p>Pólya proved in 1921 that a walker on a flat lattice returns to its start with probability one. It can take a very long time: watch the share that have come home creep upward and never quite stop. In three dimensions it would stall near 34 percent.</p></div></div>
+
+<header class="lab-intro lab-intro--sub"><div><span class="eyebrow">Variation · Drift</span><h3 id="biased-walk-title">Tilt the coin, <em>grow a plume.</em></h3></div><p>Give east a larger share and the whole ensemble slides right at a constant speed while it keeps spreading like √t. What it leaves behind is a plume, and its width is predicted to the step.</p></header>
 <div class="lab" data-lab="biased-walk">
 <div class="lab-frame">
-<canvas id="biased-walk-canvas" role="img" aria-label="A live visualization of a two-dimensional random walker with a rightward bias."></canvas>
-<div class="lab-overlay" aria-hidden="true"><div class="lab-live biased-walk-live"><span class="dot"></span><span id="bw-status">Idle</span></div><div class="lab-eq" id="bw-equation">P(E) = 0.55; P(N,S,W) = 0.15</div></div>
+<canvas id="biased-walk-canvas" role="img" aria-label="A cloud of lattice walkers drifting to the right and leaving a plume behind them, with the predicted two sigma envelope dashed, one walker traced in lime, and a histogram of x positions under a normal curve."></canvas>
+<div class="lab-overlay" aria-hidden="true"><div class="lab-live"><span class="dot"></span><span id="bw-status">Idle</span></div><div class="lab-eq" id="bw-equation">P(E) = 0.55 · P(N,S,W) = 0.15</div></div>
 </div>
-<aside class="lab-side" aria-label="Right-biased random walk controls">
+<aside class="lab-side" aria-label="Drifting random walk controls">
 <div class="lab-actions"><button class="lab-btn primary" type="button" id="bw-toggle">Start</button><button class="lab-btn" type="button" id="bw-step">Step</button><button class="lab-btn" type="button" id="bw-reset">Reset</button></div>
-<label class="lab-control" for="bw-bias"><span>Right probability <output id="bw-bias-value" for="bw-bias">0.55</output></span><input id="bw-bias" type="range" min="26" max="85" value="55"></label>
-<label class="lab-control" for="bw-speed"><span>Steps/frame <output id="bw-speed-value" for="bw-speed">10</output></span><input id="bw-speed" type="range" min="1" max="32" value="10"></label>
+<label class="lab-control" for="bw-bias"><span>Probability of east <output id="bw-bias-value" for="bw-bias">0.55</output></span><input id="bw-bias" type="range" min="26" max="85" value="55"></label>
+<label class="lab-control" for="bw-walkers"><span>Walkers <output id="bw-walkers-value" for="bw-walkers">1,024</output></span><input id="bw-walkers" type="range" min="0" max="6" step="1" value="4"></label>
+<label class="lab-control" for="bw-speed"><span>Steps/frame <output id="bw-speed-value" for="bw-speed">3</output></span><input id="bw-speed" type="range" min="1" max="32" value="3"></label>
 <label class="lab-control" for="bw-seed"><span>Seed</span><input id="bw-seed" type="text" value="right-drift" maxlength="32" spellcheck="false" autocomplete="off"></label>
-<div class="lab-actions"><button class="lab-btn" type="button" id="bw-reroll">New seed</button><button class="lab-btn" type="button" data-lab-link>Copy settings link</button><button class="lab-btn" type="button" data-lab-save>Save image</button></div>
-<div class="lab-stats" aria-live="polite" aria-atomic="true"><div class="lab-stat"><span class="lab-stat-value" id="bw-steps">0</span><span class="lab-stat-label">steps</span></div><div class="lab-stat"><span class="lab-stat-value" id="bw-x">0</span><span class="lab-stat-label">x position</span></div><div class="lab-stat"><span class="lab-stat-value" id="bw-expected-x">0.0</span><span class="lab-stat-label">expected x</span></div><div class="lab-stat"><span class="lab-stat-value" id="bw-y">0</span><span class="lab-stat-label">y position</span></div></div>
+<div class="lab-actions"><button class="lab-btn" type="button" id="bw-reroll">New seed</button><button class="lab-btn" type="button" data-lab-link>Copy settings link</button><button class="lab-btn" type="button" data-lab-save>Save image</button><button class="lab-btn" type="button" data-lab-full>Full screen</button></div>
+<div class="lab-key"><span><i class="k-lime"></i>walker 0, followed</span><span><i class="k-mint"></i>predicted 2σ now</span><span><i class="k-dash"></i>2σ envelope over time</span></div>
+<div class="lab-stats" aria-live="polite" aria-atomic="true"><div class="lab-stat"><span class="lab-stat-value" id="bw-steps">0</span><span class="lab-stat-label">steps</span></div><div class="lab-stat"><span class="lab-stat-value" id="bw-expected-x">0.0</span><span class="lab-stat-label">expected x</span></div><div class="lab-stat"><span class="lab-stat-value" id="bw-mean-x">0.0</span><span class="lab-stat-label">cloud mean x</span></div><div class="lab-stat"><span class="lab-stat-value" id="bw-spread">0.0 / 0.0</span><span class="lab-stat-label">σx seen / predicted</span></div><div class="lab-stat"><span class="lab-stat-value" id="bw-x">0</span><span class="lab-stat-label">walker 0 x</span></div><div class="lab-stat"><span class="lab-stat-value" id="bw-y">0</span><span class="lab-stat-label">walker 0 y</span></div></div>
 </aside>
 </div>
-<header class="lab-intro lab-intro--sub"><div><span class="eyebrow">Variation</span><h3 id="vector-walk-title">The same rightward bias, as vectors</h3></div><p>Instead of choosing lattice directions, every step adds a steady drift vector to a random noise vector, then integrates the result into a continuous path.</p></header>
+
+<header class="lab-intro lab-intro--sub"><div><span class="eyebrow">Variation · Vectors</span><h3 id="vector-walk-title">Leave the lattice. <em>Keep the luck.</em></h3></div><p>Now each step is a steady drift vector plus a random one drawn from a Gaussian. The camera rides with the walker; faint ghosts take the same rule with different luck, and the insets take every step apart.</p></header>
 <div class="lab" data-lab="vector-walk">
 <div class="lab-frame">
-<canvas id="vector-walk-canvas" role="img" aria-label="A live visualization of a continuous vector random walk with a rightward drift."></canvas>
-<div class="lab-overlay" aria-hidden="true"><div class="lab-live vector-walk-live"><span class="dot"></span><span id="vw-status">Idle</span></div><div class="lab-eq" id="vw-equation">step = drift + noise vector</div></div>
+<canvas id="vector-walk-canvas" role="img" aria-label="A continuous random walk with a rightward drift, followed by the camera. Ghost walkers spread around it. Insets show the last step as drift plus noise, tip to tail, and a rose diagram of step headings."></canvas>
+<div class="lab-overlay" aria-hidden="true"><div class="lab-live"><span class="dot"></span><span id="vw-status">Idle</span></div><div class="lab-eq" id="vw-equation">step = drift + noise vector</div></div>
 </div>
-<aside class="lab-side" aria-label="Right-biased vector walk controls">
+<aside class="lab-side" aria-label="Vector walk controls">
 <div class="lab-actions"><button class="lab-btn primary" type="button" id="vw-toggle">Start</button><button class="lab-btn" type="button" id="vw-step">Step</button><button class="lab-btn" type="button" id="vw-reset">Reset</button></div>
-<label class="lab-control" for="vw-drift"><span>Right drift <output id="vw-drift-value" for="vw-drift">0.36</output></span><input id="vw-drift" type="range" min="0" max="90" value="36"></label>
+<label class="lab-control" for="vw-drift"><span>Drift <output id="vw-drift-value" for="vw-drift">0.36</output></span><input id="vw-drift" type="range" min="0" max="90" value="36"></label>
 <label class="lab-control" for="vw-noise"><span>Noise strength <output id="vw-noise-value" for="vw-noise">0.74</output></span><input id="vw-noise" type="range" min="10" max="120" value="74"></label>
-<label class="lab-control" for="vw-speed"><span>Steps/frame <output id="vw-speed-value" for="vw-speed">8</output></span><input id="vw-speed" type="range" min="1" max="28" value="8"></label>
+<label class="lab-control" for="vw-ghosts"><span>Ghosts <output id="vw-ghosts-value" for="vw-ghosts">160</output></span><input id="vw-ghosts" type="range" min="0" max="600" step="20" value="160"></label>
+<label class="lab-control" for="vw-speed"><span>Steps/frame <output id="vw-speed-value" for="vw-speed">2</output></span><input id="vw-speed" type="range" min="1" max="28" value="2"></label>
 <label class="lab-control" for="vw-seed"><span>Seed</span><input id="vw-seed" type="text" value="vector-drift" maxlength="32" spellcheck="false" autocomplete="off"></label>
-<div class="lab-actions"><button class="lab-btn" type="button" id="vw-reroll">New seed</button><button class="lab-btn" type="button" data-lab-link>Copy settings link</button><button class="lab-btn" type="button" data-lab-save>Save image</button></div>
-<div class="lab-stats" aria-live="polite" aria-atomic="true"><div class="lab-stat"><span class="lab-stat-value" id="vw-steps">0</span><span class="lab-stat-label">steps</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-x">0.00</span><span class="lab-stat-label">x displacement</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-y">0.00</span><span class="lab-stat-label">y displacement</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-resultant">0.00</span><span class="lab-stat-label">resultant</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-last-vector">0.00, 0.00</span><span class="lab-stat-label">last vector</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-heading">0 deg</span><span class="lab-stat-label">heading</span></div></div>
+<div class="lab-actions"><button class="lab-btn" type="button" id="vw-reroll">New seed</button><button class="lab-btn" type="button" data-lab-link>Copy settings link</button><button class="lab-btn" type="button" data-lab-save>Save image</button><button class="lab-btn" type="button" data-lab-full>Full screen</button></div>
+<div class="lab-stats" aria-live="polite" aria-atomic="true"><div class="lab-stat"><span class="lab-stat-value" id="vw-steps">0</span><span class="lab-stat-label">steps</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-heading">0 deg</span><span class="lab-stat-label">heading from start</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-x">0.00</span><span class="lab-stat-label">x displacement</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-y">0.00</span><span class="lab-stat-label">y displacement</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-resultant">0.00</span><span class="lab-stat-label">distance</span></div><div class="lab-stat"><span class="lab-stat-value" id="vw-last-vector">0.00, 0.00</span><span class="lab-stat-label">last step</span></div></div>
 </aside>
 </div>
 </div>
 </section>
 <section class="project-panel lab-panel" id="project-vectors" data-project-panel="vectors" role="tabpanel" aria-labelledby="project-tab-vectors" hidden>
 <div class="wrap">
-<header class="lab-intro"><div><span class="eyebrow">Experiment 02 · WebGPU</span><h2 id="vector-sandbox-title">GPU force field</h2></div><p>A WebGPU compute-shader particle field: gravity, walls, and a cursor force field over tens of thousands of points. Falls back to a p5 force sandbox where WebGPU is not available.</p></header>
-<div class="lab lab--embed">
-<div class="lab-frame lab-frame--tall"><iframe src="/projects/vector-physics-sandbox/index.html" title="WebGPU particle force field" loading="lazy"></iframe></div>
+<header class="lab-intro"><div><span class="eyebrow">Experiment 02 · GPU</span><h2 id="vector-sandbox-title">A million points, <em>one hand.</em></h2></div><p>Every particle lives in one pixel of a floating point texture, and the graphics card moves them all at once. Press and drag to pull, push or spin the field, use four fingers if you have them, then let go and watch it remember the shape it came from.</p></header>
+<div class="lab" data-lab="force-field">
+<div class="lab-frame">
+<canvas id="force-field-canvas" role="img" aria-label="A particle field simulated on the GPU. Hundreds of thousands of glowing points, coloured by speed, swirl around a seeded figure. Pressing on the field pulls, pushes or spins them."></canvas>
+<div class="ff-ring" aria-hidden="true"></div><div class="ff-ring" aria-hidden="true"></div><div class="ff-ring" aria-hidden="true"></div><div class="ff-ring" aria-hidden="true"></div><div class="ff-ring" aria-hidden="true"></div>
+<div class="lab-overlay" aria-hidden="true"><div class="lab-live"><span class="dot"></span><span id="ff-status">Idle</span></div><div class="lab-eq">a = Σ pointer + memory·(home − x) + ∇×wind − g · press, drag, double click</div></div>
+<p class="ff-fallback" hidden>This experiment needs WebGL2 with floating point render targets, which this browser does not offer. Every recent desktop and phone browser does.</p>
 </div>
-<p class="lab-foot"><a class="link" href="/projects/vector-physics-sandbox/index.html">Open it full screen <span class="arr"></span></a></p>
+<aside class="lab-side" aria-label="Force field controls">
+<div class="lab-actions"><button class="lab-btn primary" type="button" id="ff-toggle">Start</button><button class="lab-btn" type="button" id="ff-burst">Burst</button><button class="lab-btn" type="button" id="ff-reset">Reset</button></div>
+<fieldset class="lab-seg"><legend>Your hand</legend><div class="lab-seg-row"><label><input type="radio" name="ff-tool" value="pull" checked><span>Pull</span></label><label><input type="radio" name="ff-tool" value="push"><span>Push</span></label><label><input type="radio" name="ff-tool" value="swirl"><span>Swirl</span></label></div></fieldset>
+<label class="lab-control" for="ff-strength"><span>Strength <output id="ff-strength-value" for="ff-strength">55</output></span><input id="ff-strength" type="range" min="5" max="100" value="55"></label>
+<label class="lab-control" for="ff-memory"><span>Shape memory <output id="ff-memory-value" for="ff-memory">40</output></span><input id="ff-memory" type="range" min="0" max="100" value="40"></label>
+<label class="lab-control" for="ff-wind"><span>Curl wind <output id="ff-wind-value" for="ff-wind">25</output></span><input id="ff-wind" type="range" min="0" max="100" value="25"></label>
+<label class="lab-control" for="ff-trails"><span>Trails <output id="ff-trails-value" for="ff-trails">60</output></span><input id="ff-trails" type="range" min="0" max="100" value="60"></label>
+<label class="lab-switch" for="ff-gravity">Gravity<input id="ff-gravity" type="checkbox"></label>
+<fieldset class="lab-seg"><legend>Home figure</legend><div class="lab-seg-row"><label><input type="radio" name="ff-shape" value="galaxy" checked><span>Galaxy</span></label><label><input type="radio" name="ff-shape" value="ring"><span>Rings</span></label><label><input type="radio" name="ff-shape" value="lattice"><span>Grid</span></label><label><input type="radio" name="ff-shape" value="mark"><span>ad.</span></label></div></fieldset>
+<label class="lab-control" for="ff-count"><span>Particles <output id="ff-count-value" for="ff-count">262,144</output></span><input id="ff-count" type="range" min="0" max="2" step="1" value="1"></label>
+<label class="lab-control" for="ff-seed"><span>Seed</span><input id="ff-seed" type="text" value="field-2026" maxlength="32" spellcheck="false" autocomplete="off"></label>
+<div class="lab-actions"><button class="lab-btn" type="button" id="ff-reroll">New seed</button><button class="lab-btn" type="button" data-lab-link>Copy settings link</button><button class="lab-btn" type="button" data-lab-save>Save image</button><button class="lab-btn" type="button" data-lab-full>Full screen</button></div>
+<div class="lab-stats" aria-live="polite" aria-atomic="true"><div class="lab-stat"><span class="lab-stat-value" id="ff-particles">0</span><span class="lab-stat-label">particles</span></div><div class="lab-stat"><span class="lab-stat-value" id="ff-fps">–</span><span class="lab-stat-label">frames a second</span></div><div class="lab-stat"><span class="lab-stat-value" id="ff-tool-now">pull</span><span class="lab-stat-label">hand</span></div><div class="lab-stat"><span class="lab-stat-value" id="ff-backend">WebGL2</span><span class="lab-stat-label">engine</span></div></div>
+</aside>
+</div>
+<div class="lab-notes"><div><span class="eyebrow">How it runs</span><p>Positions and velocities sit in two 32-bit float textures. Each frame one fragment shader reads the old texture and writes the new one, a million tiny integrations in parallel, and a vertex shader draws a point per texel straight from it. Nothing comes back to the CPU.</p></div><div><span class="eyebrow">Why it never clumps</span><p>The wind is the curl of a noise field, which has zero divergence: it can only stir, never squeeze. Pull is a softened inverse square, so the points nearest your finger orbit instead of collapsing to a dot. <a class="link" href="/projects/vector-physics-sandbox/">Open it full screen <span class="arr"></span></a></p></div></div>
 </div>
 </section>
 <section class="project-panel lab-panel" id="project-ecosystem" data-project-panel="ecosystem" role="tabpanel" aria-labelledby="project-tab-ecosystem" hidden>

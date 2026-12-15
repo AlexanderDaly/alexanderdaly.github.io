@@ -17,13 +17,19 @@
   document.querySelectorAll('[data-lab] input[id]').forEach(input => {
     if (!params.has(input.id)) return;
     const raw = params.get(input.id);
-    if (input.type === 'range') {
+    if (input.type === 'checkbox') {
+      input.checked = raw === '1' || raw === 'true' || raw === 'on';
+    } else if (input.type === 'range') {
       const value = parseFloat(raw);
       if (!isFinite(value)) return;
       input.value = Math.min(+input.max, Math.max(+input.min, value));
-    } else {
+    } else if (input.type === 'text') {
       input.value = raw.slice(0, input.maxLength > 0 ? input.maxLength : 32);
     }
+  });
+  // Choices made with radio buttons travel under their group name.
+  document.querySelectorAll('[data-lab] input[type="radio"][name]').forEach(input => {
+    if (params.get(input.name) === input.value) input.checked = true;
   });
 
   document.querySelectorAll('[data-lab]').forEach(lab => {
@@ -34,14 +40,20 @@
 
     if (link) link.addEventListener('click', () => {
       const url = new URL(location.origin + location.pathname);
-      lab.querySelectorAll('input[id]').forEach(input => url.searchParams.set(input.id, input.value));
+      lab.querySelectorAll('input[id]').forEach(input => {
+        if (input.type === 'checkbox') url.searchParams.set(input.id, input.checked ? '1' : '0');
+        else if (input.type === 'range' || input.type === 'text') url.searchParams.set(input.id, input.value);
+      });
+      lab.querySelectorAll('input[type="radio"][name]:checked').forEach(input => url.searchParams.set(input.name, input.value));
       const panel = lab.closest('[data-project-panel]');
       if (panel) url.hash = panel.dataset.projectPanel;
+      else if (location.hash) url.hash = location.hash;
       if (FN) FN.copy(url.href, 'Settings link copied');
     });
 
     if (save) save.addEventListener('click', () => {
-      const canvas = lab.querySelector('canvas');
+      // A lab drawn with WebGL hands over a freshly drawn canvas; the rest are plain 2D.
+      const canvas = lab._labCapture ? lab._labCapture() : lab.querySelector('canvas');
       if (canvas && FN) FN.saveImage(canvas, name + '-' + (seedOf() || 'run'), name.replace(/-/g, ' ') + ' · seed ' + seedOf());
     });
   });
