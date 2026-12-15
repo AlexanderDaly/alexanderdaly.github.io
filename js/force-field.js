@@ -560,7 +560,7 @@
   const lift = e => { pointers.delete(e.pointerId); lastTouch = performance.now(); placeRings(null); };
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
-  canvas.addEventListener('dblclick', e => { const w = world(e); burst = 2.2; burstAt = [w.x, w.y]; lastTouch = performance.now(); });
+  canvas.addEventListener('dblclick', e => { const w = world(e); kick(w.x, w.y, 2.2); });
 
   // ---------------------------------------------------------------------------
   // Lab wiring
@@ -598,7 +598,17 @@
   // Save image: draw a fresh frame and copy it in the same task, before the buffer is cleared.
   root._labCapture = () => { render(); return canvas; };
 
-  if (ui.burst) ui.burst.addEventListener('click', () => { burst = 2.6; burstAt = [0, 0]; lab.touched(); if (!lab.running && !lab.reduced) lab.play(); });
+  // A burst from the button or a double click. A stopped field starts; under reduced
+  // motion it shows one still, a second and a half after the blast, instead.
+  function kick(x, y, strength) {
+    burst = strength; burstAt = [x, y];
+    lastTouch = performance.now();
+    lab.touched();
+    if (!lab.running && !lab.reduced) lab.play();
+    else if (!lab.running && side) { for (let i = 0; i < 90; i++) simulate(1 / 60); clearTrail(); lab.draw(); }
+    lab.refresh();
+  }
+  if (ui.burst) ui.burst.addEventListener('click', () => kick(0, 0, 2.6));
   if (ui.reset) ui.reset.addEventListener('click', () => { lab.touched(); build(); lab.draw(); });
   // Every rebuild the visitor asks for counts as their action (startup builds do not).
   const rebuild = () => { lab.touched(); build(); lab.draw(); };
