@@ -1,880 +1,473 @@
-// Ecosystem Drift Lab.
+// Experiment 03: a meadow at dusk that learns to flash in time.
 //
-// A behavior-first creature simulation: a nervous flying bug and a floating
-// leaf move through a seeded, layered noise field.
+// Every firefly has its own little clock. When the clock runs out it flashes and
+// starts again. Seeing a neighbour flash nudges its own clock a little forward
+// (pulse coupling, after Mirollo and Strogatz, 1990). Nobody leads and nobody
+// counts, yet after a few dozen flashes the whole meadow blinks as one. Click to
+// startle them: the nervous ones scatter, their clocks are knocked out of step,
+// and you can watch the synchrony grow back on the raster in the corner.
+//
+// The weather is layered noise: a slow breeze plus gusts whose chaos you set.
+// The grass, the drifting leaves and the pollen all read the same wind, and the
+// fireflies fight it with a wandering random walk of their own.
 
-(function () {
-    'use strict';
+(() => {
+  'use strict';
+  const K = window.LabKit;
+  const root = document.querySelector('[data-lab="ecosystem"]');
+  if (!K || !root) return;
+  const canvas = document.getElementById('ecosystem-canvas');
+  const c = canvas.getContext('2d', { alpha: false });
+  const $ = id => document.getElementById(id);
+  const ui = {
+    disturb: $('eco-disturb'), reset: $('eco-reset'), reroll: $('eco-reroll'), seed: $('eco-seed'),
+    swarm: $('eco-swarm'), swarmValue: $('eco-swarm-value'),
+    coupling: $('eco-coupling'), couplingValue: $('eco-coupling-value'),
+    nerves: $('eco-bug-nerves'), nervesValue: $('eco-bug-nerves-value'),
+    chaos: $('eco-breeze-chaos'), chaosValue: $('eco-breeze-chaos-value'),
+    state: $('eco-bug-state'), sync: $('eco-sync'), wind: $('eco-wind'), rate: $('eco-rate'), startles: $('eco-startles'), period: $('eco-period')
+  };
+  const num = (el, d) => { const v = parseFloat(el && el.value); return Number.isFinite(v) ? v : d; };
+  const TAU = Math.PI * 2;
+  const { ink, clamp } = K;
 
-    const canvas = document.getElementById('ecosystem-canvas');
-    if (!canvas) return;
+  // ---------------------------------------------------------------------------
+  // Seeded gradient noise
+  // ---------------------------------------------------------------------------
+  let perm = new Uint8Array(512);
+  function seedNoise(r) {
+    const p = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) p[i] = i;
+    for (let i = 255; i > 0; i--) { const j = r.int(i + 1); const t = p[i]; p[i] = p[j]; p[j] = t; }
+    for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  }
+  const fade = t => t * t * t * (t * (t * 6 - 15) + 10);
+  function grad(h, x, y) { const a = (h & 7) * (TAU / 8); return Math.cos(a) * x + Math.sin(a) * y; }
+  function noise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const X = xi & 255, Y = yi & 255;
+    const aa = perm[perm[X] + Y], ab = perm[perm[X] + Y + 1], ba = perm[perm[X + 1] + Y], bb = perm[perm[X + 1] + Y + 1];
+    const u = fade(xf), v = fade(yf);
+    const x1 = grad(aa, xf, yf) + (grad(ba, xf - 1, yf) - grad(aa, xf, yf)) * u;
+    const x2 = grad(ab, xf, yf - 1) + (grad(bb, xf - 1, yf - 1) - grad(ab, xf, yf - 1)) * u;
+    return (x1 + (x2 - x1) * v) * 1.4;
+  }
 
-    const frame = canvas.parentElement;
-    const ctx = canvas.getContext('2d', { alpha: false });
-    if (!ctx) return;
-    const projectPanel = canvas.closest('[data-project-panel]');
-    let projectActive = !projectPanel || !projectPanel.hidden;
+  // ---------------------------------------------------------------------------
+  // World: height is 1, width is the aspect ratio. y grows downward.
+  // ---------------------------------------------------------------------------
+  let A = 1.6;
+  let flies = [], leaves = [], motes = [], blades = [], stars = [], ridge = [];
+  let flashes = [];               // [time, index] for the raster
+  let syncHistory = [];
+  let shocks = [];
+  let startles = 0, flashCount = 0, t = 0, acc = 0, windNow = 0, rate = 0, order = 0;
+  let rnd = K.rng('mote-field');
+  const backdrop = document.createElement('canvas');
+  const glow = document.createElement('canvas');
 
-    const ui = {
-        toggle: document.getElementById('eco-toggle'),
-        disturb: document.getElementById('eco-disturb'),
-        reset: document.getElementById('eco-reset'),
-        reroll: document.getElementById('eco-reroll'),
-        nerves: document.getElementById('eco-bug-nerves'),
-        nervesValue: document.getElementById('eco-bug-nerves-value'),
-        chaos: document.getElementById('eco-breeze-chaos'),
-        chaosValue: document.getElementById('eco-breeze-chaos-value'),
-        seed: document.getElementById('eco-seed'),
-        status: document.getElementById('eco-status'),
-        live: document.querySelector('.ecosystem-live'),
-        stats: document.querySelector('[data-lab="ecosystem"] .lab-stats'),
-        bugState: document.getElementById('eco-bug-state'),
-        wind: document.getElementById('eco-wind'),
-        leafSpin: document.getElementById('eco-leaf-spin'),
-        startles: document.getElementById('eco-startles')
-    };
+  (function makeGlow() {
+    glow.width = glow.height = 128;
+    const g = glow.getContext('2d');
+    const rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    rg.addColorStop(0, 'rgba(250,255,210,1)');
+    rg.addColorStop(0.08, 'rgba(232,255,150,.95)');
+    rg.addColorStop(0.25, 'rgba(210,247,104,.42)');
+    rg.addColorStop(0.55, 'rgba(160,210,80,.12)');
+    rg.addColorStop(1, 'rgba(120,170,60,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, 128, 128);
+  })();
 
-    let W = 0, H = 0, dpr = 1;
-    let rng = makeRng('mote-field');
-    let seedHash = hashSeed('mote-field');
-    // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
-    const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    let running = !(motionQuery && motionQuery.matches);
-    // True while reduced motion, not the visitor, is what stopped the lab.
-    let calmed = false;
-    // The last answer from the IntersectionObserver, kept apart from tab and panel state.
-    let onScreen = true;
-    let visible = projectActive && !document.hidden;
-    let rafId = 0;
-    let lastTime = 0;
-    let time = 0;
-    let startleCount = 0;
-    let windPower = 0;
-    let disturbance = null;
-    let bug = null;
-    let leaf = null;
-    let nectar = [];
-    let motes = [];
-    let stems = [];
-    // The frame size the bug and leaf were last placed in. Before the frame has
-    // been measured that is a 1 by 1 stand-in, which the first real size scales up.
-    let actorW = 0, actorH = 0;
+  const swarm = () => clamp(Math.round(num(ui.swarm, 120)), 8, 320);
+  const coupling = () => clamp(num(ui.coupling, 45), 0, 100) / 100;
+  const nerves = () => clamp(num(ui.nerves, 72), 10, 95) / 100;
+  const chaos = () => clamp(num(ui.chaos, 58), 5, 95) / 100;
 
-    function clamp(v, lo, hi) {
-        return v < lo ? lo : v > hi ? hi : v;
+  function wind(x, y, time) {
+    const ch = chaos();
+    // A steady breeze from the west that swells and fades, plus turbulence.
+    const swell = 0.55 + 0.45 * noise(time * 0.07, 3.1);
+    let wx = 0.05 + 0.09 * swell;
+    let wy = 0;
+    const s = 1.6 + ch * 2.2;
+    wx += noise(x * s * 0.6 - time * 0.25, y * s * 0.6 + 10) * 0.12 * ch;
+    wy += noise(x * s * 0.6 + 40 - time * 0.25, y * s * 0.6) * 0.08 * ch;
+    // Gusts: a travelling band of stronger air.
+    const gust = Math.max(0, noise(x * 0.9 - time * 0.55, 7.7) - 0.15) * (0.25 + ch * 0.55);
+    wx += gust;
+    return [wx, wy];
+  }
+
+  function reset() {
+    rnd = K.rng((ui.seed && ui.seed.value) || 'mote-field');
+    seedNoise(rnd);
+    const n = swarm();
+    flies = [];
+    for (let i = 0; i < n; i++) {
+      flies.push({
+        x: rnd.range(0.05, A - 0.05), y: rnd.range(0.25, 0.82),
+        vx: 0, vy: 0, head: rnd() * TAU,
+        phase: rnd(),
+        // Natural periods spread about one second.
+        freq: 1 / rnd.range(0.94, 1.08),
+        glow: 0, fear: 0, size: rnd.range(0.7, 1.25)
+      });
     }
+    leaves = [];
+    for (let i = 0; i < 7; i++) leaves.push({ x: rnd.range(0, A), y: rnd.range(0.1, 0.6), vx: 0, vy: 0, a: rnd() * TAU, w: 0, s: rnd.range(0.018, 0.03), tone: rnd() });
+    motes = [];
+    for (let i = 0; i < 220; i++) motes.push({ x: rnd() * A, y: rnd(), px: 0, py: 0, life: rnd() });
+    blades = [];
+    const nb = Math.round(260 * Math.max(1, A / 1.6));
+    for (let i = 0; i < nb; i++) blades.push({ x: rnd() * (A + 0.1) - 0.05, h: rnd.range(0.06, 0.2) * (rnd() < 0.15 ? 1.5 : 1), lean: rnd.range(-0.25, 0.25), depth: rnd(), stiff: rnd.range(0.6, 1.3), flower: rnd() < 0.05 });
+    blades.sort((a, b) => a.depth - b.depth);
+    stars = [];
+    for (let i = 0; i < 90; i++) stars.push([rnd(), rnd() * 0.5, rnd()]);
+    ridge = [];
+    for (let i = 0; i <= 64; i++) ridge.push(0.46 + noise(i * 0.11, 50) * 0.08 + noise(i * 0.4, 60) * 0.02);
+    flashes = []; syncHistory = []; shocks = [];
+    startles = 0; flashCount = 0; t = 0; acc = 0; rate = 0;
+    paintBackdrop();
+    // With reduced motion the lab shows one still frame, so make it a frame worth seeing.
+    if (lab.reduced) { for (let i = 0; i < 1800; i++) step(); measure(); }
+    lab.touched();
+    lab.draw();
+    lab.refresh();
+  }
 
-    function lerp(a, b, t) {
-        return a + (b - a) * t;
+  function paintBackdrop() {
+    const W = lab.w, H = lab.h, dpr = lab.dpr;
+    if (!W) return;
+    backdrop.width = Math.round(W * dpr); backdrop.height = Math.round(H * dpr);
+    const b = backdrop.getContext('2d');
+    b.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const sky = b.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#070908');
+    sky.addColorStop(0.45, '#0e130d');
+    sky.addColorStop(0.62, '#151d12');
+    sky.addColorStop(1, '#090b08');
+    b.fillStyle = sky; b.fillRect(0, 0, W, H);
+    for (const [x, y, k] of stars) {
+      b.fillStyle = 'rgba(241,242,233,' + (0.08 + k * 0.3) + ')';
+      b.fillRect(x * W, y * H, k > 0.85 ? 1.6 : 1, k > 0.85 ? 1.6 : 1);
     }
+    // The last light, low on the horizon.
+    const dusk = b.createRadialGradient(W * 0.68, H * 0.58, 0, W * 0.68, H * 0.58, W * 0.55);
+    dusk.addColorStop(0, 'rgba(183,223,94,.07)');
+    dusk.addColorStop(1, 'rgba(183,223,94,0)');
+    b.fillStyle = dusk; b.fillRect(0, 0, W, H);
+    // A treeline.
+    b.fillStyle = '#080a07';
+    b.beginPath(); b.moveTo(0, H);
+    ridge.forEach((v, i) => b.lineTo(i / 64 * W, v * H));
+    b.lineTo(W, H); b.closePath(); b.fill();
+    b.fillStyle = '#060705';
+    b.beginPath(); b.moveTo(0, H);
+    for (let i = 0; i <= 64; i++) b.lineTo(i / 64 * W, (ridge[i] + 0.06 + noise(i * 0.7, 80) * 0.025) * H);
+    b.lineTo(W, H); b.closePath(); b.fill();
+  }
 
-    function smooth(t) {
-        return t * t * (3 - 2 * t);
+  // ---------------------------------------------------------------------------
+  // Simulation, at a fixed 120 steps a second so a seed always plays the same way
+  // ---------------------------------------------------------------------------
+  const DT = 1 / 120;
+  const SEE = 0.32;               // how far a firefly can see a flash, in heights
+
+  function step() {
+    t += DT;
+    const k = coupling(), nv = nerves();
+    const n = flies.length;
+    // Clocks first: every flash nudges the neighbours who saw it.
+    const fired = [];
+    for (let i = 0; i < n; i++) {
+      const f = flies[i];
+      f.phase += f.freq * DT * (f.fear > 0.5 ? 1.6 : 1);
+      if (f.phase >= 1) { f.phase -= 1; fired.push(i); }
     }
-
-    function num(el, fallback) {
-        const value = parseInt(el && el.value, 10);
-        return Number.isFinite(value) ? value : fallback;
+    // A flash can tip a neighbour into flashing too, which is seen in turn: an avalanche.
+    const lit = new Set(fired);
+    for (let q = 0; q < fired.length; q++) {
+      const i = fired[q], f = flies[i];
+      f.glow = 1;
+      flashCount++;
+      flashes.push([t, i]);
+      if (k <= 0) continue;
+      for (let j = 0; j < n; j++) {
+        if (lit.has(j)) continue;
+        const g = flies[j];
+        const dx = g.x - f.x, dy = g.y - f.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > SEE * SEE) continue;
+        // Pulse coupling: an advance that grows with the clock's own phase, so clocks
+        // close to firing are pulled over the edge and the group snaps together.
+        const near = 1 - Math.sqrt(d2) / SEE;
+        g.phase += k * 0.04 * (0.35 + 0.65 * near) * (0.25 + g.phase);
+        if (g.phase >= 1) { g.phase = 0; lit.add(j); fired.push(j); }
+      }
     }
-
-    function fmt(value) {
-        return Math.abs(value) >= 10 ? value.toFixed(1) : value.toFixed(2);
-    }
-
-    function hashSeed(text) {
-        let h = 2166136261;
-        const input = String(text || 'ecosystem');
-        for (let i = 0; i < input.length; i++) {
-            h ^= input.charCodeAt(i);
-            h = Math.imul(h, 16777619);
+    // Then flight: a wandering heading, the wind, soft walls, and fear.
+    for (let i = 0; i < n; i++) {
+      const f = flies[i];
+      f.head += (rnd() - 0.5) * (2.4 + nv * 5) * DT * 6;
+      const [wx, wy] = wind(f.x, f.y, t);
+      const thrust = 0.11 + nv * 0.05;
+      let ax = Math.cos(f.head) * thrust + wx * 0.3;
+      let ay = Math.sin(f.head) * thrust * 0.7 + wy * 0.3;
+      // Stay over the meadow.
+      if (f.y < 0.22) ay += (0.22 - f.y) * 4;
+      if (f.y > 0.86) ay -= (f.y - 0.86) * 6;
+      if (f.x < 0.1) ax += (0.1 - f.x) * 8;
+      if (f.x > A - 0.1) ax -= (f.x - (A - 0.1)) * 8;
+      // A firefly that finds itself pushed against the edge turns back into the meadow.
+      if (f.x > A - 0.06 && Math.cos(f.head) > 0) f.head = Math.PI - f.head;
+      if (f.x < 0.06 && Math.cos(f.head) < 0) f.head = Math.PI - f.head;
+      // Shocks: the nervous ones flee, harder the closer they were.
+      for (const s of shocks) {
+        const dx = f.x - s.x, dy = f.y - s.y, d = Math.hypot(dx, dy) + 1e-3;
+        const front = Math.abs(d - s.r);
+        if (front < 0.03 && !s.hit.has(i) && d < 0.25 + nv * 0.35) {
+          s.hit.add(i);
+          const push = (0.9 + nv * 1.8) * (1 - d / (0.25 + nv * 0.35) * 0.6);
+          f.vx += dx / d * push; f.vy += dy / d * push;
+          f.fear = 1;
+          // Startled clocks are knocked out of step.
+          f.phase = rnd();
+          startles++;
         }
-        return h >>> 0 || 1;
+      }
+      f.vx = (f.vx + ax * DT * 6) * Math.pow(0.2, DT);
+      f.vy = (f.vy + ay * DT * 6) * Math.pow(0.2, DT);
+      f.x += f.vx * DT; f.y += f.vy * DT;
+      f.glow *= Math.pow(0.0009, DT);
+      f.fear *= Math.pow(0.25, DT);
+    }
+    for (const s of shocks) s.r += DT * 0.9;
+    shocks = shocks.filter(s => s.r < 1.2);
+
+    // Leaves: inertia, drag toward the air speed, torque from gusts, a little gravity.
+    for (const L of leaves) {
+      const [wx, wy] = wind(L.x, L.y, t);
+      L.vx += (wx * 1.25 - L.vx) * DT * 1.4;
+      L.vy += (wy * 1.2 - L.vy) * DT * 1.4 + DT * 0.012 * Math.cos(L.a * 2);
+      L.w += ((wx - L.vx) * 18 + Math.sin(L.a * 3 + t) * 0.6 - L.w * 0.8) * DT;
+      L.a += L.w * DT;
+      L.x += L.vx * DT; L.y += L.vy * DT;
+      if (L.x > A + 0.08) { L.x = -0.08; L.y = rnd.range(0.1, 0.55); }
+      if (L.x < -0.1) L.x = A + 0.05;
+      if (L.y > 0.9) L.vy -= DT * 0.3;
+      if (L.y < 0.04) L.vy += DT * 0.3;
+    }
+    // Pollen: weightless, it shows the wind itself.
+    for (const m of motes) {
+      const [wx, wy] = wind(m.x, m.y, t);
+      m.px = m.x; m.py = m.y;
+      m.x += wx * DT * 1.6; m.y += wy * DT * 1.6;
+      m.life -= DT * 0.12;
+      if (m.life <= 0 || m.x > A + 0.02) { m.x = rnd() * A * 0.3 - 0.02; m.y = rnd(); m.px = m.x; m.py = m.y; m.life = 1; }
+    }
+  }
+
+  function measure() {
+    // Kuramoto order parameter: 1 when every clock reads the same, near 0 when scattered.
+    let sx = 0, sy = 0;
+    for (const f of flies) { sx += Math.cos(f.phase * TAU); sy += Math.sin(f.phase * TAU); }
+    order = Math.hypot(sx, sy) / Math.max(1, flies.length);
+    const cut = t - 6;
+    while (flashes.length && flashes[0][0] < cut) flashes.shift();
+    rate = flashes.length / Math.min(6, Math.max(t, 0.5));
+    syncHistory.push([t, order]);
+    while (syncHistory.length && syncHistory[0][0] < t - 30) syncHistory.shift();
+    windNow = Math.hypot(...wind(A * 0.5, 0.6, t));
+  }
+
+  // ---------------------------------------------------------------------------
+  // Drawing
+  // ---------------------------------------------------------------------------
+  function draw() {
+    const W = lab.w, H = lab.h, dpr = lab.dpr;
+    if (!backdrop.width) paintBackdrop();
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.drawImage(backdrop, 0, 0, W, H);
+    const S = H; // pixels per world unit
+    const meadowLight = clamp(rate / Math.max(1, flies.length) * order, 0, 1);
+
+    // Pollen streaks.
+    c.strokeStyle = 'rgba(214,232,190,.13)';
+    c.lineWidth = 1;
+    c.beginPath();
+    for (const m of motes) {
+      const dx = (m.x - m.px) * S * 3.5, dy = (m.y - m.py) * S * 3.5;
+      c.moveTo(m.x * S, m.y * S); c.lineTo(m.x * S - dx, m.y * S - dy);
+    }
+    c.stroke();
+
+    // Grass, back half: it sways with the wind at its own base.
+    drawGrass(0, 0.55, S, W, H);
+
+    // Leaves.
+    for (const L of leaves) {
+      const x = L.x * S, y = L.y * S, s = L.s * S;
+      c.save();
+      c.translate(x, y); c.rotate(L.a);
+      c.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(L.a * 1.7 + L.tone * 5)));
+      c.fillStyle = L.tone > 0.5 ? 'rgba(120,150,70,.85)' : 'rgba(150,140,80,.8)';
+      c.beginPath();
+      c.moveTo(-s, 0); c.quadraticCurveTo(0, -s * 0.55, s, 0); c.quadraticCurveTo(0, s * 0.55, -s, 0);
+      c.fill();
+      c.strokeStyle = 'rgba(20,28,14,.6)';
+      c.beginPath(); c.moveTo(-s, 0); c.lineTo(s * 1.15, 0); c.stroke();
+      c.restore();
     }
 
-    function makeRng(seedText) {
-        let a = hashSeed(seedText);
-        return function () {
-            a += 0x6D2B79F5;
-            let t = a;
-            t = Math.imul(t ^ (t >>> 15), t | 1);
-            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
+    // Fireflies: a dim body always, the flash as additive light.
+    c.globalCompositeOperation = 'lighter';
+    for (const f of flies) {
+      const x = f.x * S, y = f.y * S;
+      const g = f.glow;
+      if (g > 0.02) {
+        const r = (10 + 34 * g) * f.size;
+        c.globalAlpha = Math.min(1, g * 1.15);
+        c.drawImage(glow, x - r, y - r, r * 2, r * 2);
+      }
+      c.globalAlpha = 0.5 + 0.5 * g;
+      c.fillStyle = f.fear > 0.4 ? '#9cd3be' : '#d2f768';
+      c.fillRect(x - 1, y - 1, 2, 2);
     }
-
-    function hash3(ix, iy, iz, salt) {
-        let h = seedHash ^ Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^
-            Math.imul(iz, 2246822519) ^ Math.imul(salt, 3266489917);
-        h = Math.imul(h ^ (h >>> 13), 1274126177);
-        return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+    c.globalAlpha = 1;
+    // When the meadow flashes as one, the grass catches it.
+    if (meadowLight > 0.02) {
+      const lg = c.createLinearGradient(0, H * 0.5, 0, H);
+      lg.addColorStop(0, 'rgba(210,247,104,0)');
+      lg.addColorStop(1, 'rgba(210,247,104,' + (meadowLight * 0.06) + ')');
+      c.fillStyle = lg; c.fillRect(0, H * 0.5, W, H * 0.5);
     }
+    c.globalCompositeOperation = 'source-over';
 
-    function noise3(x, y, z, salt) {
-        const ix = Math.floor(x);
-        const iy = Math.floor(y);
-        const iz = Math.floor(z);
-        const fx = smooth(x - ix);
-        const fy = smooth(y - iy);
-        const fz = smooth(z - iz);
+    drawGrass(0.55, 1.01, S, W, H);
 
-        function n(dx, dy, dz) {
-            return hash3(ix + dx, iy + dy, iz + dz, salt);
-        }
-
-        const x00 = lerp(n(0, 0, 0), n(1, 0, 0), fx);
-        const x10 = lerp(n(0, 1, 0), n(1, 1, 0), fx);
-        const x01 = lerp(n(0, 0, 1), n(1, 0, 1), fx);
-        const x11 = lerp(n(0, 1, 1), n(1, 1, 1), fx);
-        const y0 = lerp(x00, x10, fy);
-        const y1 = lerp(x01, x11, fy);
-        return lerp(y0, y1, fz);
+    // Shock rings.
+    for (const s of shocks) {
+      c.strokeStyle = 'rgba(156,211,190,' + Math.max(0, 0.6 - s.r * 0.6) + ')';
+      c.lineWidth = 1.5;
+      c.beginPath(); c.arc(s.x * S, s.y * S, s.r * S, 0, TAU); c.stroke();
     }
+    c.lineWidth = 1;
 
-    function fbm(x, y, z, salt, octaves) {
-        let total = 0;
-        let amp = 0.5;
-        let scale = 1;
-        let norm = 0;
-        for (let i = 0; i < octaves; i++) {
-            total += noise3(x * scale, y * scale, z * scale, salt + i * 19) * amp;
-            norm += amp;
-            amp *= 0.5;
-            scale *= 2;
-        }
-        return total / Math.max(0.0001, norm);
+    if (W >= 560) drawRaster(W, H);
+  }
+
+  function drawGrass(d0, d1, S, W, H) {
+    for (const b of blades) {
+      if (b.depth < d0 || b.depth >= d1) continue;
+      const base = H * (0.9 + b.depth * 0.12);
+      const x = b.x * S;
+      const [wx] = wind(b.x, 0.9, t);
+      const bend = (b.lean + wx * 3.2 / b.stiff) * b.h * S;
+      const hgt = b.h * S * (0.8 + b.depth * 0.4);
+      const shade = 0.25 + b.depth * 0.5;
+      c.strokeStyle = 'rgba(' + Math.round(40 + 60 * shade) + ',' + Math.round(60 + 90 * shade) + ',' + Math.round(34 + 30 * shade) + ',' + (0.55 + b.depth * 0.45) + ')';
+      c.lineWidth = 1 + b.depth * 1.4;
+      c.beginPath();
+      c.moveTo(x, base);
+      c.quadraticCurveTo(x + bend * 0.25, base - hgt * 0.6, x + bend, base - hgt + Math.abs(bend) * 0.25);
+      c.stroke();
+      if (b.flower) {
+        c.fillStyle = 'rgba(226,214,150,.75)';
+        c.beginPath(); c.arc(x + bend, base - hgt + Math.abs(bend) * 0.25, 2.2, 0, TAU); c.fill();
+      }
     }
+    c.lineWidth = 1;
+  }
 
-    function bugNerves() {
-        return clamp(num(ui.nerves, 72), 10, 95) / 100;
+  // The raster: each row a firefly (ordered by its clock), each dot a flash.
+  // Synchrony shows up as vertical stripes.
+  function drawRaster(W, H) {
+    const iw = Math.min(280, W * 0.32), ih = 128, x0 = W - iw - 16, y0 = 16 + 24;
+    c.fillStyle = 'rgba(8,10,7,.78)';
+    c.fillRect(x0, y0, iw, ih);
+    c.strokeStyle = 'rgba(61,70,54,.9)';
+    c.strokeRect(x0 + 0.5, y0 + 0.5, iw - 1, ih - 1);
+    ink.label(c, 'Flash raster · last 6 s', x0 + 10, y0 + 16, { size: 9, color: ink.ink4 });
+    ink.label(c, 'r ' + order.toFixed(2), x0 + iw - 10, y0 + 16, { size: 9, color: ink.lime, align: 'right', raw: true });
+    const gx = x0 + 10, gy = y0 + 26, gw = iw - 20, gh = ih - 58;
+    const n = Math.max(1, flies.length);
+    c.fillStyle = ink.lime;
+    for (const [ft, i] of flashes) {
+      const px = gx + (1 - (t - ft) / 6) * gw;
+      c.fillRect(px, gy + (i / n) * gh, 1.5, Math.max(1, gh / n));
     }
-
-    function breezeChaos() {
-        return clamp(num(ui.chaos, 58), 5, 95) / 100;
-    }
-
-    function randomRange(lo, hi) {
-        return lerp(lo, hi, rng());
-    }
-
-    function buildWorld() {
-        nectar = [];
-        motes = [];
-        stems = [];
-
-        const count = 5;
-        for (let i = 0; i < count; i++) {
-            nectar.push({
-                x: randomRange(0.15, 0.88),
-                y: randomRange(0.18, 0.82),
-                pulse: randomRange(0, Math.PI * 2),
-                radius: randomRange(13, 24),
-                hue: rng() < 0.5 ? 'cyan' : 'amber'
-            });
-        }
-
-        for (let i = 0; i < 150; i++) {
-            motes.push({
-                x: rng(),
-                y: rng(),
-                size: randomRange(0.6, 2.2),
-                phase: randomRange(0, Math.PI * 2),
-                depth: randomRange(0.35, 1)
-            });
-        }
-
-        for (let i = 0; i < 30; i++) {
-            stems.push({
-                x: rng(),
-                height: randomRange(0.12, 0.38),
-                bend: randomRange(-0.24, 0.24),
-                phase: randomRange(0, Math.PI * 2),
-                bloom: rng() < 0.34
-            });
-        }
-    }
-
-    function resetActors() {
-        // A world can be seeded before its frame has a size (a closed panel, or
-        // the first pass on load). The actors are then placed in a 1 by 1 frame and
-        // scaled into the real one by resize(), so the seed's draws are spent once
-        // and a fresh link starts exactly where Reset does.
-        const w = W >= 2 ? W : 1;
-        const h = H >= 2 ? H : 1;
-        bug = {
-            x: w * randomRange(0.24, 0.76),
-            y: h * randomRange(0.24, 0.58),
-            vx: randomRange(-34, 34),
-            vy: randomRange(-28, 28),
-            heading: randomRange(-Math.PI, Math.PI),
-            wing: randomRange(0, Math.PI * 2),
-            target: Math.floor(rng() * Math.max(1, nectar.length)),
-            dartTimer: 0,
-            dartAngle: 0,
-            startleTimer: 0,
-            state: 'Hunting',
-            trail: []
-        };
-
-        leaf = {
-            x: w * randomRange(0.18, 0.82),
-            y: h * randomRange(0.12, 0.36),
-            vx: randomRange(-18, 18),
-            vy: randomRange(8, 28),
-            angle: randomRange(-Math.PI, Math.PI),
-            av: randomRange(-0.7, 0.7),
-            wobble: randomRange(0, Math.PI * 2),
-            trail: []
-        };
-        actorW = w;
-        actorH = h;
-    }
-
-    // Carry the same bug and leaf, trails and all, into a frame of a new size.
-    function rescaleActors(sx, sy) {
-        for (const actor of [bug, leaf]) {
-            if (!actor) continue;
-            actor.x *= sx;
-            actor.y *= sy;
-            for (const point of actor.trail) {
-                point.x *= sx;
-                point.y *= sy;
-            }
-        }
-        if (disturbance) {
-            disturbance.x *= sx;
-            disturbance.y *= sy;
-        }
-        actorW = W;
-        actorH = H;
-    }
-
-    function reset() {
-        calmed = false;     // a new world is the visitor's doing, so nothing restarts it for them
-        rng = makeRng(ui.seed && ui.seed.value);
-        seedHash = hashSeed(ui.seed && ui.seed.value);
-        time = 0;
-        lastTime = 0;
-        startleCount = 0;
-        windPower = 0;
-        disturbance = null;
-        buildWorld();
-        resetActors();
-        updateReadouts();
-        render();
-        if (running && visible) startLoop();
-    }
-
-    function resize() {
-        const r = frame.getBoundingClientRect();
-        // A closed panel measures as nothing. Keep the canvas and everything in it
-        // as they are, so the same bug and leaf are waiting when the panel reopens.
-        if (r.width < 2 || r.height < 2) return;
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        W = Math.round(r.width);
-        H = Math.round(r.height);
-        canvas.width = Math.round(W * dpr);
-        canvas.height = Math.round(H * dpr);
-        canvas.style.width = W + 'px';
-        canvas.style.height = H + 'px';
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        // Only a Reset starts over. A resize moves the actors with the frame.
-        if (actorW && actorH) rescaleActors(W / actorW, H / actorH);
-        else resetActors();
-        render();
-    }
-
-    function windAt(x, y, t) {
-        const chaos = breezeChaos();
-        const nx = x / Math.max(1, W);
-        const ny = y / Math.max(1, H);
-        const z = t * (0.035 + chaos * 0.055);
-        const e = 0.035;
-
-        const up = fbm(nx * 2.4, (ny + e) * 2.4, z, 31, 4);
-        const down = fbm(nx * 2.4, (ny - e) * 2.4, z, 31, 4);
-        const right = fbm((nx + e) * 2.4, ny * 2.4, z, 31, 4);
-        const left = fbm((nx - e) * 2.4, ny * 2.4, z, 31, 4);
-
-        const curlX = (up - down) / (e * 2);
-        const curlY = -(right - left) / (e * 2);
-        const angleNoise = fbm(nx * 1.25 + 9, ny * 1.25 - 4, z * 0.7, 71, 3);
-        const globalGust = 0.55 + fbm(t * 0.09, 4.7, 1.3, 89, 3);
-        const gustPulse = Math.pow(fbm(t * 0.18, 8.1, 2.9, 107, 2), 3);
-        const base = 24 + chaos * 84 + gustPulse * 46;
-
-        return {
-            x: (0.42 + (angleNoise - 0.5) * 0.68 + curlX * 0.18) * base * globalGust,
-            y: (-0.08 + (fbm(nx * 1.8, ny * 1.8, z + 5, 47, 3) - 0.5) * 0.72 + curlY * 0.14) * base,
-            gust: globalGust + gustPulse
-        };
-    }
-
-    function chooseNewTarget() {
-        if (!nectar.length) return;
-        let next = Math.floor(rng() * nectar.length);
-        if (next === bug.target) next = (next + 1) % nectar.length;
-        bug.target = next;
-    }
-
-    function pushTrail(trail, x, y, limit) {
-        trail.push({ x, y, age: 0 });
-        if (trail.length > limit) trail.splice(0, trail.length - limit);
-    }
-
-    function ageTrail(trail, dt) {
-        for (const p of trail) p.age += dt;
-        while (trail.length && trail[0].age > 2.4) trail.shift();
-    }
-
-    function edgeForce(x, y, margin) {
-        let fx = 0, fy = 0;
-        if (x < margin) fx += (margin - x) / margin;
-        if (x > W - margin) fx -= (x - (W - margin)) / margin;
-        if (y < margin) fy += (margin - y) / margin;
-        if (y > H - margin) fy -= (y - (H - margin)) / margin;
-        return { x: fx, y: fy };
-    }
-
-    function disturbAt(x, y) {
-        calmed = false;
-        disturbance = { x, y, age: 0, life: 1.4 };
-        bug.startleTimer = 0.96 + rng() * 0.5;
-        bug.dartTimer = 0.28;
-        bug.dartAngle = Math.atan2(bug.y - y, bug.x - x) + randomRange(-0.45, 0.45);
-        leaf.av += randomRange(-4.2, 4.2);
-        leaf.vx += (leaf.x - x) * 0.38;
-        leaf.vy += (leaf.y - y) * 0.12 - 28;
-        startleCount++;
-        bug.state = 'Startled';
-        render();
-        updateReadouts();
-    }
-
-    function disturbRandom() {
-        const x = bug ? bug.x + randomRange(-60, 60) : W * 0.5;
-        const y = bug ? bug.y + randomRange(-60, 60) : H * 0.45;
-        disturbAt(clamp(x, 0, W), clamp(y, 0, H));
-    }
-
-    function updateBug(dt) {
-        const nerves = bugNerves();
-        const wind = windAt(bug.x, bug.y, time);
-        const target = nectar[bug.target % Math.max(1, nectar.length)];
-        const tx = target ? target.x * W : W * 0.5;
-        const ty = target ? target.y * H : H * 0.5;
-        const dx = tx - bug.x;
-        const dy = ty - bug.y;
-        const dist = Math.max(1, Math.hypot(dx, dy));
-
-        if (dist < 34 + target.radius || rng() < dt * 0.07) chooseNewTarget();
-
-        if (bug.dartTimer <= 0 && rng() < dt * (0.22 + nerves * 0.92)) {
-            bug.dartTimer = randomRange(0.12, 0.26);
-            bug.dartAngle = randomRange(-Math.PI, Math.PI);
-        }
-
-        const wanderAngle = (fbm(time * 0.55, bug.x * 0.006, bug.y * 0.006, 131, 3) - 0.5) * Math.PI * 4;
-        const jitterAngle = randomRange(-Math.PI, Math.PI);
-        let ax = Math.cos(wanderAngle) * (28 + nerves * 56) + Math.cos(jitterAngle) * nerves * 90;
-        let ay = Math.sin(wanderAngle) * (28 + nerves * 56) + Math.sin(jitterAngle) * nerves * 90;
-
-        ax += (dx / dist) * (34 + (1 - nerves) * 46);
-        ay += (dy / dist) * (34 + (1 - nerves) * 46);
-        ax += wind.x * 0.16;
-        ay += wind.y * 0.1;
-
-        const edge = edgeForce(bug.x, bug.y, Math.min(W, H) * 0.16);
-        ax += edge.x * 230;
-        ay += edge.y * 230;
-
-        if (bug.dartTimer > 0) {
-            ax += Math.cos(bug.dartAngle) * (390 + nerves * 280);
-            ay += Math.sin(bug.dartAngle) * (390 + nerves * 280);
-            bug.dartTimer -= dt;
-        }
-
-        if (bug.startleTimer > 0) {
-            ax += Math.cos(bug.dartAngle) * 520;
-            ay += Math.sin(bug.dartAngle) * 520;
-            bug.startleTimer -= dt;
-        }
-
-        bug.vx = (bug.vx + ax * dt) * (0.82 + nerves * 0.08);
-        bug.vy = (bug.vy + ay * dt) * (0.82 + nerves * 0.08);
-
-        const maxSpeed = 96 + nerves * 168;
-        const speed = Math.hypot(bug.vx, bug.vy);
-        if (speed > maxSpeed) {
-            bug.vx = bug.vx / speed * maxSpeed;
-            bug.vy = bug.vy / speed * maxSpeed;
-        }
-
-        bug.x += bug.vx * dt;
-        bug.y += bug.vy * dt;
-        bug.x = clamp(bug.x, 18, W - 18);
-        bug.y = clamp(bug.y, 18, H - 18);
-        bug.heading = Math.atan2(bug.vy, bug.vx);
-        bug.wing += dt * (28 + nerves * 42);
-
-        if (bug.startleTimer > 0) bug.state = 'Startled';
-        else if (bug.dartTimer > 0) bug.state = 'Darting';
-        else if (speed < 44) bug.state = 'Hovering';
-        else bug.state = dist < 90 ? 'Tasting' : 'Hunting';
-
-        ageTrail(bug.trail, dt);
-        pushTrail(bug.trail, bug.x, bug.y, 95);
-    }
-
-    function updateLeaf(dt) {
-        const chaos = breezeChaos();
-        const wind = windAt(leaf.x, leaf.y, time);
-        const lag = 0.42 + chaos * 0.52;
-        const lift = Math.max(0, wind.gust - 1.25) * (18 + chaos * 36);
-
-        leaf.vx += (wind.x - leaf.vx) * lag * dt;
-        leaf.vy += (wind.y * 0.52 - leaf.vy) * lag * dt;
-        leaf.vy += (16 - lift) * dt;
-        leaf.vx += (fbm(time * 1.7, leaf.x * 0.004, leaf.y * 0.004, 151, 3) - 0.5) * chaos * 56 * dt;
-        leaf.vy += (fbm(time * 1.4, leaf.y * 0.005, leaf.x * 0.005, 167, 3) - 0.5) * chaos * 42 * dt;
-
-        const speed = Math.hypot(leaf.vx, leaf.vy);
-        if (speed > 128) {
-            leaf.vx = leaf.vx / speed * 128;
-            leaf.vy = leaf.vy / speed * 128;
-        }
-
-        const faceX = Math.cos(leaf.angle);
-        const faceY = Math.sin(leaf.angle);
-        const cross = faceX * wind.y - faceY * wind.x;
-        leaf.av += cross * 0.0009 * (0.7 + chaos) + (fbm(time * 2.1, leaf.x * 0.01, leaf.y * 0.01, 181, 2) - 0.5) * chaos * 2.2 * dt;
-        leaf.av *= 0.988;
-        leaf.angle += leaf.av * dt + Math.sin(time * 2.4 + leaf.wobble) * 0.004;
-        leaf.x += leaf.vx * dt;
-        leaf.y += leaf.vy * dt;
-
-        const margin = 54;
-        if (leaf.x < -margin) leaf.x = W + margin;
-        if (leaf.x > W + margin) leaf.x = -margin;
-        if (leaf.y > H + margin) {
-            leaf.y = -margin;
-            leaf.x = randomRange(W * 0.08, W * 0.72);
-            leaf.vx = randomRange(-10, 28);
-            leaf.vy = randomRange(8, 26);
-            leaf.trail = [];
-        }
-        if (leaf.y < -margin * 1.8) leaf.y = -margin;
-
-        ageTrail(leaf.trail, dt);
-        pushTrail(leaf.trail, leaf.x, leaf.y, 85);
-        windPower = lerp(windPower, Math.hypot(wind.x, wind.y) / 100, 0.06);
-    }
-
-    function update(dt) {
-        time += dt;
-        if (disturbance) {
-            disturbance.age += dt;
-            if (disturbance.age >= disturbance.life) disturbance = null;
-        }
-        updateBug(dt);
-        updateLeaf(dt);
-    }
-
-    function drawBackground() {
-        ctx.globalCompositeOperation = 'source-over';
-        const bg = ctx.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, '#0c0f0b');
-        bg.addColorStop(0.48, '#0d130d');
-        bg.addColorStop(1, '#090b08');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, W, H);
-
-        const glow = ctx.createRadialGradient(W * 0.32, H * 0.3, 0, W * 0.32, H * 0.3, Math.max(W, H) * 0.62);
-        glow.addColorStop(0, 'rgba(183,223,94,0.16)');
-        glow.addColorStop(0.32, 'rgba(156,211,190,0.055)');
-        glow.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, W, H);
-
-        const amber = ctx.createRadialGradient(W * 0.82, H * 0.74, 0, W * 0.82, H * 0.74, Math.max(W, H) * 0.48);
-        amber.addColorStop(0, 'rgba(226,214,150,0.11)');
-        amber.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = amber;
-        ctx.fillRect(0, 0, W, H);
-    }
-
-    function drawWindLines() {
-        const chaos = breezeChaos();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.lineCap = 'round';
-        ctx.lineWidth = 1;
-        for (let i = 0; i < 52; i++) {
-            const gx = ((i * 97) % 53) / 53;
-            const gy = ((i * 43) % 47) / 47;
-            const drift = time * (0.035 + chaos * 0.055);
-            const x = ((gx + drift * (0.25 + chaos * 0.4)) % 1) * W;
-            const y = ((gy + Math.sin(time * 0.23 + i) * 0.016 + 1) % 1) * H;
-            const w = windAt(x, y, time);
-            const mag = Math.hypot(w.x, w.y);
-            if (mag < 0.0001) continue;
-            const len = clamp(mag * 0.13, 10, 34);
-            const ax = w.x / mag;
-            const ay = w.y / mag;
-            ctx.strokeStyle = 'rgba(183,223,94,' + (0.035 + chaos * 0.045).toFixed(3) + ')';
-            ctx.beginPath();
-            ctx.moveTo(x - ax * len * 0.5, y - ay * len * 0.5);
-            ctx.lineTo(x + ax * len * 0.5, y + ay * len * 0.5);
-            ctx.stroke();
-        }
-    }
-
-    function drawMotes() {
-        ctx.globalCompositeOperation = 'lighter';
-        for (const m of motes) {
-            const x = ((m.x + time * 0.012 * m.depth + Math.sin(time * 0.8 + m.phase) * 0.004) % 1) * W;
-            const y = ((m.y + Math.sin(time * 0.47 + m.phase) * 0.014 + 1) % 1) * H;
-            const alpha = (0.08 + 0.18 * m.depth) * (0.55 + 0.45 * Math.sin(time * 1.6 + m.phase));
-            ctx.fillStyle = 'rgba(241,242,233,' + Math.max(0, alpha).toFixed(3) + ')';
-            ctx.fillRect(x, y, m.size, m.size);
-        }
-    }
-
-    function drawPlants() {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.lineCap = 'round';
-        for (const s of stems) {
-            const x = s.x * W;
-            const h = s.height * H;
-            const y0 = H + 4;
-            const sway = Math.sin(time * 0.9 + s.phase) * 8 + s.bend * 22;
-            ctx.strokeStyle = 'rgba(60,128,78,0.36)';
-            ctx.lineWidth = 1.2;
-            ctx.beginPath();
-            ctx.moveTo(x, y0);
-            ctx.quadraticCurveTo(x + sway * 0.25, y0 - h * 0.55, x + sway, y0 - h);
-            ctx.stroke();
-            if (s.bloom) {
-                ctx.globalCompositeOperation = 'lighter';
-                ctx.fillStyle = 'rgba(226,214,150,0.22)';
-                ctx.beginPath();
-                ctx.arc(x + sway, y0 - h, 2.4, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.globalCompositeOperation = 'source-over';
-            }
-        }
-    }
-
-    function drawNectar() {
-        ctx.globalCompositeOperation = 'lighter';
-        for (const n of nectar) {
-            const x = n.x * W;
-            const y = n.y * H;
-            const pulse = 0.62 + 0.38 * Math.sin(time * 2 + n.pulse);
-            const color = n.hue === 'cyan' ? [156, 211, 190] : [226, 214, 150];
-            const g = ctx.createRadialGradient(x, y, 0, x, y, n.radius * (2.4 + pulse));
-            g.addColorStop(0, 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',0.20)');
-            g.addColorStop(1, 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',0)');
-            ctx.fillStyle = g;
-            ctx.fillRect(x - n.radius * 3, y - n.radius * 3, n.radius * 6, n.radius * 6);
-            ctx.fillStyle = 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',0.54)';
-            ctx.beginPath();
-            ctx.arc(x, y, 2.3 + pulse * 1.2, 0, Math.PI * 2);
-            ctx.fill();
-        }
-    }
-
-    function drawTrail(trail, color, width) {
-        if (trail.length < 2) return;
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        for (let i = 1; i < trail.length; i++) {
-            const a = trail[i - 1];
-            const b = trail[i];
-            const alpha = clamp(1 - b.age / 2.4, 0, 1);
-            ctx.strokeStyle = 'rgba(' + color[0] + ',' + color[1] + ',' + color[2] + ',' + (alpha * 0.28).toFixed(3) + ')';
-            ctx.lineWidth = width * (0.3 + alpha);
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
-            ctx.stroke();
-        }
-    }
-
-    function drawLeaf() {
-        drawTrail(leaf.trail, [226, 214, 150], 2.2);
-
-        ctx.save();
-        ctx.translate(leaf.x, leaf.y);
-        ctx.rotate(leaf.angle);
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.shadowColor = 'rgba(226,214,150,0.28)';
-        ctx.shadowBlur = 14;
-
-        const body = ctx.createLinearGradient(-18, -24, 18, 28);
-        body.addColorStop(0, '#f5c46e');
-        body.addColorStop(0.46, '#a3b94f');
-        body.addColorStop(1, '#466b38');
-        ctx.fillStyle = body;
-        ctx.strokeStyle = 'rgba(255,230,168,0.58)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(0, -25);
-        ctx.bezierCurveTo(18, -15, 23, 8, 0, 28);
-        ctx.bezierCurveTo(-20, 7, -17, -16, 0, -25);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(50,70,28,0.62)';
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(0, -22);
-        ctx.lineTo(0, 24);
-        ctx.stroke();
-
-        ctx.strokeStyle = 'rgba(255,238,184,0.32)';
-        for (let i = -3; i <= 3; i++) {
-            if (i === 0) continue;
-            const y = i * 6;
-            ctx.beginPath();
-            ctx.moveTo(0, y);
-            ctx.lineTo(i > 0 ? 11 : -11, y + i * 2.2);
-            ctx.stroke();
-        }
-        ctx.restore();
-    }
-
-    function drawBug() {
-        drawTrail(bug.trail, [210, 247, 104], 2);
-
-        const speed = Math.hypot(bug.vx, bug.vy);
-        const angle = Number.isFinite(bug.heading) ? bug.heading : 0;
-        const flap = Math.sin(bug.wing);
-
-        ctx.save();
-        ctx.translate(bug.x, bug.y);
-        ctx.rotate(angle);
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.shadowColor = 'rgba(210,247,104,0.55)';
-        ctx.shadowBlur = 16;
-
-        ctx.fillStyle = 'rgba(156,211,190,0.18)';
-        ctx.beginPath();
-        ctx.ellipse(-2, -8, 13 + flap * 2, 5, -0.55, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.ellipse(-2, 8, 13 - flap * 2, 5, 0.55, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = 'rgba(210,247,104,0.92)';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 7.5, 4.7, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = 'rgba(241,242,233,0.95)';
-        ctx.beginPath();
-        ctx.arc(6, -2, 1.5, 0, Math.PI * 2);
-        ctx.arc(6, 2, 1.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.shadowBlur = 0;
-        ctx.strokeStyle = 'rgba(241,242,233,0.5)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(6, -2);
-        ctx.quadraticCurveTo(12 + speed * 0.025, -8, 17, -5);
-        ctx.moveTo(6, 2);
-        ctx.quadraticCurveTo(12 + speed * 0.025, 8, 17, 5);
-        ctx.stroke();
-        ctx.restore();
-    }
-
-    function drawDisturbance() {
-        if (!disturbance) return;
-        const t = disturbance.age / disturbance.life;
-        const radius = lerp(10, 150, t);
-        const alpha = 1 - t;
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.strokeStyle = 'rgba(156,211,190,' + (alpha * 0.35).toFixed(3) + ')';
-        ctx.lineWidth = 1 + alpha * 2;
-        ctx.beginPath();
-        ctx.arc(disturbance.x, disturbance.y, radius, 0, Math.PI * 2);
-        ctx.stroke();
-    }
-
-    function drawVignette() {
-        ctx.globalCompositeOperation = 'source-over';
-        const g = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.24, W * 0.5, H * 0.5, Math.max(W, H) * 0.74);
-        g.addColorStop(0, 'rgba(9,11,8,0)');
-        g.addColorStop(1, 'rgba(9,11,8,0.72)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-    }
-
-    function render() {
-        if (!W || !H || !bug || !leaf) return;
-        drawBackground();
-        drawWindLines();
-        drawPlants();
-        drawNectar();
-        drawMotes();
-        drawDisturbance();
-        drawLeaf();
-        drawBug();
-        drawVignette();
-    }
-
-    // Writes text only where it differs. A readout that has not changed is left alone, so
-    // a live region is never handed the same words twice.
-    function setText(el, text) {
-        if (el && el.textContent !== text) el.textContent = text;
-    }
-
-    function updateReadouts() {
-        // The readouts are a live region only while the lab is idle, when every change
-        // is one the visitor made. While it plays they change on every frame. The state is
-        // set before anything is written.
-        const announce = running ? 'off' : 'polite';
-        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
-
-        setText(ui.nervesValue, String(clamp(num(ui.nerves, 72), 10, 95)));
-        setText(ui.chaosValue, String(clamp(num(ui.chaos, 58), 5, 95)));
-        setText(ui.bugState, bug ? bug.state : 'Hunting');
-        setText(ui.wind, fmt(windPower));
-        setText(ui.leafSpin, leaf ? fmt(Math.abs(leaf.av)) : '0.00');
-        setText(ui.startles, String(startleCount));
-        setText(ui.status, running ? 'Running' : 'Idle');
-        setText(ui.toggle, running ? 'Pause' : 'Start');
-        if (ui.live) ui.live.classList.toggle('is-running', running && visible);
-    }
-
-    function tick(now) {
-        if (!(running && visible)) {
-            rafId = 0;
-            lastTime = 0;
-            updateReadouts();
-            return;
-        }
-        const seconds = now ? now / 1000 : time + 1 / 60;
-        const dt = lastTime ? clamp(seconds - lastTime, 0.001, 0.033) : 1 / 60;
-        lastTime = seconds;
-        update(dt);
-        render();
-        updateReadouts();
-        rafId = requestAnimationFrame(tick);
-    }
-
-    function startLoop() {
-        if (rafId) return;
-        rafId = requestAnimationFrame(tick);
-    }
-
-    function stopLoop() {
-        if (!rafId) return;
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-        lastTime = 0;
-    }
-
-    if (ui.toggle) {
-        ui.toggle.addEventListener('click', () => {
-            running = !running;
-            calmed = false;
-            updateReadouts();
-            if (running && visible) startLoop();
-            else stopLoop();
-        });
-    }
-
-    if (ui.disturb) ui.disturb.addEventListener('click', disturbRandom);
-    if (ui.reset) ui.reset.addEventListener('click', reset);
-
-    if (ui.reroll) {
-        ui.reroll.addEventListener('click', () => {
-            if (ui.seed) ui.seed.value = Date.now().toString(36).slice(-8);
-            reset();
-        });
-    }
-
-    // Any control the visitor uses while reduced motion holds the lab still means
-    // the lab waits for Start afterwards, instead of resuming on its own.
-    const retune = () => { calmed = false; updateReadouts(); };
-    if (ui.nerves) ui.nerves.addEventListener('input', retune);
-    if (ui.chaos) ui.chaos.addEventListener('input', retune);
-
-    if (ui.seed) {
-        ui.seed.addEventListener('change', reset);
-        ui.seed.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                reset();
-            }
-        });
-    }
-
-    canvas.addEventListener('pointerdown', (event) => {
-        const rect = canvas.getBoundingClientRect();
-        disturbAt(event.clientX - rect.left, event.clientY - rect.top);
+    // The order parameter over the last 30 seconds.
+    const sy0 = y0 + ih - 10, sh = 22;
+    c.strokeStyle = ink.line2;
+    c.beginPath(); c.moveTo(gx, sy0 + 0.5); c.lineTo(gx + gw, sy0 + 0.5); c.stroke();
+    c.strokeStyle = ink.mint;
+    c.lineWidth = 1.4;
+    c.beginPath();
+    syncHistory.forEach(([ht, r], k) => {
+      const px = gx + (1 - (t - ht) / 30) * gw, py = sy0 - r * sh;
+      if (k) c.lineTo(px, py); else c.moveTo(px, py);
     });
+    c.stroke();
+    c.lineWidth = 1;
+  }
 
-    // A lab can be out of sight for three unrelated reasons: the browser tab is in
-    // the background, the lab is scrolled away, or its panel is not the open one.
-    // Each is tracked on its own, so one of them coming back never overrides another.
-    function syncVisibility() {
-        visible = projectActive && onScreen && !document.hidden;
-        if (visible && running) startLoop();
-        else stopLoop();
-        updateReadouts();
+  function disturb(x, y) {
+    shocks.push({ x, y, r: 0, hit: new Set() });
+    for (const L of leaves) {
+      const dx = L.x - x, dy = L.y - y, d = Math.hypot(dx, dy) + 0.05;
+      L.vx += dx / d * 0.25 / d * 0.1; L.vy += dy / d * 0.25 / d * 0.1; L.w += (Math.random() - 0.5) * 6;
     }
+  }
 
-    document.addEventListener('visibilitychange', syncVisibility);
+  function readouts() {
+    K.text(ui.swarmValue, String(swarm()));
+    K.text(ui.couplingValue, String(Math.round(coupling() * 100)));
+    K.text(ui.nervesValue, String(Math.round(nerves() * 100)));
+    K.text(ui.chaosValue, String(Math.round(chaos() * 100)));
+    const scared = flies.some(f => f.fear > 0.4);
+    K.text(ui.state, scared ? 'Scattered' : order > 0.9 ? 'In unison' : order > 0.55 ? 'Locking in' : 'Out of step');
+    K.text(ui.sync, Math.round(order * 100) + '%');
+    K.text(ui.wind, windNow.toFixed(2));
+    K.text(ui.rate, rate.toFixed(1) + '/s');
+    K.text(ui.startles, String(startles));
+    // The meadow's period: the mean of the flies' natural ones.
+    let mf = 0;
+    for (const f of flies) mf += 1 / f.freq;
+    K.text(ui.period, (mf / Math.max(1, flies.length)).toFixed(2) + ' s');
+  }
 
-    if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver((entries) => {
-            onScreen = entries[entries.length - 1].isIntersecting;
-            syncVisibility();
-        }, { threshold: 0, rootMargin: '100px' });
-        observer.observe(frame);
-    }
+  const lab = K.create({
+    root, prefix: 'eco', canvas,
+    resize(w, h) { A = w / h; paintBackdrop(); if (!flies.length) reset(); },
+    frame(dt) {
+      acc += dt;
+      let k = 0;
+      while (acc >= DT && k < 12) { step(); acc -= DT; k++; }
+      if (k === 12) acc = 0;
+      measure();
+      draw();
+    },
+    draw() { if (flies.length) draw(); },
+    readouts
+  });
+  if (!lab) return;
 
-    if (projectPanel) {
-        projectPanel.addEventListener('project-panel-change', (event) => {
-            projectActive = !!event.detail.active;
-            if (projectActive) resize();
-            syncVisibility();
-        });
-    }
-
-    // Reduced motion can be switched on while a lab is already playing. Stop it
-    // then, and pick it back up only if the preference is lifted again and the
-    // visitor has not touched the controls in between.
-    if (motionQuery) {
-        const onMotionChange = () => {
-            if (motionQuery.matches) {
-                if (running) {
-                    running = false;
-                    calmed = true;
-                }
-            } else if (calmed) {
-                calmed = false;
-                running = true;
-            }
-            syncVisibility();
-        };
-        if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
-        else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
-    }
-
-    if ('ResizeObserver' in window) {
-        const ro = new ResizeObserver(resize);
-        ro.observe(frame);
-    } else {
-        window.addEventListener('resize', resize);
-    }
-
-    reset();
-    resize();
-    updateReadouts();
-    if (running && visible) startLoop();
+  canvas.classList.add('is-touchable');
+  canvas.addEventListener('pointerdown', e => {
+    const r = canvas.getBoundingClientRect();
+    disturb((e.clientX - r.left) / r.height, (e.clientY - r.top) / r.height);
+    lab.touched();
+    if (!lab.running && !lab.reduced) lab.play();
+  });
+  if (ui.disturb) ui.disturb.addEventListener('click', () => { disturb(A * (0.3 + rnd() * 0.4), 0.45 + rnd() * 0.2); lab.touched(); if (!lab.running && !lab.reduced) lab.play(); else if (!lab.running) { for (let i = 0; i < 120; i++) step(); measure(); draw(); lab.refresh(); } });
+  if (ui.reset) ui.reset.addEventListener('click', reset);
+  if (ui.reroll) ui.reroll.addEventListener('click', () => { ui.seed.value = K.freshSeed(); reset(); });
+  if (ui.swarm) { ui.swarm.addEventListener('input', () => { lab.touched(); lab.refresh(); }); ui.swarm.addEventListener('change', reset); }
+  for (const el of [ui.coupling, ui.nerves, ui.chaos]) if (el) el.addEventListener('input', () => { lab.touched(); lab.refresh(); });
+  if (ui.seed) {
+    ui.seed.addEventListener('change', reset);
+    ui.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reset(); } });
+  }
 })();
