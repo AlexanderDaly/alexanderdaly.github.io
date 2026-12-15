@@ -118,8 +118,10 @@
     function resize() {
       if (!canvas) return;
       const rect = frameEl.getBoundingClientRect();
-      const w = Math.max(1, Math.round(rect.width));
-      const h = Math.max(1, Math.round(rect.height));
+      // A lab in a hidden panel has no size yet; wait until it is shown.
+      if (rect.width < 2 || rect.height < 2) return;
+      const w = Math.round(rect.width);
+      const h = Math.round(rect.height);
       const cap = opts.maxDpr || 2;
       const dpr = Math.min(cap, window.devicePixelRatio || 1);
       if (w === lab.w && h === lab.h && dpr === lab.dpr && canvas.width) return;
@@ -175,7 +177,10 @@
     lab.toggle = () => (lab.running ? lab.pause() : lab.play());
     // A visitor touching a control while reduced motion holds the lab still means the
     // lab should now wait for Start, not spring back if the preference is lifted.
-    lab.touched = () => { calmed = false; };
+    // Changes the lab makes to itself while starting up do not count as the visitor's.
+    let settled = false;
+    setTimeout(() => { settled = true; }, 400);
+    lab.touched = () => { if (settled) calmed = false; };
     lab.resize = resize;
 
     if (ui.toggle) ui.toggle.addEventListener('click', lab.toggle);

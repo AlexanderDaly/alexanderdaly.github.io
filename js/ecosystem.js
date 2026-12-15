@@ -100,7 +100,7 @@
     return [wx, wy];
   }
 
-  function reset() {
+  function reset(initial) {
     rnd = K.rng((ui.seed && ui.seed.value) || 'mote-field');
     seedNoise(rnd);
     const n = swarm();
@@ -132,7 +132,7 @@
     paintBackdrop();
     // With reduced motion the lab shows one still frame, so make it a frame worth seeing.
     if (lab.reduced) { for (let i = 0; i < 1800; i++) step(); measure(); }
-    lab.touched();
+    if (initial !== true) lab.touched();
     lab.draw();
     lab.refresh();
   }
@@ -440,7 +440,7 @@
 
   const lab = K.create({
     root, prefix: 'eco', canvas,
-    resize(w, h) { A = w / h; paintBackdrop(); if (!flies.length) reset(); },
+    resize(w, h) { A = w / h; paintBackdrop(); if (!flies.length) reset(true); },
     frame(dt) {
       acc += dt;
       let k = 0;
@@ -462,12 +462,12 @@
     if (!lab.running && !lab.reduced) lab.play();
   });
   if (ui.disturb) ui.disturb.addEventListener('click', () => { disturb(A * (0.3 + rnd() * 0.4), 0.45 + rnd() * 0.2); lab.touched(); if (!lab.running && !lab.reduced) lab.play(); else if (!lab.running) { for (let i = 0; i < 120; i++) step(); measure(); draw(); lab.refresh(); } });
-  if (ui.reset) ui.reset.addEventListener('click', reset);
+  if (ui.reset) ui.reset.addEventListener('click', () => reset());
   if (ui.reroll) ui.reroll.addEventListener('click', () => { ui.seed.value = K.freshSeed(); reset(); });
-  if (ui.swarm) { ui.swarm.addEventListener('input', () => { lab.touched(); lab.refresh(); }); ui.swarm.addEventListener('change', reset); }
+  if (ui.swarm) { ui.swarm.addEventListener('input', () => { lab.touched(); lab.refresh(); }); ui.swarm.addEventListener('change', () => reset()); }
   for (const el of [ui.coupling, ui.nerves, ui.chaos]) if (el) el.addEventListener('input', () => { lab.touched(); lab.refresh(); });
   if (ui.seed) {
-    ui.seed.addEventListener('change', reset);
+    ui.seed.addEventListener('change', () => reset());
     ui.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reset(); } });
   }
 })();

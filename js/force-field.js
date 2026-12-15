@@ -369,6 +369,8 @@
     home = texture(s, s, gl.RGBA32F, gl.RGBA, gl.FLOAT, made.home);
     side = s; count = n; cur = 0;
     if (!fbs[0] || !fbs[1]) { if (ui.fallback) ui.fallback.hidden = false; }
+    // Reduced motion shows one still frame: let the figure form before it is drawn.
+    if (lab.reduced) { lastTouch = performance.now(); for (let i = 0; i < 420; i++) simulate(1 / 60); }
     // The wordmark is drawn with Inter: once the font has arrived, draw the figure again.
     if (shape === 'mark' && document.fonts && !document.fonts.check('800 100px Inter')) {
       document.fonts.load('800 100px Inter').then(() => { if (radio('ff-shape') === 'mark') build(); }, () => {});
@@ -388,6 +390,7 @@
     clearTrail();
   }
   function clearTrail() {
+    trailFilled = false;
     if (!trailFb) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, trailFb);
     gl.clearColor(0, 0, 0, 1);
@@ -442,18 +445,29 @@
     simTime += dt;
   }
 
+  let trailFilled = false;
   function render() {
     if (!side) return;
     sizeTrail();
     const W = canvas.width, H = canvas.height;
-    // Fade what is already there, then add this frame's particles on top.
+    const keep = 0.35 + 0.6 * Math.pow(num(ui.trails, 60) / 100, 0.6);
+    // While playing: fade what is there and add this frame on top. While paused, the
+    // trail is only shown again, except the first time, when one exposure at the
+    // brightness the trail would have built up stands in for it.
+    const still = !lab.running;
+    if (!still || !trailFilled) deposit(W, H, keep, still);
+    trailFilled = true;
+    composite(W, H);
+  }
+
+  function deposit(W, H, keep, still) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, trailFb);
     gl.viewport(0, 0, W, H);
+    if (still) { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ZERO, gl.SRC_ALPHA);
     gl.useProgram(P.fade.pr);
-    const keep = 0.35 + 0.6 * Math.pow(num(ui.trails, 60) / 100, 0.6);
-    gl.uniform1f(P.fade.u.uKeep, lab.running ? keep : 1);
+    gl.uniform1f(P.fade.u.uKeep, keep);
     gl.bindVertexArray(quad);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
@@ -469,11 +483,13 @@
     const size = Math.max(1.5, 2.6 * lab.dpr * Math.pow(65536 / count, 0.2));
     const cover = count * size * size * 0.35 / (W * H);
     gl.uniform1f(u.uSize, size);
-    gl.uniform1f(u.uGain, 0.42 * (1 - keep) / Math.max(0.05, cover));
+    gl.uniform1f(u.uGain, 0.42 * (still ? 0.85 : 1 - keep) / Math.max(0.05, cover));
     gl.bindVertexArray(empty);
     gl.drawArrays(gl.POINTS, 0, count);
     gl.disable(gl.BLEND);
+  }
 
+  function composite(W, H) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, W, H);
     gl.useProgram(P.show.pr);

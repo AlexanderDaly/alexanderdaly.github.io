@@ -254,7 +254,7 @@
 
     // The field direction, drawn in the corner like a physicist would.
     const B = field();
-    const fx = W - 40, fy = H - 40;
+    const fx = W - 40, fy = W < 650 ? 62 : H - 40;
     c.strokeStyle = 'rgba(166,173,158,.7)';
     c.beginPath(); c.arc(fx, fy, 12, 0, TAU); c.stroke();
     if (Math.abs(B) < 0.02) {
@@ -264,7 +264,7 @@
     } else {
       c.fillStyle = 'rgba(166,173,158,.9)'; c.beginPath(); c.arc(fx, fy, 3, 0, TAU); c.fill();
     }
-    ink.label(c, 'B ' + (B > 0 ? 'into' : B < 0 ? 'out of' : 'off') + (B ? ' screen' : ''), fx - 22, fy + 28, { size: 9, color: ink.ink4, align: 'right' });
+    ink.label(c, 'B ' + (B > 0 ? 'into' : B < 0 ? 'out of' : 'off') + (B ? ' screen' : ''), fx + 14, fy + 28, { size: 9, color: ink.ink4, align: 'right' });
   }
 
   function seedHaze() {
@@ -296,7 +296,7 @@
 
   const lab = K.create({
     root, prefix: 'cc', canvas,
-    resize() { if (!haze.length) { seedHaze(); if (lab.reduced) requestAnimationFrame(still); } },
+    resize() { if (!haze.length) { seedHaze(); if (lab.reduced) still(); } },
     frame(dt) { step(dt); draw(); },
     draw, readouts
   });

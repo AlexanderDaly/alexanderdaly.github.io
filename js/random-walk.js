@@ -121,6 +121,8 @@
       for (let i = 0; i < Math.min(NAMED, n); i++) tails.push({ x: new Int16Array(TAIL), y: new Int16Array(TAIL), len: 1, head: 0 });
       history = [];
       viewE = 10;
+      // Reduced motion shows a still: make it a few hundred steps in.
+      if (lab.reduced) { advance(400); viewE = clamp(Math.ceil(3.3 * Math.sqrt(t) + 6), 10, HALF - 1); }
       lab.touched();
       lab.draw();
       lab.refresh();
@@ -441,6 +443,7 @@
       path = [0, 0];
       mem.cx = 6; mem.cy = 0; mem.s = Math.max(4, Math.min(mem.w, mem.h || 1) / 32);
       mem.clear();
+      if (lab.reduced) { for (let i = 0; i < 300; i++) { advance(1); if (i % 20 === 0) frameView(); } }
       lab.touched();
       lab.draw();
       lab.refresh();
@@ -653,6 +656,7 @@
       last = { dx: 0, dy: 0, nx: 0, ny: 0 };
       mem.cx = 0; mem.cy = 0; mem.s = SCALE();
       mem.clear();
+      if (lab.reduced) { for (let i = 0; i < 160; i++) { advance(1); if (i % 10 === 0) { camX = hx + (lab.w * 0.12) / mem.s; camY = hy; mem.view(camX, camY, mem.s); } } }
       lab.touched();
       lab.draw();
       lab.refresh();

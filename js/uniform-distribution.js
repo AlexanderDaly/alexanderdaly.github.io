@@ -88,6 +88,7 @@
     values = new Float32Array(4096);
     bars = new Float64Array(binCount()); barsFor = binCount(); landed = 0;
     falling = []; sparks = [];
+    if (lab.reduced) sample(3000, false);
     lab.touched();
     lab.draw();
     lab.refresh();
@@ -235,7 +236,7 @@
     ink.label(c, 'density', 8, histTop + 8, { size: 9, color: ink.ink4 });
     for (const v of [0, 0.5, 1]) ink.label(c, String(v), X(v), histBot + 14, { size: 9, color: ink.ink4, align: v === 0 ? 'left' : v === 1 ? 'right' : 'center', spacing: 0 });
     const legX = gx + gw - 8;
-    ink.label(c, k === 1 ? 'flat line: 1' : 'solid: Bates(' + k + ') · dashed: normal', legX, histTop + 8, { size: 9, color: ink.ink3, align: 'right' });
+    if (W >= 560) ink.label(c, k === 1 ? 'flat line: 1' : 'solid: Bates(' + k + ') · dashed: normal', legX, histTop + 8, { size: 9, color: ink.ink3, align: 'right' });
 
     // Falling samples, drawn over the bars they will join.
     c.fillStyle = ink.lime;
