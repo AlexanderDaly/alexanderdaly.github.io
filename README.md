@@ -40,7 +40,8 @@ The source for [alexanderdaly.github.io](https://alexanderdaly.github.io). Plain
 | --- | --- |
 | `index.html` | Home: the WebGL2 strange-attractor hero, the manifesto, work, laboratory and writing |
 | `work.html`, `work/` | Case studies: NeuroFHE Relay & ENER, and Golem Harness, each with a live demo |
-| `projects.html` | The laboratory: five interactive experiments |
+| `projects.html` | The laboratory: five interactive experiments, each with full screen, a settings link and image export |
+| `projects/vector-physics-sandbox/` | The GPU force field on a page of its own, edge to edge |
 | `blog.html`, `posts/` | Writing. Essays carry their own inline simulations |
 | `about.html` | About, Now and the colophon |
 | `404.html` | A lost random walker you can lead home |
@@ -51,6 +52,9 @@ The source for [alexanderdaly.github.io](https://alexanderdaly.github.io). Plain
 | `js/hero-field.js` | The GPU particle hero and its five attractors |
 | `js/console.js` | The console behind the `~` key |
 | `js/work-demos.js`, `js/lost.js`, `js/lab-share.js` | Case-study demos, the 404 walker, lab run links |
+| `js/lab-kit.js` | The labs' shared runtime: canvas sizing, play only while visible, reduced motion, readouts, full screen |
+| `js/random-walk.js`, `js/force-field.js`, `js/ecosystem.js`, `js/uniform-distribution.js`, `js/chamber-lab.js` | The five experiments: walks, the WebGL2 particle field, the firefly meadow, flat to bell, the cloud chamber |
+| `js/cloud-chamber.js` | The ambient chamber behind the Writing page head |
 | `fonts/` | Inter, Instrument Serif and JetBrains Mono, self-hosted under the OFL |
 | `og/` | 1200 by 630 share images, one per page |
 | `feed.xml`, `sitemap.xml`, `robots.txt` | RSS and search plumbing |
@@ -67,7 +71,7 @@ python3 -m http.server 8000
 
 ## The universe seed
 
-Every drawing on the site grows from one phrase, shown in the status bar (for example `quiet-lattice-42`). Reroll it there, or add `?seed=quiet-lattice-42` to any URL to rebuild the same universe. The seeded experiments (the walks, the ecosystem and the sampler) work the same way: "Copy settings link" stores the seed and every slider in the URL, so the link opens the same setup from its first step.
+Every drawing on the site grows from one phrase, shown in the status bar (for example `quiet-lattice-42`). Reroll it there, or add `?seed=quiet-lattice-42` to any URL to rebuild the same universe. The seeded experiments (the walks, the force field, the meadow and the sampler) work the same way: "Copy settings link" stores the seed and every slider in the URL, so the link opens the same setup from its first step.
 
 In code, `FN.rng('some-salt')` returns a random generator tied to the current seed, and `FN.on('seed', fn)` fires when it changes.
 
