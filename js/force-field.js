@@ -175,7 +175,7 @@
   in vec3 vCol; out vec4 o;
   void main(){
     vec2 d = gl_PointCoord - 0.5;
-    float a = smoothstep(0.5, 0.0, length(d));
+    float a = 1.0 - smoothstep(0.0, 0.5, length(d));
     o = vec4(vCol * a * a, 1.0);
   }`;
 
@@ -199,7 +199,7 @@
     c = vec3(1.0) - exp(-c * 1.15);
     vec3 bg = vec3(0.047, 0.055, 0.043);
     vec2 q = vUv - 0.5;
-    float vig = smoothstep(0.95, 0.25, length(q * vec2(1.1, 1.0)));
+    float vig = 1.0 - smoothstep(0.25, 0.95, length(q * vec2(1.1, 1.0)));
     c = bg * (0.65 + 0.35 * vig) + c * (0.85 + 0.15 * vig);
     c += (hash(vUv * uRes + uTime) - 0.5) / 255.0 * 2.0;
     o = vec4(c, 1.0);
@@ -342,7 +342,28 @@
       out[i * 4] = x; out[i * 4 + 1] = y; out[i * 4 + 2] = tag; out[i * 4 + 3] = spin;
       vel[i * 2] = vx; vel[i * 2 + 1] = vy;
     }
+    // A narrow (portrait) frame is less than the figures' width: shrink the figure,
+    // whole, to fit inside the walls. The lattice already spans the frame it is given.
+    const reach = { galaxy: 1.12, ring: 0.8, mark: 1.22 }[shape];
+    const fit = reach ? Math.min(1, hx * 0.9 / reach) : 1;
+    if (fit < 1) {
+      for (let i = 0; i < n; i++) {
+        out[i * 4] *= fit; out[i * 4 + 1] *= fit;
+        vel[i * 2] *= fit; vel[i * 2 + 1] *= fit;
+      }
+    }
     return { home: out, vel };
+  }
+
+  // When the frame changes shape (a phone turned, full screen), the figure is fitted
+  // to it again: only the home positions change, the particles stay where they are.
+  let homeFor = 0;
+  function refitHome() {
+    if (!home || !side) return;
+    homeFor = halfX;
+    const made = makeHome(count, radio('ff-shape', 'galaxy'), (ui.seed && ui.seed.value) || 'field-2026', halfX);
+    gl.bindTexture(gl.TEXTURE_2D, home);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, side, side, gl.RGBA, gl.FLOAT, made.home);
   }
 
   function build() {
@@ -351,6 +372,7 @@
     const seed = (ui.seed && ui.seed.value) || 'field-2026';
     const n = s * s;
     const made = makeHome(n, shape, seed, halfX);
+    homeFor = halfX;
     const init = new Float32Array(n * 4);
     const r = K.rng(seed + '/scatter');
     for (let i = 0; i < n; i++) {
@@ -368,12 +390,14 @@
     fbs = state.map(target);
     home = texture(s, s, gl.RGBA32F, gl.RGBA, gl.FLOAT, made.home);
     side = s; count = n; cur = 0;
+    // A reset starts the same experiment again: the clock drives the wind and the turning figures.
+    simTime = 0; burst = 0;
     if (!fbs[0] || !fbs[1]) { if (ui.fallback) ui.fallback.hidden = false; }
     // Reduced motion shows one still frame: let the figure form before it is drawn.
     if (lab.reduced) { lastTouch = performance.now(); for (let i = 0; i < 420; i++) simulate(1 / 60); }
     // The wordmark is drawn with Inter: once the font has arrived, draw the figure again.
     if (shape === 'mark' && document.fonts && !document.fonts.check('800 100px Inter')) {
-      document.fonts.load('800 100px Inter').then(() => { if (radio('ff-shape') === 'mark') build(); }, () => {});
+      document.fonts.load('800 100px Inter').then(() => { if (radio('ff-shape') === 'mark') { build(); lab.draw(); } }, () => {});
     }
     clearTrail();
     lab.refresh();
@@ -547,6 +571,7 @@
     resize(w, h) {
       halfX = w / h;
       if (!side) build();
+      else if (Math.abs(halfX - homeFor) > 0.05) refitHome();
     },
     frame(dt) {
       const sub = dt > 0.03 ? 2 : 1;
@@ -575,13 +600,15 @@
 
   if (ui.burst) ui.burst.addEventListener('click', () => { burst = 2.6; burstAt = [0, 0]; lab.touched(); if (!lab.running && !lab.reduced) lab.play(); });
   if (ui.reset) ui.reset.addEventListener('click', () => { lab.touched(); build(); lab.draw(); });
-  if (ui.reroll) ui.reroll.addEventListener('click', () => { ui.seed.value = K.freshSeed(); build(); lab.draw(); });
+  // Every rebuild the visitor asks for counts as their action (startup builds do not).
+  const rebuild = () => { lab.touched(); build(); lab.draw(); };
+  if (ui.reroll) ui.reroll.addEventListener('click', () => { ui.seed.value = K.freshSeed(); rebuild(); });
   if (ui.seed) {
-    ui.seed.addEventListener('change', () => { build(); lab.draw(); });
-    ui.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); build(); lab.draw(); } });
+    ui.seed.addEventListener('change', rebuild);
+    ui.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); rebuild(); } });
   }
-  if (ui.count) { ui.count.addEventListener('input', () => lab.refresh()); ui.count.addEventListener('change', () => { build(); lab.draw(); }); }
-  root.querySelectorAll('input[name="ff-shape"]').forEach(el => el.addEventListener('change', () => { build(); lab.draw(); }));
+  if (ui.count) { ui.count.addEventListener('input', () => { lab.touched(); lab.refresh(); }); ui.count.addEventListener('change', rebuild); }
+  root.querySelectorAll('input[name="ff-shape"]').forEach(el => el.addEventListener('change', rebuild));
   root.querySelectorAll('input[type="range"], input[name="ff-tool"], #ff-gravity').forEach(el => el.addEventListener('input', () => { lab.touched(); lab.refresh(); }));
 
   // The context can be lost (a driver reset, a background tab on mobile). Rebuild on restore.

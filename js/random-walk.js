@@ -102,6 +102,8 @@
     const NAMED = 6, TAIL = 900;
 
     let n = 0, xs, ys, home, rand, t = 0, visited = 0, homeCount = 0;
+    // Random bits left over from the last call, so Step and playback use one sequence.
+    let word = 0, left = 0;
     let tails = [];
     let history = [];
     let viewE = 10;
@@ -110,10 +112,11 @@
     const walkerCount = () => COUNTS[clamp(Math.round(num(ui.walkers, 6)), 0, COUNTS.length - 1)];
     const speed = () => clamp(Math.round(num(ui.speed, 8)), 1, 64);
 
-    function reset() {
+    function reset(initial) {
       n = walkerCount();
       xs = new Int16Array(n); ys = new Int16Array(n); home = new Uint8Array(n);
       rand = bits32((ui.seed && ui.seed.value) || 'daly-2026');
+      word = 0; left = 0;
       counts.fill(0);
       counts[HALF * G + HALF] = n;
       visited = 1; homeCount = 0; t = 0; peak = n;
@@ -123,13 +126,12 @@
       viewE = 10;
       // Reduced motion shows a still: make it a few hundred steps in.
       if (lab.reduced) { advance(400); viewE = clamp(Math.ceil(3.3 * Math.sqrt(t) + 6), 10, HALF - 1); }
-      lab.touched();
+      if (initial !== true) lab.touched();
       lab.draw();
       lab.refresh();
     }
 
     function advance(steps) {
-      let word = 0, left = 0;
       for (let s = 0; s < steps; s++) {
         for (let i = 0; i < n; i++) {
           if (left === 0) { word = rand(); left = 16; }
@@ -371,7 +373,7 @@
       ui.seed.addEventListener('change', reset);
       ui.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reset(); } });
     }
-    reset();
+    reset(true);
   })();
 
   // ===========================================================================
@@ -382,9 +384,20 @@
     const cv = document.createElement('canvas');
     const mc = cv.getContext('2d');
     const m = { cv, c: mc, cx: 0, cy: 0, s: 1, w: 0, h: 0, dpr: 1 };
+    // Resizing a canvas wipes it, so what is drawn is carried over: the old picture is
+    // placed so the camera centre stays in the middle at the same scale.
     m.size = (w, h, dpr) => {
+      let keep = null;
+      if (m.w && cv.width && cv.height) {
+        keep = document.createElement('canvas');
+        keep.width = cv.width; keep.height = cv.height;
+        keep.getContext('2d').drawImage(cv, 0, 0);
+      }
+      const ow = m.w, oh = m.h;
       m.w = w; m.h = h; m.dpr = dpr;
       cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      mc.setTransform(1, 0, 0, 1, 0, 0);
+      if (keep) mc.drawImage(keep, (w - ow) / 2 * dpr, (h - oh) / 2 * dpr, ow * dpr, oh * dpr);
       mc.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     m.clear = () => { mc.setTransform(1, 0, 0, 1, 0, 0); mc.clearRect(0, 0, cv.width, cv.height); mc.setTransform(m.dpr, 0, 0, m.dpr, 0, 0); };
@@ -434,7 +447,15 @@
     // Per step: mean and variance of x, and the variance of y.
     const moments = q => { const o = (1 - q) / 3; const mu = q - o; return { mu, vx: q + o - mu * mu, vy: 2 * o }; };
 
-    function reset() {
+    // A still prepared before the lab has a size would draw into nothing, so it waits
+    // for the first real size (a lab in a hidden panel gets one when it is shown).
+    let stillPending = false;
+    function prepareStill() {
+      stillPending = false;
+      for (let i = 0; i < 300; i++) { advance(1); if (i % 20 === 0) frameView(); }
+    }
+
+    function reset(initial) {
       n = walkerCount();
       p = bias();
       xs = new Int32Array(n); ys = new Int32Array(n);
@@ -443,8 +464,8 @@
       path = [0, 0];
       mem.cx = 6; mem.cy = 0; mem.s = Math.max(4, Math.min(mem.w, mem.h || 1) / 32);
       mem.clear();
-      if (lab.reduced) { for (let i = 0; i < 300; i++) { advance(1); if (i % 20 === 0) frameView(); } }
-      lab.touched();
+      if (lab.reduced) { if (mem.w) prepareStill(); else stillPending = true; }
+      if (initial !== true) lab.touched();
       lab.draw();
       lab.refresh();
     }
@@ -583,13 +604,14 @@
     }
 
     function readouts() {
-      p = bias();
+      // The slider's value is previewed while it is dragged; the run keeps the bias it
+      // started with (p) until the slider is let go and a new run begins.
+      const q = bias();
       const { mu, vx } = moments(p);
-      const o = (1 - p) / 3;
-      K.text(ui.biasValue, p.toFixed(2));
+      K.text(ui.biasValue, q.toFixed(2));
       K.text(ui.speedValue, String(speed()));
       K.text(ui.walkersValue, walkerCount().toLocaleString('en-US'));
-      K.text(ui.eq, 'P(E) = ' + p.toFixed(2) + ' · P(N,S,W) = ' + o.toFixed(2) + ' · drift ' + mu.toFixed(2) + '/step');
+      K.text(ui.eq, 'P(E) = ' + q.toFixed(2) + ' · P(N,S,W) = ' + ((1 - q) / 3).toFixed(2) + ' · drift ' + moments(q).mu.toFixed(2) + '/step');
       let sx = 0, sxx = 0;
       for (let i = 0; i < n; i++) { sx += xs[i]; sxx += xs[i] * xs[i]; }
       const m = sx / Math.max(1, n), sd = Math.sqrt(Math.max(0, sxx / Math.max(1, n) - m * m));
@@ -603,7 +625,11 @@
 
     const lab = K.create({
       root, prefix: 'bw', canvas,
-      resize(w, h, dpr) { const keep = mem.w > 0; mem.size(w, h, dpr); if (!keep) mem.s = Math.max(4, Math.min(w, h) / 32); },
+      resize(w, h, dpr) {
+        const keep = mem.w > 0;
+        mem.size(w, h, dpr);
+        if (!keep) { mem.s = Math.max(4, Math.min(w, h) / 32); if (stillPending) prepareStill(); }
+      },
       frame() { advance(speed()); draw(); },
       draw, readouts
     });
@@ -618,7 +644,7 @@
       ui.seed.addEventListener('change', reset);
       ui.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reset(); } });
     }
-    requestAnimationFrame(reset);
+    requestAnimationFrame(() => reset(true));
   })();
 
   // ===========================================================================
@@ -640,6 +666,7 @@
     const ROSE = 36;
     let rnd, t = 0, hx = 0, hy = 0, gx = new Float32Array(0), gy = new Float32Array(0), gn = 0, last = { dx: 0, dy: 0, nx: 0, ny: 0 }, rose = new Float32Array(ROSE);
     let camX = 0, camY = 0;
+    let driftSum = 0;               // drift actually applied, step by step (it can be changed mid-run)
 
     const drift = () => clamp(num(ui.drift, 36), 0, 90) / 100;
     const noise = () => clamp(num(ui.noise, 74), 10, 120) / 100;
@@ -647,17 +674,23 @@
     const ghosts = () => clamp(Math.round(num(ui.ghosts, 160)), 0, 600);
     const SCALE = () => Math.max(6, Math.min(lab.w, lab.h) / 64);
 
-    function reset() {
+    let stillPending = false;
+    function prepareStill() {
+      stillPending = false;
+      for (let i = 0; i < 160; i++) { advance(1); if (i % 10 === 0) { camX = hx + (lab.w * 0.12) / mem.s; camY = hy; mem.view(camX, camY, mem.s); } }
+    }
+
+    function reset(initial) {
       rnd = K.rng((ui.seed && ui.seed.value) || 'vector-drift');
-      t = 0; hx = 0; hy = 0; camX = 0; camY = 0;
+      t = 0; hx = 0; hy = 0; camX = 0; camY = 0; driftSum = 0;
       gn = ghosts();
       gx = new Float32Array(gn); gy = new Float32Array(gn);
       rose = new Float32Array(ROSE);
       last = { dx: 0, dy: 0, nx: 0, ny: 0 };
       mem.cx = 0; mem.cy = 0; mem.s = SCALE();
       mem.clear();
-      if (lab.reduced) { for (let i = 0; i < 160; i++) { advance(1); if (i % 10 === 0) { camX = hx + (lab.w * 0.12) / mem.s; camY = hy; mem.view(camX, camY, mem.s); } } }
-      lab.touched();
+      if (lab.reduced) { if (mem.w) prepareStill(); else stillPending = true; }
+      if (initial !== true) lab.touched();
       lab.draw();
       lab.refresh();
     }
@@ -669,6 +702,7 @@
         const nx = rnd.gauss() * sg, ny = rnd.gauss() * sg;
         const px = hx, py = hy;
         hx += d + nx; hy += ny;
+        driftSum += d;
         last = { dx: d, dy: 0, nx, ny };
         const a = Math.atan2(ny, d + nx);
         rose[Math.floor(((a + TAU) % TAU) / TAU * ROSE) % ROSE]++;
@@ -687,7 +721,21 @@
         mc.lineWidth = 1.6;
         mc.lineCap = 'round';
         mc.beginPath(); mc.moveTo(mem.X(px), mem.Y(py)); mc.lineTo(mem.X(hx), mem.Y(hy)); mc.stroke();
+        keepInView();
       }
+    }
+
+    // The eased camera can fall behind a fast walker. Whenever the walker would leave a
+    // margin around the edge, the camera itself jumps just enough to keep it in.
+    function keepInView() {
+      if (!mem.w) return;
+      const m = Math.min(mem.w, mem.h) * 0.14;
+      const sx = mem.X(hx), sy = mem.Y(hy);
+      const tx = clamp(sx, m, mem.w - m), ty = clamp(sy, m, mem.h - m);
+      if (tx === sx && ty === sy) return;
+      const cx = mem.cx + (sx - tx) / mem.s, cy = mem.cy + (sy - ty) / mem.s;
+      mem.view(cx, cy, mem.s);
+      camX = cx; camY = cy;
     }
 
     function draw() {
@@ -697,6 +745,7 @@
       camX += (hx + (W * 0.12) / s - camX) * 0.12;
       camY += (hy - camY) * 0.12;
       if (Math.abs(camX - mem.cx) * s > 40 || Math.abs(camY - mem.cy) * s > 40) mem.view(camX, camY, s);
+      keepInView();
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.fillStyle = ink.bg; c.fillRect(0, 0, W, H);
       const X = mem.X, Y = mem.Y;
@@ -719,10 +768,10 @@
       // The drift line: where the walker would be with no noise at all.
       c.setLineDash([3, 6]);
       c.strokeStyle = 'rgba(241,242,233,.4)';
-      c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(X(drift() * t), Y(0)); c.stroke();
+      c.beginPath(); c.moveTo(X(0), Y(0)); c.lineTo(X(driftSum), Y(0)); c.stroke();
       c.setLineDash([]);
       c.fillStyle = 'rgba(241,242,233,.7)';
-      c.beginPath(); c.arc(X(drift() * t), Y(0), 2.5, 0, TAU); c.fill();
+      c.beginPath(); c.arc(X(driftSum), Y(0), 2.5, 0, TAU); c.fill();
 
       // The last step, drawn large at the walker: drift, then noise, then the sum.
       const k = s * 1.6;
@@ -807,7 +856,11 @@
 
     const lab = K.create({
       root, prefix: 'vw', canvas,
-      resize(w, h, dpr) { mem.size(w, h, dpr); mem.s = SCALE(); mem.cx = camX; mem.cy = camY; },
+      resize(w, h, dpr) {
+        const first = !mem.w;
+        mem.size(w, h, dpr);
+        if (first) { mem.s = SCALE(); mem.cx = camX; mem.cy = camY; if (stillPending) prepareStill(); }
+      },
       frame() { advance(speed()); draw(); },
       draw, readouts
     });
@@ -821,6 +874,6 @@
       ui.seed.addEventListener('change', reset);
       ui.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reset(); } });
     }
-    requestAnimationFrame(reset);
+    requestAnimationFrame(() => reset(true));
   })();
 })();

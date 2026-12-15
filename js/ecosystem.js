@@ -118,11 +118,8 @@
     leaves = [];
     for (let i = 0; i < 7; i++) leaves.push({ x: rnd.range(0, A), y: rnd.range(0.1, 0.6), vx: 0, vy: 0, a: rnd() * TAU, w: 0, s: rnd.range(0.018, 0.03), tone: rnd() });
     motes = [];
-    for (let i = 0; i < 220; i++) motes.push({ x: rnd() * A, y: rnd(), px: 0, py: 0, life: rnd() });
-    blades = [];
-    const nb = Math.round(260 * Math.max(1, A / 1.6));
-    for (let i = 0; i < nb; i++) blades.push({ x: rnd() * (A + 0.1) - 0.05, h: rnd.range(0.06, 0.2) * (rnd() < 0.15 ? 1.5 : 1), lean: rnd.range(-0.25, 0.25), depth: rnd(), stiff: rnd.range(0.6, 1.3), flower: rnd() < 0.05 });
-    blades.sort((a, b) => a.depth - b.depth);
+    for (let i = 0; i < 220; i++) { const x = rnd() * A, y = rnd(); motes.push({ x, y, px: x, py: y, life: rnd() }); }
+    buildGrass();
     stars = [];
     for (let i = 0; i < 90; i++) stars.push([rnd(), rnd() * 0.5, rnd()]);
     ridge = [];
@@ -131,10 +128,23 @@
     startles = 0; flashCount = 0; t = 0; acc = 0; rate = 0;
     paintBackdrop();
     // With reduced motion the lab shows one still frame, so make it a frame worth seeing.
-    if (lab.reduced) { for (let i = 0; i < 1800; i++) step(); measure(); }
+    if (lab.reduced) for (let i = 0; i < 1800; i++) step();
+    measure();
     if (initial !== true) lab.touched();
     lab.draw();
     lab.refresh();
+  }
+
+  // The grass is scenery: it has its own random stream and is laid out again for the
+  // meadow's width whenever the frame changes shape, without touching the fireflies.
+  let grassFor = 0;
+  function buildGrass() {
+    const g = K.rng(((ui.seed && ui.seed.value) || 'mote-field') + '/grass');
+    grassFor = A;
+    blades = [];
+    const nb = Math.round(260 * Math.max(1, A / 1.6));
+    for (let i = 0; i < nb; i++) blades.push({ x: g() * (A + 0.1) - 0.05, h: g.range(0.06, 0.2) * (g() < 0.15 ? 1.5 : 1), lean: g.range(-0.25, 0.25), depth: g(), stiff: g.range(0.6, 1.3), flower: g() < 0.05 });
+    blades.sort((a, b) => a.depth - b.depth);
   }
 
   function paintBackdrop() {
@@ -440,7 +450,12 @@
 
   const lab = K.create({
     root, prefix: 'eco', canvas,
-    resize(w, h) { A = w / h; paintBackdrop(); if (!flies.length) reset(true); },
+    resize(w, h) {
+      A = w / h;
+      paintBackdrop();
+      if (!flies.length) reset(true);
+      else if (Math.abs(A - grassFor) > 0.01) buildGrass();
+    },
     frame(dt) {
       acc += dt;
       let k = 0;
@@ -454,14 +469,20 @@
   });
   if (!lab) return;
 
+  // A startle from the canvas or the button: a stopped meadow starts, and under reduced
+  // motion it shows one still a second after the shock instead.
+  function startle(x, y) {
+    disturb(x, y);
+    lab.touched();
+    if (!lab.running && !lab.reduced) lab.play();
+    else if (!lab.running) { for (let i = 0; i < 120; i++) step(); measure(); draw(); lab.refresh(); }
+  }
   canvas.classList.add('is-touchable');
   canvas.addEventListener('pointerdown', e => {
     const r = canvas.getBoundingClientRect();
-    disturb((e.clientX - r.left) / r.height, (e.clientY - r.top) / r.height);
-    lab.touched();
-    if (!lab.running && !lab.reduced) lab.play();
+    startle((e.clientX - r.left) / r.height, (e.clientY - r.top) / r.height);
   });
-  if (ui.disturb) ui.disturb.addEventListener('click', () => { disturb(A * (0.3 + rnd() * 0.4), 0.45 + rnd() * 0.2); lab.touched(); if (!lab.running && !lab.reduced) lab.play(); else if (!lab.running) { for (let i = 0; i < 120; i++) step(); measure(); draw(); lab.refresh(); } });
+  if (ui.disturb) ui.disturb.addEventListener('click', () => startle(A * (0.3 + rnd() * 0.4), 0.45 + rnd() * 0.2));
   if (ui.reset) ui.reset.addEventListener('click', () => reset());
   if (ui.reroll) ui.reroll.addEventListener('click', () => { ui.seed.value = K.freshSeed(); reset(); });
   if (ui.swarm) { ui.swarm.addEventListener('input', () => { lab.touched(); lab.refresh(); }); ui.swarm.addEventListener('change', () => reset()); }

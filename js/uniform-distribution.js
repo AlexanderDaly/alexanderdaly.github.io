@@ -14,7 +14,8 @@
   const root = document.querySelector('[data-lab="uniform"]');
   if (!K || !root) return;
   const canvas = document.getElementById('uniform-canvas');
-  const c = canvas.getContext('2d', { alpha: false });
+  const c = canvas && canvas.getContext('2d', { alpha: false });
+  if (!c) return;
   const $ = id => document.getElementById(id);
   const ui = {
     draw: $('ud-draw'), reset: $('ud-reset'), reroll: $('ud-reroll'), seed: $('ud-seed'),
@@ -28,7 +29,13 @@
   const num = (el, d) => { const v = parseFloat(el && el.value); return Number.isFinite(v) ? v : d; };
 
   const FINE = 400;               // samples are also kept in 400 fine cells for the CDF
+  // Every sample is kept (8 bytes each), so a run has a ceiling: a million samples at
+  // most, and a run nobody has touched stops on its own after 60,000.
+  const MAX_SAMPLES = 1000000, UNATTENDED = 60000;
+  let attended = false;
   let rnd = K.rng('uniform-2026');
+  // Animation draws its own randomness, so the samples never depend on the frame rate.
+  let fx = K.rng('uniform-2026/fx');
   let n = 0, sum = 0, sumSq = 0;
   let fine = new Uint32Array(FINE);
   let falling = [];               // samples in the air: {x, y, v, born}
@@ -36,7 +43,8 @@
   let pending = 0;                // partial samples carried between frames
   // Bars are counted from the exact values (400 cells do not split evenly into every
   // bin count), so the samples themselves are kept, and the bars rebuilt when bins change.
-  let values = new Float32Array(4096);
+  // Doubles, so a sample lands in the same bar when the bars are rebuilt.
+  let values = new Float64Array(4096);
   let bars = new Float64Array(24), barsFor = 24, landed = 0;
   function land(x) {
     const b = Math.min(barsFor - 1, Math.floor(x * barsFor));
@@ -58,6 +66,11 @@
     if (b <= a) b = Math.min(1, a + 0.05);
     return [a, b];
   }
+  // Keep the b slider where the graph puts it, so its thumb and a shared link agree.
+  function syncInterval() {
+    const b = interval()[1];
+    if (ui.right && Math.abs(num(ui.right, 75) / 100 - b) > 1e-9) ui.right.value = String(Math.round(b * 100));
+  }
 
   // Bates distribution: the mean of k independent U(0,1).
   const FACT = [1];
@@ -75,40 +88,51 @@
     if (x <= 0) return 0;
     if (x >= 1) return 1;
     if (k === 1) return x;
+    // The alternating sum loses precision in the upper tail; the distribution is
+    // symmetric about 1/2, so the upper half is taken from the lower one.
+    if (x > 0.5) return 1 - cdf(1 - x, k);
     const s = x * k;
     let acc = 0;
     for (let j = 0; j <= Math.floor(s); j++) acc += (j % 2 ? -1 : 1) * choose(k, j) * Math.pow(s - j, k);
     return clamp(acc / FACT[k], 0, 1);
   }
 
-  function reset() {
+  // Probability that a sample lands in bin i of `bins`, never below zero.
+  const binP = (i, bins, k) => Math.max(0, cdf((i + 1) / bins, k) - cdf(i / bins, k));
+
+  let kActive = 1;
+  function reset(initial) {
+    kActive = kDraws();
+    attended = initial !== true;
     rnd = K.rng((ui.seed && ui.seed.value) || 'uniform-2026');
+    fx = K.rng(((ui.seed && ui.seed.value) || 'uniform-2026') + '/fx');
     n = 0; sum = 0; sumSq = 0; pending = 0;
     fine = new Uint32Array(FINE);
-    values = new Float32Array(4096);
+    values = new Float64Array(4096);
     bars = new Float64Array(binCount()); barsFor = binCount(); landed = 0;
     falling = []; sparks = [];
     if (lab.reduced) sample(3000, false);
-    lab.touched();
+    if (initial !== true) lab.touched();
     lab.draw();
     lab.refresh();
   }
 
   function sample(count, animate) {
-    const k = kDraws();
+    const k = kActive;
+    count = Math.min(count, MAX_SAMPLES - n);
     for (let i = 0; i < count; i++) {
       let x = 0;
       const parts = [];
       for (let j = 0; j < k; j++) { const u = rnd(); x += u; if (animate && k > 1 && j < 4) parts.push(u); }
       x /= k;
-      if (n >= values.length) { const grown = new Float32Array(values.length * 2); grown.set(values); values = grown; }
+      if (n >= values.length) { const grown = new Float64Array(Math.min(MAX_SAMPLES, values.length * 2)); grown.set(values); values = grown; }
       values[n] = x;
       n++; sum += x; sumSq += x * x;
       const cell = Math.min(FINE - 1, Math.floor(x * FINE));
       fine[cell]++;
       // Only so many can be in the air at once; the rest land straight away.
       if (animate && falling.length < 260) {
-        falling.push({ x, cell, y: 0, v: 0.2 + rnd() * 0.3, parts });
+        falling.push({ x, cell, y: 0, v: 0.2 + fx() * 0.3, parts });
         if (sparks.length < 300) sparks.push({ x, life: 1, parts });
       } else {
         land(x);
@@ -135,7 +159,7 @@
     bg.addColorStop(0, '#0e110d'); bg.addColorStop(1, '#0a0c09');
     c.fillStyle = bg; c.fillRect(0, 0, W, H);
 
-    const k = kDraws(), bins = binCount();
+    const k = kActive, bins = binCount();
     const [a, b] = interval();
     const padL = 46, padR = 22;
     const gx = padL, gw = W - padL - padR;
@@ -185,6 +209,10 @@
     for (let i = 0; i <= 200; i++) peakPdf = Math.max(peakPdf, pdf(i / 200, k));
     const yMax = peakPdf * 1.45;
     const Y = d => histBot - d / yMax * histH;
+    // A few samples can make a bar far taller than the theory; bars and band are
+    // clipped to the histogram, and a bar that runs off the top gets a caret.
+    c.save();
+    c.beginPath(); c.rect(gx - 1, histTop - 6, gw + 2, histBot - histTop + 6); c.clip();
 
     // The band a fair bar should sit in: expected ± 2 binomial standard deviations.
     if (landed > 0) {
@@ -192,7 +220,7 @@
       c.beginPath();
       const top = [], bot = [];
       for (let i = 0; i < bins; i++) {
-        const p = cdf((i + 1) / bins, k) - cdf(i / bins, k);
+        const p = binP(i, bins, k);
         const sd = Math.sqrt(landed * p * (1 - p));
         const hi = (landed * p + 2 * sd) / (landed / bins), lo = Math.max(0, landed * p - 2 * sd) / (landed / bins);
         top.push([X(i / bins), Y(hi)], [X((i + 1) / bins), Y(hi)]);
@@ -203,9 +231,10 @@
       c.closePath(); c.fill();
     }
     let worst = 0;
+    const over = [];
     for (let i = 0; i < bins; i++) {
       const d = landed ? counts[i] / (landed / bins) : 0;
-      const p = cdf((i + 1) / bins, k) - cdf(i / bins, k);
+      const p = binP(i, bins, k);
       const sd = Math.sqrt(Math.max(landed, 1) * p * (1 - p));
       const off = landed ? Math.abs(counts[i] - landed * p) / Math.max(sd, 1e-9) : 0;
       worst = Math.max(worst, off);
@@ -218,7 +247,11 @@
       else { g.addColorStop(0, 'rgba(166,173,158,.6)'); g.addColorStop(1, 'rgba(166,173,158,.12)'); }
       c.fillStyle = g;
       c.fillRect(x0, y0, Math.max(1, binW - 2), histBot - y0);
+      if (y0 < histTop - 6) over.push(X(mid));
     }
+    c.restore();
+    c.fillStyle = ink.mint;
+    for (const x of over) { c.beginPath(); c.moveTo(x - 4, histTop - 2); c.lineTo(x + 4, histTop - 2); c.lineTo(x, histTop - 8); c.closePath(); c.fill(); }
     // The theoretical density, and for k > 1 the normal curve the CLT promises.
     c.strokeStyle = ink.ink; c.lineWidth = 1.6;
     c.beginPath();
@@ -286,7 +319,7 @@
   const stats = { ks: 0, worst: 0 };
 
   function readouts() {
-    const k = kDraws();
+    const k = kActive;
     const [a, b] = interval();
     K.text(ui.rateValue, String(Math.round(rate())));
     K.text(ui.binsValue, String(binCount()));
@@ -304,8 +337,8 @@
     for (let i = Math.round(a * FINE); i < Math.round(b * FINE); i++) ins += fine[i];
     K.text(ui.observed, (n ? ins / n : 0).toFixed(3));
     K.text(ui.expected, (cdf(b, k) - cdf(a, k)).toFixed(3));
-    K.text(ui.error, stats.worst.toFixed(1) + 'σ');
-    K.text(ui.ks, stats.ks.toFixed(3));
+    K.text(ui.error, landed ? stats.worst.toFixed(1) + 'σ' : '—');
+    K.text(ui.ks, n ? stats.ks.toFixed(3) : '—');
   }
   const subscript = k => String(k).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);
 
@@ -319,22 +352,34 @@
       sample(whole, true);
       advance(dt);
       draw();
+      // The history has a ceiling; an unattended run stops much sooner.
+      if ((n >= MAX_SAMPLES || (!attended && n >= UNATTENDED)) && !falling.length) lab.pause();
     },
     draw, readouts
   });
   if (!lab) return;
 
-  if (ui.draw) ui.draw.addEventListener('click', () => { lab.touched(); sample(1000, !lab.reduced); if (!lab.running) rebar(); draw(); lab.refresh(); });
+  // Anything the visitor does marks the run as attended, so it may run to the ceiling.
+  const visit = () => { attended = true; lab.touched(); };
+  if (lab.ui.toggle) lab.ui.toggle.addEventListener('click', () => { attended = true; });
+  if (ui.draw) ui.draw.addEventListener('click', () => { visit(); sample(1000, !lab.reduced); if (!lab.running) rebar(); draw(); lab.refresh(); });
   if (ui.reset) ui.reset.addEventListener('click', reset);
   if (ui.reroll) ui.reroll.addEventListener('click', () => { ui.seed.value = K.freshSeed(); reset(); });
-  if (ui.k) { ui.k.addEventListener('input', () => { lab.touched(); lab.refresh(); draw(); }); ui.k.addEventListener('change', reset); }
+  // The samples and the theory always share one k: a new k starts a new run at once,
+  // even mid-drag.
+  if (ui.k) {
+    const kChanged = () => { if (kDraws() !== kActive) reset(); else { visit(); draw(); lab.refresh(); } };
+    ui.k.addEventListener('input', kChanged); ui.k.addEventListener('change', kChanged);
+  }
   for (const el of [ui.rate, ui.bins, ui.left, ui.right]) if (el) el.addEventListener('input', () => {
-    lab.touched();
-    lab.refresh(); draw();
+    visit();
+    if (el === ui.left || el === ui.right) syncInterval();
+    draw(); lab.refresh();
   });
   if (ui.seed) {
     ui.seed.addEventListener('change', reset);
     ui.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reset(); } });
   }
-  reset();
+  syncInterval();
+  reset(true);
 })();

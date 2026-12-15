@@ -177,10 +177,9 @@
     lab.toggle = () => (lab.running ? lab.pause() : lab.play());
     // A visitor touching a control while reduced motion holds the lab still means the
     // lab should now wait for Start, not spring back if the preference is lifted.
-    // Changes the lab makes to itself while starting up do not count as the visitor's.
-    let settled = false;
-    setTimeout(() => { settled = true; }, 400);
-    lab.touched = () => { if (settled) calmed = false; };
+    // Labs call this only from the visitor's own actions; the resets a lab runs on
+    // itself while starting up pass a flag and skip it.
+    lab.touched = () => { calmed = false; };
     lab.resize = resize;
 
     if (ui.toggle) ui.toggle.addEventListener('click', lab.toggle);

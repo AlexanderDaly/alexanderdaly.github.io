@@ -103,11 +103,14 @@
 
 /* Full screen: the whole instrument, frame and controls, edge to edge. */
 .lab:fullscreen{width:100vw;height:100vh;grid-template-columns:minmax(0,1fr) 340px;background:var(--bg-2)}
-.lab:fullscreen .lab-frame{height:100vh}
+.lab:fullscreen .lab-frame{height:100vh;min-height:0}
 .lab:fullscreen .lab-side{overflow-y:auto;max-height:100vh}
 .lab:-webkit-full-screen{width:100vw;height:100vh;grid-template-columns:minmax(0,1fr) 340px}
-.lab:-webkit-full-screen .lab-frame{height:100vh}
-@media(max-width:800px){.lab:fullscreen{grid-template-columns:1fr;grid-template-rows:62vh auto;overflow-y:auto}.lab:fullscreen .lab-frame{height:62vh}.lab:fullscreen .lab-side{max-height:none}}
+.lab:-webkit-full-screen .lab-frame{height:100vh;min-height:0}
+@media(max-width:800px){.lab:fullscreen{grid-template-columns:1fr;grid-template-rows:62vh auto;overflow-y:auto}.lab:fullscreen .lab-frame{height:62vh;min-height:0}.lab:fullscreen .lab-side{max-height:none}}
+
+/* A canvas that takes the keyboard (the cloud chamber) shows where focus is. */
+.lab-frame canvas:focus-visible{outline:2px solid var(--lime);outline-offset:-2px}
 
 /* Force field: rings under each finger, and the message when the GPU path is missing. */
 .ff-ring{position:absolute;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border:1px solid rgba(210,247,104,.8);border-radius:50%;pointer-events:none;z-index:3;opacity:0;transition:opacity .3s}

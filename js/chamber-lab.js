@@ -44,6 +44,8 @@
   let head = 0, live = 0;
   let t = 0;
   let sources = [];
+  let cursor = null;              // keyboard crosshair, in CSS pixels
+  let lastW = 0, lastH = 0;
   let tags = [];                  // labels for fresh tracks
   const counts = { alpha: 0, muon: 0, electron: 0, positron: 0, pair: 0 };
   const due = { muon: 0, electron: 0, alpha: 0, pair: 0 };
@@ -85,7 +87,9 @@
     while (steps++ < 2400) {
       // Curvature from the field, and a random kick from collisions, larger when slow.
       // Alphas are thousands of times heavier: the same field barely bends them.
-      if (q) ang += (q * B / (kind === 'alpha' ? p * 40 : p)) * ds;
+      // The canvas y axis points down, so with B into the screen the Lorentz force
+      // q v × B turns a positive charge clockwise on paper: the angle decreases.
+      if (q) ang -= (q * B / (kind === 'alpha' ? p * 40 : p)) * ds;
       const scatter = kind === 'alpha' ? 0.004 : kind === 'muon' ? 0.01 : 0.55;
       ang += rnd.gauss() * scatter * Math.sqrt(ds) / Math.max(p, 0.08);
       x += Math.cos(ang) * ds * H; y += Math.sin(ang) * ds * H;
@@ -241,6 +245,15 @@
       c.beginPath(); c.arc(s.x, s.y, 11 + Math.sin(t * 3) * 2, 0, TAU); c.stroke();
     }
 
+    // The keyboard crosshair, while the chamber has focus.
+    if (cursor && document.activeElement === canvas) {
+      c.strokeStyle = ink.lime;
+      c.beginPath();
+      c.moveTo(cursor.x - 12, cursor.y); c.lineTo(cursor.x - 4, cursor.y); c.moveTo(cursor.x + 4, cursor.y); c.lineTo(cursor.x + 12, cursor.y);
+      c.moveTo(cursor.x, cursor.y - 12); c.lineTo(cursor.x, cursor.y - 4); c.moveTo(cursor.x, cursor.y + 4); c.lineTo(cursor.x, cursor.y + 12);
+      c.stroke();
+    }
+
     // Labels for fresh tracks.
     if (ui.labels && ui.labels.checked) {
       for (const g of tags) {
@@ -296,17 +309,20 @@
 
   const lab = K.create({
     root, prefix: 'cc', canvas,
-    resize() { if (!haze.length) { seedHaze(); if (lab.reduced) still(); } },
+    resize(w, h) {
+      // Sources keep their place relative to the chamber, so a smaller frame keeps them in view.
+      if (lastW && lastH) for (const s of sources) { s.x = clamp(s.x * w / lastW, 8, w - 8); s.y = clamp(s.y * h / lastH, 8, h - 8); }
+      if (cursor) { cursor.x = clamp(cursor.x * w / (lastW || w), 8, w - 8); cursor.y = clamp(cursor.y * h / (lastH || h), 8, h - 8); }
+      lastW = w; lastH = h;
+      if (!haze.length) { seedHaze(); if (lab.reduced) still(); }
+    },
     frame(dt) { step(dt); draw(); },
     draw, readouts
   });
   if (!lab) return;
 
-  canvas.classList.add('is-touchable');
-  canvas.addEventListener('pointerdown', e => {
-    const r = canvas.getBoundingClientRect();
-    const x = e.clientX - r.left, y = e.clientY - r.top;
-    // Click on a source to take it away; anywhere else to place one (three at most).
+  // Place a source at (x, y), or take away the one already there (three at most).
+  function toggleSource(x, y) {
     const hit = sources.findIndex(s => Math.hypot(s.x - x, s.y - y) < 14);
     if (hit >= 0) sources.splice(hit, 1);
     else {
@@ -317,6 +333,35 @@
     if (!lab.running && !lab.reduced) lab.play();
     else if (!lab.running) { for (let i = 0; i < 30; i++) step(1 / 30); draw(); }
     lab.refresh();
+  }
+
+  canvas.classList.add('is-touchable');
+  canvas.addEventListener('pointerdown', e => {
+    const r = canvas.getBoundingClientRect();
+    toggleSource(e.clientX - r.left, e.clientY - r.top);
+  });
+
+  // From the keyboard: focus the chamber, move the crosshair with the arrow keys (Shift
+  // for bigger steps), Enter or Space to place or remove a source under it.
+  canvas.addEventListener('focus', () => {
+    if (!cursor) cursor = { x: lab.w / 2, y: lab.h / 2 };
+    if (!lab.running) draw();
+  });
+  canvas.addEventListener('blur', () => { if (!lab.running) draw(); });
+  canvas.addEventListener('keydown', e => {
+    if (!cursor) cursor = { x: lab.w / 2, y: lab.h / 2 };
+    const d = e.shiftKey ? 60 : 15;
+    const move = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
+    if (move) {
+      e.preventDefault();
+      cursor.x = clamp(cursor.x + move[0], 8, lab.w - 8);
+      cursor.y = clamp(cursor.y + move[1], 8, lab.h - 8);
+      if (!lab.running) draw();
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleSource(cursor.x, cursor.y);
+      if (!lab.running) draw();
+    }
   });
   if (ui.shower) ui.shower.addEventListener('click', () => { shower(); lab.touched(); if (!lab.running && !lab.reduced) lab.play(); else if (!lab.running) { for (let i = 0; i < 10; i++) step(1 / 30); draw(); lab.refresh(); } });
   if (ui.clear) ui.clear.addEventListener('click', () => { sources = []; lab.touched(); lab.draw(); lab.refresh(); });
