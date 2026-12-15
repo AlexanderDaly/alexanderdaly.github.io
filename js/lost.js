@@ -13,7 +13,7 @@
   const out = { steps: el('lost-steps'), dist: el('lost-dist'), best: el('lost-best'), msg: el('lost-msg') };
   const LIME = '210,247,104', INK = '241,242,233', DIM = '127,136,118';
   const STEP_MS = 46, BIAS = 0.45, TRAIL = 1100;
-  const STILL_NOTE = 'Motion is reduced. Arrow keys move it one step at a time.';
+  const STILL_NOTE = 'Motion is reduced. Tap, click or press an arrow key to take a step.';
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
   let w = 1, h = 1, cell = 14, cols = 1, rows = 1, dots = null;
@@ -110,7 +110,7 @@
     if (trail.length > TRAIL) trail.shift();
     steps++;
     if (distance() <= 1) {
-      won = performance.now(); burst = 1;
+      won = performance.now(); burst = FN.reduced ? 0 : 1;   // no spreading ring when motion is reduced
       if (!best || steps < best) { best = steps; store.set(best); }
       if (out.msg) out.msg.textContent = 'Home in ' + steps.toLocaleString('en-US') + ' steps. Losing it again…';
       if (FN.status) FN.status('404 / walker found its way home in ' + steps + ' steps');
@@ -122,8 +122,8 @@
     ctx.clearRect(0, 0, w, h);
     if (dots) ctx.drawImage(dots, 0, 0, w, h);
 
-    // Home ring.
-    const hx = home.x * cell, hy = home.y * cell, pulse = 0.5 + 0.5 * Math.sin(now / 520);
+    // Home ring. It breathes while the page is in motion and holds still otherwise.
+    const hx = home.x * cell, hy = home.y * cell, pulse = FN.reduced ? 0.5 : 0.5 + 0.5 * Math.sin(now / 520);
     ctx.lineWidth = 1.2;
     for (let i = 0; i < 3; i++) {
       ctx.strokeStyle = 'rgba(' + LIME + ',' + (0.75 - i * 0.24) + ')';
@@ -139,6 +139,12 @@
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(hx, hy, cell * (2 + (1 - burst) * 26), 0, Math.PI * 2); ctx.stroke();
       burst = Math.max(0, burst - 0.018);
+    }
+    // With reduced motion a win is marked by a ring that simply stays where it is.
+    if (won && FN.reduced) {
+      ctx.strokeStyle = 'rgba(' + LIME + ',.95)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(hx, hy, cell * 4.8, 0, Math.PI * 2); ctx.stroke();
     }
 
     // Trail: older steps fade out.
@@ -195,6 +201,15 @@
   });
   canvas.addEventListener('pointerleave', () => { pointer = null; });
   canvas.addEventListener('pointercancel', () => { pointer = null; });
+  // With reduced motion nothing steps on its own, so a tap or a click asks for one step,
+  // nudged toward where it landed. (A click, not a press: a drag that scrolls the page
+  // never becomes one.)
+  canvas.addEventListener('click', event => {
+    if (!FN.reduced) return;
+    const rect = canvas.getBoundingClientRect();
+    pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    step(); kick();
+  });
 
   const MOVE = /^(ArrowLeft|ArrowRight|ArrowUp|ArrowDown|w|a|s|d)$/;
   // The steering keys belong to the walker only while it is on screen and focus is not
@@ -205,7 +220,10 @@
     if (!visible || busyElsewhere(event.target) || event.metaKey || event.ctrlKey || event.altKey || !MOVE.test(event.key)) return;
     if (event.key.startsWith('Arrow')) event.preventDefault();
     keys.add(event.key);
-    // With reduced motion the walker only moves when asked to: one step per key press.
+    // With reduced motion the walker only moves when asked to. Each keydown is one step, and
+    // a held key repeats at the keyboard's own rate, the way a held arrow scrolls a page: a
+    // step is still a weighted coin toss, so one step per press would make the walk home a
+    // hundred presses long.
     if (FN.reduced) { step(); kick(); }
   });
   addEventListener('keyup', event => keys.delete(event.key));
@@ -221,6 +239,7 @@
   if (FN.on) FN.on('seed', () => { round = 0; place(true); kick(); });
   // Reduced motion switched on or off mid-visit: the walker rests or sets off again.
   if (FN.on) FN.on('motion', reduced => {
+    if (reduced) burst = 0;   // a ring that is already spreading stops with everything else
     if (out.msg && !won) out.msg.textContent = reduced ? STILL_NOTE : 'Walker is lost';
     last = performance.now(); bank = 0;
     kick();

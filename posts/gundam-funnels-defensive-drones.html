@@ -376,15 +376,18 @@ dwell to kill  ~  required energy / intensity</code></pre>
         const TAU = Math.PI * 2;
         const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         let W = 0, H = 0, dpr = 1;
-        // Set further down, once the frame budget exists.
-        let afterResize = null;
+        // Both are set further down: afterResize once the frame budget exists, reframe once
+        // there is a scene to move.
+        let afterResize = null, reframe = null;
 
         function resize() {
             dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const before = W && reframe ? geom() : null;
             const r = cv.getBoundingClientRect();
             W = r.width || 640; H = r.height || 480;
             cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            if (before) reframe(before, geom());
             if (afterResize) afterResize();
         }
         resize();
@@ -398,6 +401,21 @@ dwell to kill  ~  required energy / intensity</code></pre>
         const drones = [];
         const threats = [], beams = [], booms = [], stars = [];
         const log = [];
+        // Rounds still to come from a salvo, as { at, type }. `at` is on the simulation's own
+        // clock, so a resting scene holds them back and they launch once it runs again.
+        const pending = [];
+        // A resize moves the ship and its shell to the new centre and rescales them. Everything
+        // in flight is carried along the same way, so the scene keeps its shape and a resting
+        // one is redrawn as it stood. Speeds stay as they are: they are in the model's own
+        // units, the same for a round launched before the resize as for one launched after.
+        reframe = (a, b) => {
+            if (a.cx === b.cx && a.cy === b.cy && a.R === b.R) return;
+            const k = b.R / a.R;
+            const mx = x => b.cx + (x - a.cx) * k, my = y => b.cy + (y - a.cy) * k;
+            for (const tr of threats) { tr.x = mx(tr.x); tr.y = my(tr.y); }
+            for (const e of booms) { e.x = mx(e.x); e.y = my(e.y); }
+            for (const bm of beams) { bm.x1 = mx(bm.x1); bm.y1 = my(bm.y1); bm.x2 = mx(bm.x2); bm.y2 = my(bm.y2); }
+        };
 
         // Threat archetypes. eReq = kill energy (laser-seconds at the reference range).
         // Guided rounds steer toward the ship under a finite turn rate and weave to evade.
@@ -470,7 +488,7 @@ dwell to kill  ~  required energy / intensity</code></pre>
                 track: 0, seed: (clock * 13.7 + x) % TAU, age: 0
             });
         }
-        function salvo() { for (let i = 0; i < 6; i++) setTimeout(() => spawn(Math.random() < 0.3 ? 'heavy' : 'missile'), i * 110); }
+        function salvo() { for (let i = 0; i < 6; i++) pending.push({ at: clock + i * 0.11, type: Math.random() < 0.3 ? 'heavy' : 'missile' }); }
         function boom(x, y, scale, hostile) {
             booms.push({ x, y, r0: 2, r1: (16 + Math.random() * 10) * (scale || 1), life: 0.5, maxlife: 0.5, hostile: !!hostile });
         }
@@ -532,6 +550,7 @@ dwell to kill  ~  required energy / intensity</code></pre>
             clock += dt;
             acc += dt;
             if (acc > 1.5) { acc = 0; const r = Math.random(); spawn(r < 0.12 ? 'kkv' : r < 0.28 ? 'heavy' : 'missile'); }
+            if (!frozen) for (let i = 0; i < pending.length;) { if (pending[i].at <= clock) spawn(pending.splice(i, 1)[0].type); else i++; }
 
             const g = geom();
 

@@ -27,6 +27,7 @@
         seed: document.getElementById('eco-seed'),
         status: document.getElementById('eco-status'),
         live: document.querySelector('.ecosystem-live'),
+        stats: document.querySelector('[data-lab="ecosystem"] .lab-stats'),
         bugState: document.getElementById('eco-bug-state'),
         wind: document.getElementById('eco-wind'),
         leafSpin: document.getElementById('eco-leaf-spin'),
@@ -55,7 +56,8 @@
     let nectar = [];
     let motes = [];
     let stems = [];
-    // The frame size the bug and leaf were last placed in. Zero until there has been a real one.
+    // The frame size the bug and leaf were last placed in. Before the frame has
+    // been measured that is a 1 by 1 stand-in, which the first real size scales up.
     let actorW = 0, actorH = 0;
 
     function clamp(v, lo, hi) {
@@ -192,9 +194,15 @@
     }
 
     function resetActors() {
+        // A world can be seeded before its frame has a size (a closed panel, or
+        // the first pass on load). The actors are then placed in a 1 by 1 frame and
+        // scaled into the real one by resize(), so the seed's draws are spent once
+        // and a fresh link starts exactly where Reset does.
+        const w = W >= 2 ? W : 1;
+        const h = H >= 2 ? H : 1;
         bug = {
-            x: W * randomRange(0.24, 0.76),
-            y: H * randomRange(0.24, 0.58),
+            x: w * randomRange(0.24, 0.76),
+            y: h * randomRange(0.24, 0.58),
             vx: randomRange(-34, 34),
             vy: randomRange(-28, 28),
             heading: randomRange(-Math.PI, Math.PI),
@@ -208,8 +216,8 @@
         };
 
         leaf = {
-            x: W * randomRange(0.18, 0.82),
-            y: H * randomRange(0.12, 0.36),
+            x: w * randomRange(0.18, 0.82),
+            y: h * randomRange(0.12, 0.36),
             vx: randomRange(-18, 18),
             vy: randomRange(8, 28),
             angle: randomRange(-Math.PI, Math.PI),
@@ -217,8 +225,8 @@
             wobble: randomRange(0, Math.PI * 2),
             trail: []
         };
-        actorW = W >= 2 ? W : 0;
-        actorH = H >= 2 ? H : 0;
+        actorW = w;
+        actorH = h;
     }
 
     // Carry the same bug and leaf, trails and all, into a frame of a new size.
@@ -717,15 +725,27 @@
         drawVignette();
     }
 
+    // Writes text only where it differs. A readout that has not changed is left alone, so
+    // a live region is never handed the same words twice.
+    function setText(el, text) {
+        if (el && el.textContent !== text) el.textContent = text;
+    }
+
     function updateReadouts() {
-        if (ui.nervesValue) ui.nervesValue.textContent = String(clamp(num(ui.nerves, 72), 10, 95));
-        if (ui.chaosValue) ui.chaosValue.textContent = String(clamp(num(ui.chaos, 58), 5, 95));
-        if (ui.bugState) ui.bugState.textContent = bug ? bug.state : 'Hunting';
-        if (ui.wind) ui.wind.textContent = fmt(windPower);
-        if (ui.leafSpin) ui.leafSpin.textContent = leaf ? fmt(Math.abs(leaf.av)) : '0.00';
-        if (ui.startles) ui.startles.textContent = String(startleCount);
-        if (ui.status) ui.status.textContent = running ? 'Running' : 'Idle';
-        if (ui.toggle) ui.toggle.textContent = running ? 'Pause' : 'Start';
+        // The readouts are a live region only while the lab is idle, when every change
+        // is one the visitor made. While it plays they change on every frame. The state is
+        // set before anything is written.
+        const announce = running ? 'off' : 'polite';
+        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
+
+        setText(ui.nervesValue, String(clamp(num(ui.nerves, 72), 10, 95)));
+        setText(ui.chaosValue, String(clamp(num(ui.chaos, 58), 5, 95)));
+        setText(ui.bugState, bug ? bug.state : 'Hunting');
+        setText(ui.wind, fmt(windPower));
+        setText(ui.leafSpin, leaf ? fmt(Math.abs(leaf.av)) : '0.00');
+        setText(ui.startles, String(startleCount));
+        setText(ui.status, running ? 'Running' : 'Idle');
+        setText(ui.toggle, running ? 'Pause' : 'Start');
         if (ui.live) ui.live.classList.toggle('is-running', running && visible);
     }
 

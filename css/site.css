@@ -15,10 +15,15 @@
 @font-face{font-family:"Instrument Serif";font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/instrument-serif.woff2") format("woff2")}
 @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("/fonts/jetbrains-mono-var.woff2") format("woff2")}
 
-:root{
+/* The palette. It is declared on the page and again on the parts that keep their dark (or lime)
+   ground when printed, so the print rules at the end of this file can turn the page's own
+   tokens to ink without reaching inside those parts. On screen the second half changes nothing. */
+:root,.plate,.sim-wrap,.lab-frame,.seat-wave,.g-receipt,.sec--lime,.g-opts button[aria-checked="true"],.g-gates li.pass,.lab-tab.is-active,.lab-btn.primary{
   --bg:#10120f;--bg-2:#151813;--bg-3:#1b1f18;--line:#2a3026;--line-2:#3d4636;
   --ink:#f1f2e9;--ink-2:#c6ccbf;--ink-3:#a6ad9e;--ink-4:#7f8876;
   --lime:#d2f768;--lime-2:#e4ff9d;--lime-3:#b7df5e;--mint:#9cd3be;
+}
+:root{
   --paper:#ecebdf;--paper-2:#dedccd;--paper-ink:#10120f;--paper-ink-2:#4a5142;
   --font-sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --font-serif:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif;
@@ -80,15 +85,24 @@ strong{font-weight:620}
 .head-x:hover{color:var(--bg);background:var(--lime);border-color:var(--lime)}
 .menu-btn{display:none;font:400 11px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);border:1px solid var(--line-2);border-radius:99px;padding:10px 14px}
 
-.site-menu{position:fixed;inset:0;z-index:80;background:var(--lime);color:var(--bg);display:flex;flex-direction:column;justify-content:space-between;padding:calc(var(--head-h) + 12px) var(--gutter) calc(var(--bar-h) + 24px);clip-path:inset(0 0 100% 0);visibility:hidden;transition:clip-path .7s var(--ease),visibility 0s .7s}
+.site-menu{position:fixed;inset:0;z-index:80;background:var(--lime);color:var(--bg);display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:calc(var(--head-h) + 12px) var(--gutter) calc(var(--bar-h) + 24px);clip-path:inset(0 0 100% 0);visibility:hidden;transition:clip-path .7s var(--ease),visibility 0s .7s}
 .site-menu.is-open{clip-path:inset(0);visibility:visible;transition:clip-path .7s var(--ease)}
-.site-menu nav{display:flex;flex-direction:column}
-.site-menu nav a{display:flex;align-items:baseline;gap:16px;font-size:clamp(46px,13vw,120px);font-weight:560;letter-spacing:-.06em;line-height:1.02;padding:6px 0;border-bottom:1px solid rgba(16,18,15,.18)}
+/* The page behind is locked while the menu is open, so the list of links is the part that
+   scrolls when a short screen cannot hold them all. Their size follows the height as well
+   as the width, which keeps that to very small screens. */
+.site-menu nav{display:flex;flex-direction:column;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:6px}
+.site-menu nav a{display:flex;flex:none;align-items:baseline;gap:16px;font-size:clamp(28px,min(max(46px,13vw),10.5vh),120px);font-size:clamp(28px,min(max(46px,13vw),10.5dvh),120px);font-weight:560;letter-spacing:-.06em;line-height:1.02;padding:6px 0;border-bottom:1px solid rgba(16,18,15,.18)}
 .site-menu nav a i{font:400 12px/1 var(--font-mono);letter-spacing:.08em;font-style:normal;opacity:.6}
 .site-menu nav a em{font-size:1em}
-.site-menu-foot{display:flex;justify-content:space-between;gap:16px;font:400 11px/1.6 var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
+.site-menu-foot{display:flex;flex:none;justify-content:space-between;gap:16px;font:400 11px/1.6 var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
 .site-menu-foot a{text-decoration:underline;text-underline-offset:4px}
 .menu-close{position:absolute;top:16px;right:var(--gutter);font:400 11px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;border:1px solid rgba(16,18,15,.4);border-radius:99px;padding:10px 14px;color:var(--bg)}
+.site-menu :focus-visible{outline-color:var(--bg)}
+.site-menu nav a:focus-visible{outline-offset:-3px}
+@media(max-height:500px){
+  .site-menu{padding-top:56px;padding-bottom:16px}
+  .site-menu nav a{padding:3px 0}
+}
 
 .statusbar{position:fixed;inset:auto 0 0 0;height:var(--bar-h);z-index:70;display:flex;align-items:stretch;gap:0;font:400 10.5px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3);background:rgba(13,15,12,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);view-transition-name:statusbar;white-space:nowrap}
 .statusbar>*{display:flex;align-items:center;gap:8px;padding:0 14px;border-right:1px solid var(--line);min-width:0}
@@ -613,14 +627,6 @@ a:hover .plate-go{background:var(--lime);border-color:var(--lime);color:var(--bg
   .marquee-track{animation:none}
   ::view-transition-old(root),::view-transition-new(root){animation:none}
 }
-@media print{
-  .site-head,.statusbar,.site-foot,.post-rail,.hero-gl,.console,.site-menu{display:none!important}
-  .js .reveal,.js .reveal-line>span{opacity:1!important;transform:none!important}
-  .landing.gl-live h1{color:inherit!important;transition:none!important}
-  .landing.gl-live h1 em{color:var(--lime)!important;transition:none!important}
-  body{background:#fff;color:#000;padding:0}
-  .article-content,.case-body{color:#000;max-width:none}
-}
 
 /* Small shared bits */
 .ico-roll{display:inline-block;flex:none;width:11px;height:11px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M10.2 6a4.2 4.2 0 1 1-1.3-3M9.2.8v2.4H6.8' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M10.2 6a4.2 4.2 0 1 1-1.3-3M9.2.8v2.4H6.8' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3C/svg%3E") center/contain no-repeat;transition:transform .7s var(--ease)}
@@ -698,3 +704,27 @@ kbd{font:400 10px/1 var(--font-mono);border:1px solid var(--line-2);border-radiu
 .lost-links{display:flex;gap:10px 28px;flex-wrap:wrap;margin-top:22px}
 .lost-hud .btn{font:600 13px/1 var(--font-sans);letter-spacing:-.01em;text-transform:none}
 .sim-calm{position:absolute;left:14px;top:50%;transform:translateY(-50%);font:400 .66rem/1.5 var(--font-mono);letter-spacing:.07em;text-transform:uppercase;color:var(--bg);background:var(--lime);padding:7px 10px;pointer-events:none;max-width:calc(100% - 28px)}
+
+/* Print ----------------------------------------------------------------------
+   Last in the file, so no later rule of equal weight undoes it. */
+@media print{
+  .site-head,.statusbar,.site-foot,.post-rail,.hero-gl,.console,.site-menu,.skip-link,.toast,.peek,.page-head-bg,.field-art canvas,.lost canvas{display:none!important}
+  .js .reveal,.js .reveal-line>span{opacity:1!important;transform:none!important}
+  /* Paper. The page's tokens turn to ink and every rule written with them follows: text and
+     rules go dark, both accents become dark enough to read on white, panels lose their dark
+     fill. --bg keeps its value because it is also the text colour on lime; the few places that
+     use it as a fill are cleared below, and the labs' two (tabs, seed fields) in labs.css. */
+  :root{--bg-2:#f4f4f0;--bg-3:#eaeae4;--line:#c8c8c2;--line-2:#8b8b85;--ink:#000;--ink-2:#222;--ink-3:#444;--ink-4:#5c5c5c;--lime:#3c5408;--lime-2:#3c5408;--lime-3:#3c5408;--mint:#1c5a49}
+  html,body{background:#fff}
+  body{color:#000;padding:0}
+  .article-content,.case-body{max-width:none}
+  .chamber-hero{min-height:0}
+  .btn{background:none!important;color:#000!important;border-color:#000!important}
+  .seat-cells span,.g-field input,.g-gates li{background:none}
+  .landing.gl-live h1{color:inherit!important;transition:none!important}
+  .landing.gl-live h1 em{color:var(--lime)!important;transition:none!important}
+  .landing.gl-live .landing-lede,.lost h1,.lost p{text-shadow:none}
+  /* Figures, and the few lime marks that carry dark text, keep the screen palette (see the first
+     rule in this file) and are printed with their ground, whatever the print dialog is set to. */
+  .plate,.sim-wrap,.lab-frame,.seat-wave,.g-receipt,.sec--lime,.g-opts button[aria-checked="true"],.g-gates li.pass,.g-gates li.fail,.lab-tab.is-active,.lab-btn.primary{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

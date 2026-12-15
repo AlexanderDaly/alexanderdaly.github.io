@@ -790,7 +790,9 @@ void main() {
     if (paused) developStill(0);
     else {
       syncHeadline();
-      if (!running) renderFrame(0);
+      // Drawn at once even while the field is running. The new buffers start out empty, and
+      // a save that lands before the next frame would otherwise get a picture with nothing in it.
+      renderFrame(0);
     }
   }
 
@@ -945,6 +947,18 @@ void main() {
     gl.drawArrays(gl.POINTS, 0, COUNT);
     gl.disable(gl.BLEND);
 
+    lamp[0] = mouse.x; lamp[1] = mouse.y; lamp[2] = mouse.on;
+    present();
+  }
+
+  // Bloom and composite from the trail buffer as it stands. Called on its own, this
+  // draws the frame that is already on screen once more and moves nothing: no
+  // simulation step, no fading of the trails, and the cursor lamp stays where that
+  // frame had it.
+  const lamp = [-9999, -9999, 0];
+  function present() {
+    gl.disable(gl.BLEND);
+
     // Bloom: quarter-res downsample, separable blur.
     gl.useProgram(progDown.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, bloomFbo[0]);
@@ -980,7 +994,7 @@ void main() {
     gl.uniform3fv(c.uRing, COLORS.ring);
     gl.uniform3f(c.uAttr, attr[0], attr[1], attr[2]);
     gl.uniform4f(c.uBox, box[0], box[1], box[2], box[3]);
-    gl.uniform4f(c.uMouse, mouse.x, mouse.y, mouse.on, 0);
+    gl.uniform4f(c.uMouse, lamp[0], lamp[1], lamp[2], 0);
     gl.uniform4fv(c.uShock, shockData);
     gl.uniform1f(c.uTime, time);
     gl.uniform1f(c.uFade, 150);
@@ -1054,6 +1068,10 @@ void main() {
         quality *= 0.8;
         slowSeconds = 0;
         try { allocateGlow(); } catch (error) { fallBack(error && error.message); return; }
+        // The smaller buffers start out empty, and so does the resized canvas. Draw the field
+        // into them now: a pause or a save that lands before the next frame then finds the
+        // particles there, where it used to find a blank.
+        renderFrame(0);
       }
     }
     raf = requestAnimationFrame(tick);
@@ -1131,7 +1149,10 @@ void main() {
   // Resolves true once the PNG has been handed to the browser, false if nothing was saved.
   const saveFrame = () => {
     if (lost || !FN) return Promise.resolve(false);
-    renderFrame(1 / 60);  // draw and read back in the same task, before the buffer is cleared
+    // The canvas has to be drawn and read back in the same task, before the browser clears
+    // it. Drawing the current frame again does that without moving the field on a step, so
+    // the picture saved is the one on screen and saving a resting field leaves it as it was.
+    present();
     return FN.saveImage(glCanvas, 'universe-' + FN.seed, KINDS[kind].name + ' attractor · universe ' + FN.seed);
   };
   if (saveButton) saveButton.addEventListener('click', saveFrame);

@@ -33,6 +33,7 @@
         seed: document.getElementById('ud-seed'),
         status: document.getElementById('ud-status'),
         live: document.querySelector('.uniform-live'),
+        stats: document.querySelector('[data-lab="uniform"] .lab-stats'),
         samples: document.getElementById('ud-samples'),
         mean: document.getElementById('ud-mean'),
         variance: document.getElementById('ud-variance'),
@@ -44,7 +45,9 @@
     let W = 0, H = 0, dpr = 1;
     // How much of the frame's foot the caption covers (0 when it sits at the top).
     let captionFoot = 0;
-    let rng = makeRng('uniform-2026');
+    // The first samples follow the seed the field holds when the page opens: its own
+    // default, or the one a shared link put there (js/lab-share.js fills it in first).
+    let rng = makeRng(ui.seed && ui.seed.value);
     let samples = [];
     let counts = [];
     let total = 0;
@@ -370,7 +373,20 @@
         drawVignette();
     }
 
+    // Writes text only where it differs. A readout that has not changed is left alone, so
+    // a live region is never handed the same words twice.
+    function setText(el, text) {
+        if (el && el.textContent !== text) el.textContent = text;
+    }
+
     function updateReadouts() {
+        // The readouts are a live region only while the lab is idle, when every change
+        // is one the visitor made. While it plays they change on every frame. The state is
+        // set before anything is written, so the totals the sampler settles on by itself
+        // are read out once, as the result of the run.
+        const announce = running ? 'off' : 'polite';
+        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
+
         const bins = currentBins();
         const rate = clamp(num(ui.rate, 80), 5, 240);
         const range = syncIntervalInputs();
@@ -378,18 +394,18 @@
         const mean = total ? sum / total : 0;
         const variance = total ? (sumSq / total) - mean * mean : 0;
 
-        if (ui.rateValue) ui.rateValue.textContent = String(rate);
-        if (ui.binsValue) ui.binsValue.textContent = String(bins);
-        if (ui.leftValue) ui.leftValue.textContent = fmt(range.left, 2);
-        if (ui.rightValue) ui.rightValue.textContent = fmt(range.right, 2);
-        if (ui.samples) ui.samples.textContent = String(total);
-        if (ui.mean) ui.mean.textContent = fmt(mean, 3);
-        if (ui.variance) ui.variance.textContent = fmt(variance, 3);
-        if (ui.observed) ui.observed.textContent = fmt(observed, 3);
-        if (ui.expected) ui.expected.textContent = fmt(range.right - range.left, 3);
-        if (ui.error) ui.error.textContent = fmt(maxBinError(), 3);
-        if (ui.status) ui.status.textContent = running ? 'Sampling' : (!userStarted && total >= AUTOPLAY_LIMIT ? 'Settled' : 'Idle');
-        if (ui.toggle) ui.toggle.textContent = running ? 'Pause' : 'Start';
+        setText(ui.rateValue, String(rate));
+        setText(ui.binsValue, String(bins));
+        setText(ui.leftValue, fmt(range.left, 2));
+        setText(ui.rightValue, fmt(range.right, 2));
+        setText(ui.samples, String(total));
+        setText(ui.mean, fmt(mean, 3));
+        setText(ui.variance, fmt(variance, 3));
+        setText(ui.observed, fmt(observed, 3));
+        setText(ui.expected, fmt(range.right - range.left, 3));
+        setText(ui.error, fmt(maxBinError(), 3));
+        setText(ui.status, running ? 'Sampling' : (!userStarted && total >= AUTOPLAY_LIMIT ? 'Settled' : 'Idle'));
+        setText(ui.toggle, running ? 'Pause' : 'Start');
         if (ui.live) ui.live.classList.toggle('is-running', running && visible);
     }
 

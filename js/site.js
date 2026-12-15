@@ -102,20 +102,40 @@
     // off the main thread, so this returns a promise: true once the download has been
     // handed to the browser, false if the image could not be made.
     saveImage(source, name, caption) {
-      const bar = Math.round(Math.max(40, source.width * 0.032));
+      const W = source.width;
+      const bar = Math.round(Math.max(40, W * 0.032));
+      const pad = bar * 0.45, size = Math.round(bar * 0.3);
+      const mono = px => '500 ' + px + 'px "JetBrains Mono", monospace';
+      const text = String(caption || '').toUpperCase(), site = 'ALEXANDERDALY.GITHUB.IO';
       const out = doc.createElement('canvas');
-      out.width = source.width; out.height = source.height + bar;
       const c = out.getContext('2d');
+      c.font = mono(size);
+      // One row while the caption and the credit both fit beside the mark. On a narrow image
+      // the caption moves underneath instead, on lines of its own (split at its separator when
+      // one line cannot hold it), so the two never share pixels and nothing runs off the edge.
+      const oneRow = bar * 1.7 + c.measureText(text).width + size * 2 + c.measureText(site).width + pad <= W;
+      const below = oneRow || !text ? [] : c.measureText(text).width <= W - pad * 2 ? [text] : text.split(' · ');
+      const step = Math.round(size * 1.7);
+      out.width = W;
+      out.height = source.height + bar + (below.length ? below.length * step + Math.round(size * 0.6) : 0);
       c.fillStyle = '#10120f'; c.fillRect(0, 0, out.width, out.height);
       c.drawImage(source, 0, 0);
-      const mid = source.height + bar / 2, size = Math.round(bar * 0.3);
+      const mid = source.height + bar / 2;
       c.textBaseline = 'middle';
       c.font = '800 ' + Math.round(bar * 0.52) + 'px Inter, sans-serif';
-      c.fillStyle = '#d2f768'; c.fillText('ad.', bar * 0.45, mid);
-      c.font = '500 ' + size + 'px "JetBrains Mono", monospace';
-      c.fillStyle = '#a6ad9e'; c.fillText(String(caption || '').toUpperCase(), bar * 1.7, mid);
-      const site = 'ALEXANDERDALY.GITHUB.IO';
-      c.fillText(site, out.width - bar * 0.45 - c.measureText(site).width, mid);
+      c.fillStyle = '#d2f768'; c.fillText('ad.', pad, mid);
+      const markEnd = pad + c.measureText('ad.').width;
+      c.fillStyle = '#a6ad9e';
+      // Draws a line at the caption size, or smaller if that is what it takes to fit the room.
+      const line = (str, x, y, room, fromRight) => {
+        c.font = mono(size);
+        const w = c.measureText(str).width;
+        if (w > room) c.font = mono(Math.max(1, Math.floor(size * room / w * 100) / 100));
+        c.fillText(str, fromRight ? x - c.measureText(str).width : x, y);
+      };
+      if (oneRow) line(text, bar * 1.7, mid, W, false);
+      line(site, W - pad, mid, W - pad - markEnd - size, true);
+      below.forEach((part, i) => line(part, pad, source.height + bar + i * step + step / 2, W - pad * 2, false));
       return new Promise(resolve => out.toBlob(blob => {
         if (!blob) { FN.toast('Could not save the image'); resolve(false); return; }
         const a = doc.createElement('a');
