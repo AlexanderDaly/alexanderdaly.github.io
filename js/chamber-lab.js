@@ -40,12 +40,18 @@
 
   // Droplets live in flat typed arrays: tens of thousands at a time.
   const CAP = 60000;
-  const dx = new Float32Array(CAP), dy = new Float32Array(CAP), born = new Float32Array(CAP), life = new Float32Array(CAP), size = new Float32Array(CAP), bright = new Float32Array(CAP);
+  const dx = new Float32Array(CAP), dy = new Float32Array(CAP), dsc = new Float32Array(CAP), born = new Float32Array(CAP), life = new Float32Array(CAP), size = new Float32Array(CAP), bright = new Float32Array(CAP);
   let head = 0, live = 0;
   let t = 0;
   let sources = [];
-  let cursor = null;              // keyboard crosshair, in CSS pixels
-  let lastW = 0, lastH = 0;
+  let cursor = null;              // keyboard crosshair
+  // Droplets, labels, sources and the crosshair are kept in scene coordinates: the
+  // frame's size when the chamber first appeared. Each resize fits that scene to the
+  // new frame from scratch (one scale about the centre), so sizes never compound.
+  let sceneW = 0, sceneH = 0, vk = 1, vox = 0, voy = 0;
+  const toScreen = (x, y) => [vox + vk * x, voy + vk * y];
+  const toScene = (x, y) => [(x - vox) / vk, (y - voy) / vk];
+  const onScreen = p => { const [x, y] = toScreen(p.x, p.y); return [clamp(x, 8, lab.w - 8), clamp(y, 8, lab.h - 8)]; };
   let tags = [];                  // labels for fresh tracks
   const counts = { alpha: 0, muon: 0, electron: 0, positron: 0, pair: 0 };
   const due = { muon: 0, electron: 0, alpha: 0, pair: 0 };
@@ -68,7 +74,9 @@
   function drop(x, y, delay, lifeS, s, b) {
     const i = head;
     head = (head + 1) % CAP;
-    dx[i] = x; dy[i] = y; born[i] = t + delay; life[i] = lifeS; size[i] = s; bright[i] = b;
+    // The droplet's drift and sink are in pixels of the frame it formed in (dsc), and
+    // are fitted along with its position when the frame changes.
+    dx[i] = (x - vox) / vk; dy[i] = (y - voy) / vk; dsc[i] = 1 / vk; born[i] = t + delay; life[i] = lifeS; size[i] = s; bright[i] = b;
   }
 
   // ---------------------------------------------------------------------------
@@ -119,7 +127,7 @@
     return [x, y];
   }
 
-  function tag(x, y, text, delay) { tags.push({ x, y, text, at: t + (delay || 0) }); }
+  function tag(x, y, text, delay) { const [sx, sy] = toScene(x, y); tags.push({ x: sx, y: sy, text, at: t + (delay || 0) }); }
 
   function muon(x, y, ang, delay) {
     const H = lab.h, W = lab.w;
@@ -188,9 +196,10 @@
     while (due.pair >= 1) { due.pair -= 1 + rnd(); pair(0); }
     for (const s of sources) {
       s.due += dt * 3.2;
-      while (s.due >= 1) { s.due -= 1 + rnd() * 0.6; alpha(s.x, s.y, rnd() * TAU, 0); }
+      const [x, y] = onScreen(s);
+      while (s.due >= 1) { s.due -= 1 + rnd() * 0.6; alpha(x, y, rnd() * TAU, 0); }
       s.beta += dt * 0.5;
-      if (s.beta >= 1) { s.beta -= 1 + rnd(); electron(s.x, s.y, rnd() * TAU, false, 0); }
+      if (s.beta >= 1) { s.beta -= 1 + rnd(); electron(x, y, rnd() * TAU, false, 0); }
     }
     tags = tags.filter(g => t - g.at < 3);
   }
@@ -224,19 +233,21 @@
       if (age < 0 || age > life[i] || life[i] === 0) continue;
       live++;
       const u = age / life[i];
-      const a = bright[i] * Math.min(1, age / 0.12) * (1 - u) * (1 - u) * (0.75 + 0.25 * (1 - dx[i] / W));
-      const sink = age * age * 3 + age * 4;
+      const sink = (age * age * 3 + age * 4) * dsc[i];
+      const X = vox + vk * (dx[i] + Math.sin(i * 1.7 + age * 1.3) * age * 1.6 * dsc[i]), Y = voy + vk * (dy[i] + sink);
+      const a = bright[i] * Math.min(1, age / 0.12) * (1 - u) * (1 - u) * (0.75 + 0.25 * (1 - X / W));
       const sp = 1 + age * 0.9;
       const s = size[i] * sp;
       const r = s * 1.35;
       c.globalAlpha = a > 1 ? 1 : a;
-      c.drawImage(dot, dx[i] + Math.sin(i * 1.7 + age * 1.3) * age * 1.6 - r, dy[i] + sink - r, r * 2, r * 2);
+      c.drawImage(dot, X - r, Y - r, r * 2, r * 2);
     }
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
 
     // Sources.
-    for (const s of sources) {
+    for (const src of sources) {
+      const [sx, sy] = onScreen(src), s = { x: sx, y: sy };
       c.fillStyle = '#1a2016';
       c.beginPath(); c.arc(s.x, s.y, 6, 0, TAU); c.fill();
       c.strokeStyle = ink.lime;
@@ -247,10 +258,11 @@
 
     // The keyboard crosshair, while the chamber has focus.
     if (cursor && document.activeElement === canvas) {
+      const [kx, ky] = onScreen(cursor), cur = { x: kx, y: ky };
       c.strokeStyle = ink.lime;
       c.beginPath();
-      c.moveTo(cursor.x - 12, cursor.y); c.lineTo(cursor.x - 4, cursor.y); c.moveTo(cursor.x + 4, cursor.y); c.lineTo(cursor.x + 12, cursor.y);
-      c.moveTo(cursor.x, cursor.y - 12); c.lineTo(cursor.x, cursor.y - 4); c.moveTo(cursor.x, cursor.y + 4); c.lineTo(cursor.x, cursor.y + 12);
+      c.moveTo(cur.x - 12, cur.y); c.lineTo(cur.x - 4, cur.y); c.moveTo(cur.x + 4, cur.y); c.lineTo(cur.x + 12, cur.y);
+      c.moveTo(cur.x, cur.y - 12); c.lineTo(cur.x, cur.y - 4); c.moveTo(cur.x, cur.y + 4); c.lineTo(cur.x, cur.y + 12);
       c.stroke();
     }
 
@@ -260,7 +272,8 @@
         const age = t - g.at;
         if (age < 0.15) continue;
         const a = Math.min(1, (age - 0.15) * 4) * Math.min(1, (3 - age) * 1.5);
-        const x = clamp(g.x + 10, 8, W - 90), y = clamp(g.y - 8, 34, H - 10);
+        const [gx, gy] = toScreen(g.x, g.y);
+        const x = clamp(gx + 10, 8, W - 90), y = clamp(gy - 8, 34, H - 10);
         ink.label(c, g.text, x, y, { size: 10, color: 'rgba(210,247,104,' + a.toFixed(2) + ')', raw: true, spacing: 0.4 });
       }
     }
@@ -310,18 +323,12 @@
   const lab = K.create({
     root, prefix: 'cc', canvas,
     resize(w, h) {
-      // When the chamber changes size, everything in it is scaled about the centre by one
-      // factor (so tracks keep their true curvature) and fitted to the new frame: sources,
-      // droplets, labels and the crosshair. A stopped chamber keeps its whole picture.
-      if (lastW && lastH && (w !== lastW || h !== lastH)) {
-        const k = Math.min(w / lastW, h / lastH);
-        const ox = (w - lastW * k) / 2, oy = (h - lastH * k) / 2;
-        for (let i = 0; i < CAP; i++) { dx[i] = dx[i] * k + ox; dy[i] = dy[i] * k + oy; }
-        for (const g of tags) { g.x = g.x * k + ox; g.y = g.y * k + oy; }
-        for (const s of sources) { s.x = clamp(s.x * k + ox, 8, w - 8); s.y = clamp(s.y * k + oy, 8, h - 8); }
-        if (cursor) { cursor.x = clamp(cursor.x * k + ox, 8, w - 8); cursor.y = clamp(cursor.y * k + oy, 8, h - 8); }
-      }
-      lastW = w; lastH = h;
+      // When the chamber changes size, the scene is scaled about the centre by one factor
+      // (so tracks keep their true curvature) and fitted to the new frame. A stopped
+      // chamber keeps its whole picture, however many times the frame changes.
+      if (!sceneW) { sceneW = w; sceneH = h; }
+      vk = Math.min(w / sceneW, h / sceneH);
+      vox = (w - sceneW * vk) / 2; voy = (h - sceneH * vk) / 2;
       if (!haze.length) { seedHaze(); if (lab.reduced) still(); }
     },
     frame(dt) { step(dt); draw(); },
@@ -331,11 +338,12 @@
 
   // Place a source at (x, y), or take away the one already there (three at most).
   function toggleSource(x, y) {
-    const hit = sources.findIndex(s => Math.hypot(s.x - x, s.y - y) < 14);
+    const hit = sources.findIndex(s => { const [sx, sy] = onScreen(s); return Math.hypot(sx - x, sy - y) < 14; });
     if (hit >= 0) sources.splice(hit, 1);
     else {
       if (sources.length >= 3) sources.shift();
-      sources.push({ x, y, due: 0.6, beta: 0 });
+      const [sx, sy] = toScene(x, y);
+      sources.push({ x: sx, y: sy, due: 0.6, beta: 0 });
     }
     lab.touched();
     if (!lab.running && !lab.reduced) lab.play();
@@ -352,22 +360,22 @@
   // From the keyboard: focus the chamber, move the crosshair with the arrow keys (Shift
   // for bigger steps), Enter or Space to place or remove a source under it.
   canvas.addEventListener('focus', () => {
-    if (!cursor) cursor = { x: lab.w / 2, y: lab.h / 2 };
+    if (!cursor) { const [x, y] = toScene(lab.w / 2, lab.h / 2); cursor = { x, y }; }
     if (!lab.running) draw();
   });
   canvas.addEventListener('blur', () => { if (!lab.running) draw(); });
   canvas.addEventListener('keydown', e => {
-    if (!cursor) cursor = { x: lab.w / 2, y: lab.h / 2 };
+    if (!cursor) { const [x, y] = toScene(lab.w / 2, lab.h / 2); cursor = { x, y }; }
     const d = e.shiftKey ? 60 : 15;
     const move = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
     if (move) {
       e.preventDefault();
-      cursor.x = clamp(cursor.x + move[0], 8, lab.w - 8);
-      cursor.y = clamp(cursor.y + move[1], 8, lab.h - 8);
+      const [x, y] = onScreen(cursor);
+      [cursor.x, cursor.y] = toScene(clamp(x + move[0], 8, lab.w - 8), clamp(y + move[1], 8, lab.h - 8));
       if (!lab.running) draw();
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      toggleSource(cursor.x, cursor.y);
+      toggleSource(...onScreen(cursor));
       if (!lab.running) draw();
     }
   });

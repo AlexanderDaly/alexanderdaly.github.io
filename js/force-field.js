@@ -357,11 +357,11 @@
 
   // When the frame changes shape (a phone turned, full screen), the figure is fitted
   // to it again: only the home positions change, the particles stay where they are.
-  let homeFor = 0;
+  let homeFor = 0, builtSeed = 'field-2026';
   function refitHome() {
     if (!home || !side) return;
     homeFor = halfX;
-    const made = makeHome(count, radio('ff-shape', 'galaxy'), (ui.seed && ui.seed.value) || 'field-2026', halfX);
+    const made = makeHome(count, radio('ff-shape', 'galaxy'), builtSeed, halfX);
     gl.bindTexture(gl.TEXTURE_2D, home);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, side, side, gl.RGBA, gl.FLOAT, made.home);
   }
@@ -370,6 +370,7 @@
     const s = sideWanted();
     const shape = radio('ff-shape', 'galaxy');
     const seed = (ui.seed && ui.seed.value) || 'field-2026';
+    builtSeed = seed;
     const n = s * s;
     const made = makeHome(n, shape, seed, halfX);
     homeFor = halfX;

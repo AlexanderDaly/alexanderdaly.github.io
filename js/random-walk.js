@@ -726,13 +726,16 @@
     }
 
     // The eased camera can fall behind a fast walker. Whenever the walker would leave a
-    // margin around the edge, the camera itself jumps just enough to keep it in.
+    // margin around the edge, the camera jumps to bring it well inside (to 35% in from
+    // that edge), so a fast walker does not make it jump again on the very next step.
     function keepInView() {
       if (!mem.w) return;
       const m = Math.min(mem.w, mem.h) * 0.14;
       const sx = mem.X(hx), sy = mem.Y(hy);
-      const tx = clamp(sx, m, mem.w - m), ty = clamp(sy, m, mem.h - m);
-      if (tx === sx && ty === sy) return;
+      if (sx >= m && sx <= mem.w - m && sy >= m && sy <= mem.h - m) return;
+      const ix = mem.w * 0.35, iy = mem.h * 0.35;
+      const tx = sx < m ? ix : sx > mem.w - m ? mem.w - ix : sx;
+      const ty = sy < m ? iy : sy > mem.h - m ? mem.h - iy : sy;
       const cx = mem.cx + (sx - tx) / mem.s, cy = mem.cy + (sy - ty) / mem.s;
       mem.view(cx, cy, mem.s);
       camX = cx; camY = cy;
