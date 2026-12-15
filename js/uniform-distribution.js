@@ -1,559 +1,339 @@
-// Uniform distribution sampler and visualization.
+// Experiment 04: from flat to bell.
 //
-// Draws seeded samples from U(0, 1), then renders both a histogram and an
-// empirical CDF against their theoretical targets.
+// Draw numbers from U(0, 1) and watch them fall, one at a time, into a
+// histogram. With one draw per sample the bars settle flat, inside the band a
+// binomial count is expected to stay in, and the empirical CDF hugs a straight
+// line within the Dvoretzky–Kiefer–Wolfowitz band. Turn up "averaged draws"
+// and each sample becomes the mean of k uniforms: the very same flat randomness
+// folds into a bell (the Bates distribution), which is the central limit
+// theorem happening in front of you.
 
-(function () {
-    'use strict';
+(() => {
+  'use strict';
+  const K = window.LabKit;
+  const root = document.querySelector('[data-lab="uniform"]');
+  if (!K || !root) return;
+  const canvas = document.getElementById('uniform-canvas');
+  const c = canvas.getContext('2d', { alpha: false });
+  const $ = id => document.getElementById(id);
+  const ui = {
+    draw: $('ud-draw'), reset: $('ud-reset'), reroll: $('ud-reroll'), seed: $('ud-seed'),
+    rate: $('ud-rate'), rateValue: $('ud-rate-value'), bins: $('ud-bins'), binsValue: $('ud-bins-value'),
+    left: $('ud-left'), leftValue: $('ud-left-value'), right: $('ud-right'), rightValue: $('ud-right-value'),
+    k: $('ud-k'), kValue: $('ud-k-value'), eq: $('ud-equation'),
+    samples: $('ud-samples'), mean: $('ud-mean'), variance: $('ud-variance'), observed: $('ud-observed'),
+    expected: $('ud-expected'), error: $('ud-error'), ks: $('ud-ks'), varLabel: $('ud-variance-label')
+  };
+  const { ink, clamp } = K;
+  const num = (el, d) => { const v = parseFloat(el && el.value); return Number.isFinite(v) ? v : d; };
 
-    const canvas = document.getElementById('uniform-canvas');
-    if (!canvas) return;
+  const FINE = 400;               // samples are also kept in 400 fine cells for the CDF
+  let rnd = K.rng('uniform-2026');
+  let n = 0, sum = 0, sumSq = 0;
+  let fine = new Uint32Array(FINE);
+  let falling = [];               // samples in the air: {x, y, v, born}
+  let sparks = [];                // where samples left the source line
+  let pending = 0;                // partial samples carried between frames
+  // Bars are counted from the exact values (400 cells do not split evenly into every
+  // bin count), so the samples themselves are kept, and the bars rebuilt when bins change.
+  let values = new Float32Array(4096);
+  let bars = new Float64Array(24), barsFor = 24, landed = 0;
+  function land(x) {
+    const b = Math.min(barsFor - 1, Math.floor(x * barsFor));
+    bars[b]++; landed++;
+  }
+  function rebar() {
+    barsFor = binCount();
+    bars = new Float64Array(barsFor);
+    landed = 0;
+    falling = [];
+    for (let i = 0; i < n; i++) land(values[i]);
+  }
 
-    const frame = canvas.parentElement;
-    const ctx = canvas.getContext('2d', { alpha: false });
-    if (!ctx) return;
-    // The equation caption laid over the frame. On phones it sits along the foot.
-    const caption = frame.querySelector('.lab-eq');
-    const projectPanel = canvas.closest('[data-project-panel]');
-    let projectActive = !projectPanel || !projectPanel.hidden;
+  const kDraws = () => clamp(Math.round(num(ui.k, 1)), 1, 12);
+  const binCount = () => clamp(Math.round(num(ui.bins, 24)), 6, 60);
+  const rate = () => clamp(num(ui.rate, 30), 1, 400);
+  function interval() {
+    let a = clamp(num(ui.left, 25), 0, 95) / 100, b = clamp(num(ui.right, 75), 5, 100) / 100;
+    if (b <= a) b = Math.min(1, a + 0.05);
+    return [a, b];
+  }
 
-    const ui = {
-        toggle: document.getElementById('ud-toggle'),
-        draw: document.getElementById('ud-draw'),
-        reset: document.getElementById('ud-reset'),
-        reroll: document.getElementById('ud-reroll'),
-        rate: document.getElementById('ud-rate'),
-        rateValue: document.getElementById('ud-rate-value'),
-        bins: document.getElementById('ud-bins'),
-        binsValue: document.getElementById('ud-bins-value'),
-        left: document.getElementById('ud-left'),
-        leftValue: document.getElementById('ud-left-value'),
-        right: document.getElementById('ud-right'),
-        rightValue: document.getElementById('ud-right-value'),
-        seed: document.getElementById('ud-seed'),
-        status: document.getElementById('ud-status'),
-        live: document.querySelector('.uniform-live'),
-        stats: document.querySelector('[data-lab="uniform"] .lab-stats'),
-        samples: document.getElementById('ud-samples'),
-        mean: document.getElementById('ud-mean'),
-        variance: document.getElementById('ud-variance'),
-        observed: document.getElementById('ud-observed'),
-        expected: document.getElementById('ud-expected'),
-        error: document.getElementById('ud-error')
-    };
+  // Bates distribution: the mean of k independent U(0,1).
+  const FACT = [1];
+  for (let i = 1; i <= 13; i++) FACT[i] = FACT[i - 1] * i;
+  const choose = (k, j) => FACT[k] / (FACT[j] * FACT[k - j]);
+  function pdf(x, k) {
+    if (x < 0 || x > 1) return 0;
+    if (k === 1) return 1;
+    const s = x * k;
+    let acc = 0;
+    for (let j = 0; j <= Math.floor(s); j++) acc += (j % 2 ? -1 : 1) * choose(k, j) * Math.pow(s - j, k - 1);
+    return Math.max(0, acc / FACT[k - 1] * k);
+  }
+  function cdf(x, k) {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    if (k === 1) return x;
+    const s = x * k;
+    let acc = 0;
+    for (let j = 0; j <= Math.floor(s); j++) acc += (j % 2 ? -1 : 1) * choose(k, j) * Math.pow(s - j, k);
+    return clamp(acc / FACT[k], 0, 1);
+  }
 
-    let W = 0, H = 0, dpr = 1;
-    // How much of the frame's foot the caption covers (0 when it sits at the top).
-    let captionFoot = 0;
-    // The first samples follow the seed the field holds when the page opens: its own
-    // default, or the one a shared link put there (js/lab-share.js fills it in first).
-    let rng = makeRng(ui.seed && ui.seed.value);
-    let samples = [];
-    let counts = [];
-    let total = 0;
-    let sum = 0;
-    let sumSq = 0;
-    // Autoplay: run whenever the lab is on screen, unless the visitor prefers reduced motion.
-    const motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
-    let running = !(motionQuery && motionQuery.matches);
-    // True while reduced motion, not the visitor, is what stopped the lab.
-    let calmed = false;
-    // The last answer from the IntersectionObserver, kept apart from tab and panel state.
-    let onScreen = true;
-    // Autoplay settles after this many samples; pressing Start keeps going.
-    const AUTOPLAY_LIMIT = 60000;
-    let userStarted = false;
-    let visible = projectActive && !document.hidden;
-    let rafId = 0;
+  function reset() {
+    rnd = K.rng((ui.seed && ui.seed.value) || 'uniform-2026');
+    n = 0; sum = 0; sumSq = 0; pending = 0;
+    fine = new Uint32Array(FINE);
+    values = new Float32Array(4096);
+    bars = new Float64Array(binCount()); barsFor = binCount(); landed = 0;
+    falling = []; sparks = [];
+    lab.touched();
+    lab.draw();
+    lab.refresh();
+  }
 
-    function clamp(v, lo, hi) {
-        return v < lo ? lo : v > hi ? hi : v;
+  function sample(count, animate) {
+    const k = kDraws();
+    for (let i = 0; i < count; i++) {
+      let x = 0;
+      const parts = [];
+      for (let j = 0; j < k; j++) { const u = rnd(); x += u; if (animate && k > 1 && j < 4) parts.push(u); }
+      x /= k;
+      if (n >= values.length) { const grown = new Float32Array(values.length * 2); grown.set(values); values = grown; }
+      values[n] = x;
+      n++; sum += x; sumSq += x * x;
+      const cell = Math.min(FINE - 1, Math.floor(x * FINE));
+      fine[cell]++;
+      // Only so many can be in the air at once; the rest land straight away.
+      if (animate && falling.length < 260) {
+        falling.push({ x, cell, y: 0, v: 0.2 + rnd() * 0.3, parts });
+        if (sparks.length < 300) sparks.push({ x, life: 1, parts });
+      } else {
+        land(x);
+      }
+    }
+  }
+
+  function advance(dt) {
+    for (const f of falling) { f.v += dt * 3.2; f.y += f.v * dt; }
+    const still = [];
+    for (const f of falling) { if (f.y >= 1) land(f.x); else still.push(f); }
+    falling = still;
+    for (const s of sparks) s.life -= dt * 2.2;
+    sparks = sparks.filter(s => s.life > 0);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Drawing
+  // ---------------------------------------------------------------------------
+  function draw() {
+    const W = lab.w, H = lab.h, dpr = lab.dpr;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const bg = c.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#0e110d'); bg.addColorStop(1, '#0a0c09');
+    c.fillStyle = bg; c.fillRect(0, 0, W, H);
+
+    const k = kDraws(), bins = binCount();
+    const [a, b] = interval();
+    const padL = 46, padR = 22;
+    const gx = padL, gw = W - padL - padR;
+    const X = x => gx + x * gw;
+    const srcY = 62;
+    const cdfH = Math.max(90, Math.min(170, H * 0.24));
+    const histTop = srcY + 56, histBot = H - cdfH - 46;
+    const histH = histBot - histTop;
+    if (barsFor !== bins) rebar();
+
+    // Interval shading through every panel.
+    c.fillStyle = 'rgba(210,247,104,.05)';
+    c.fillRect(X(a), srcY - 14, X(b) - X(a), H - srcY - 10);
+    c.strokeStyle = 'rgba(210,247,104,.35)';
+    c.setLineDash([2, 4]);
+    c.beginPath(); c.moveTo(X(a) + 0.5, srcY - 14); c.lineTo(X(a) + 0.5, H - 16); c.moveTo(X(b) + 0.5, srcY - 14); c.lineTo(X(b) + 0.5, H - 16); c.stroke();
+    c.setLineDash([]);
+    ink.label(c, 'a ' + a.toFixed(2), X(a) + 5, H - 18, { size: 9, color: ink.lime, spacing: 0, raw: true });
+    ink.label(c, 'b ' + b.toFixed(2), X(b) + 5, H - 18, { size: 9, color: ink.lime, spacing: 0, raw: true });
+
+    // The source: a line of [0, 1] where samples appear. With k > 1 the k draws
+    // flash briefly, then the sample drops from their mean.
+    ink.label(c, k === 1 ? 'Source · U(0, 1)' : 'Source · mean of ' + k + ' draws', gx, srcY - 22, { size: 9, color: ink.ink4 });
+    c.strokeStyle = ink.line2;
+    c.beginPath(); c.moveTo(gx, srcY + 0.5); c.lineTo(gx + gw, srcY + 0.5); c.stroke();
+    for (let i = 0; i <= 10; i++) {
+      c.fillStyle = ink.line2;
+      c.fillRect(X(i / 10), srcY - (i % 5 ? 3 : 6), 1, i % 5 ? 3 : 6);
+    }
+    for (const s of sparks) {
+      c.fillStyle = 'rgba(241,242,233,' + (s.life * 0.9) + ')';
+      c.fillRect(X(s.x) - 0.5, srcY - 8, 1.5, 16);
+      if (s.parts.length) {
+        c.strokeStyle = 'rgba(156,211,190,' + (s.life * 0.45) + ')';
+        c.beginPath();
+        for (const u of s.parts) { c.moveTo(X(u), srcY - 4); c.lineTo(X(s.x), srcY + 2); }
+        c.stroke();
+        c.fillStyle = 'rgba(156,211,190,' + (s.life * 0.8) + ')';
+        for (const u of s.parts) c.fillRect(X(u) - 1, srcY - 6, 2, 4);
+      }
     }
 
-    function num(el, fallback) {
-        const value = parseInt(el && el.value, 10);
-        return Number.isFinite(value) ? value : fallback;
+    // Histogram of what has landed, as density.
+    const binW = gw / bins;
+    const counts = bars;
+    let peakPdf = 0;
+    for (let i = 0; i <= 200; i++) peakPdf = Math.max(peakPdf, pdf(i / 200, k));
+    const yMax = peakPdf * 1.45;
+    const Y = d => histBot - d / yMax * histH;
+
+    // The band a fair bar should sit in: expected ± 2 binomial standard deviations.
+    if (landed > 0) {
+      c.fillStyle = 'rgba(156,211,190,.10)';
+      c.beginPath();
+      const top = [], bot = [];
+      for (let i = 0; i < bins; i++) {
+        const p = cdf((i + 1) / bins, k) - cdf(i / bins, k);
+        const sd = Math.sqrt(landed * p * (1 - p));
+        const hi = (landed * p + 2 * sd) / (landed / bins), lo = Math.max(0, landed * p - 2 * sd) / (landed / bins);
+        top.push([X(i / bins), Y(hi)], [X((i + 1) / bins), Y(hi)]);
+        bot.push([X(i / bins), Y(lo)], [X((i + 1) / bins), Y(lo)]);
+      }
+      top.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      for (let i = bot.length - 1; i >= 0; i--) c.lineTo(bot[i][0], bot[i][1]);
+      c.closePath(); c.fill();
+    }
+    let worst = 0;
+    for (let i = 0; i < bins; i++) {
+      const d = landed ? counts[i] / (landed / bins) : 0;
+      const p = cdf((i + 1) / bins, k) - cdf(i / bins, k);
+      const sd = Math.sqrt(Math.max(landed, 1) * p * (1 - p));
+      const off = landed ? Math.abs(counts[i] - landed * p) / Math.max(sd, 1e-9) : 0;
+      worst = Math.max(worst, off);
+      const x0 = X(i / bins) + 1, y0 = Y(d);
+      const mid = (i + 0.5) / bins;
+      const inI = mid >= a && mid <= b;
+      const g = c.createLinearGradient(0, y0, 0, histBot);
+      if (off > 2) { g.addColorStop(0, 'rgba(156,211,190,.95)'); g.addColorStop(1, 'rgba(156,211,190,.25)'); }
+      else if (inI) { g.addColorStop(0, 'rgba(210,247,104,.95)'); g.addColorStop(1, 'rgba(210,247,104,.25)'); }
+      else { g.addColorStop(0, 'rgba(166,173,158,.6)'); g.addColorStop(1, 'rgba(166,173,158,.12)'); }
+      c.fillStyle = g;
+      c.fillRect(x0, y0, Math.max(1, binW - 2), histBot - y0);
+    }
+    // The theoretical density, and for k > 1 the normal curve the CLT promises.
+    c.strokeStyle = ink.ink; c.lineWidth = 1.6;
+    c.beginPath();
+    for (let i = 0; i <= 240; i++) { const x = i / 240, y = Y(pdf(x, k)); if (i) c.lineTo(X(x), y); else c.moveTo(X(x), y); }
+    c.stroke(); c.lineWidth = 1;
+    if (k > 1) {
+      const sd = Math.sqrt(1 / (12 * k));
+      c.setLineDash([4, 5]); c.strokeStyle = 'rgba(156,211,190,.8)';
+      c.beginPath();
+      for (let i = 0; i <= 240; i++) { const x = i / 240, z = (x - 0.5) / sd; const y = Y(Math.exp(-z * z / 2) / (sd * Math.sqrt(2 * Math.PI))); if (i) c.lineTo(X(x), y); else c.moveTo(X(x), y); }
+      c.stroke(); c.setLineDash([]);
+    }
+    c.strokeStyle = ink.line2;
+    c.beginPath(); c.moveTo(gx, histBot + 0.5); c.lineTo(gx + gw, histBot + 0.5); c.stroke();
+    ink.label(c, 'density', 8, histTop + 8, { size: 9, color: ink.ink4 });
+    for (const v of [0, 0.5, 1]) ink.label(c, String(v), X(v), histBot + 14, { size: 9, color: ink.ink4, align: v === 0 ? 'left' : v === 1 ? 'right' : 'center', spacing: 0 });
+    const legX = gx + gw - 8;
+    ink.label(c, k === 1 ? 'flat line: 1' : 'solid: Bates(' + k + ') · dashed: normal', legX, histTop + 8, { size: 9, color: ink.ink3, align: 'right' });
+
+    // Falling samples, drawn over the bars they will join.
+    c.fillStyle = ink.lime;
+    for (const f of falling) {
+      const x = X(f.x), y = srcY + f.y * (histBot - srcY);
+      c.globalAlpha = 0.35;
+      c.fillRect(x - 0.5, y - 10 * f.v, 1.5, 10 * f.v);
+      c.globalAlpha = 1;
+      c.fillRect(x - 1.5, y - 1.5, 3, 3);
     }
 
-    function hashSeed(text) {
-        let h = 2166136261;
-        const input = String(text || 'uniform-distribution');
-        for (let i = 0; i < input.length; i++) {
-            h ^= input.charCodeAt(i);
-            h = Math.imul(h, 16777619);
-        }
-        return h >>> 0 || 1;
+    // Empirical CDF against the theory, with the DKW band and the KS distance.
+    const cy0 = H - cdfH - 26, cy1 = H - 32;
+    const CY = p => cy1 - p * (cy1 - cy0);
+    c.fillStyle = 'rgba(8,10,7,.55)';
+    c.fillRect(gx, cy0 - 4, gw, cy1 - cy0 + 8);
+    ink.label(c, 'cdf', 8, cy0 + 8, { size: 9, color: ink.ink4 });
+    if (n > 0) {
+      const eps = Math.sqrt(Math.log(2 / 0.05) / (2 * n));
+      c.fillStyle = 'rgba(156,211,190,.10)';
+      c.beginPath();
+      for (let i = 0; i <= 200; i++) { const x = i / 200; const y = CY(Math.min(1, cdf(x, k) + eps)); if (i) c.lineTo(X(x), y); else c.moveTo(X(x), y); }
+      for (let i = 200; i >= 0; i--) { const x = i / 200; c.lineTo(X(x), CY(Math.max(0, cdf(x, k) - eps))); }
+      c.closePath(); c.fill();
     }
-
-    function makeRng(seedText) {
-        let a = hashSeed(seedText);
-        return function () {
-            a += 0x6D2B79F5;
-            let t = a;
-            t = Math.imul(t ^ (t >>> 15), t | 1);
-            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-        };
+    c.strokeStyle = 'rgba(241,242,233,.7)';
+    c.beginPath();
+    for (let i = 0; i <= 200; i++) { const x = i / 200; if (i) c.lineTo(X(x), CY(cdf(x, k))); else c.moveTo(X(x), CY(cdf(x, k))); }
+    c.stroke();
+    let run = 0, ks = 0, ksAt = 0, ksE = 0, ksT = 0;
+    c.strokeStyle = ink.lime; c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(X(0), CY(0));
+    for (let i = 0; i < FINE; i++) {
+      run += fine[i];
+      const x = (i + 1) / FINE, e = n ? run / n : 0, th = cdf(x, k);
+      c.lineTo(X(x), CY(e));
+      if (Math.abs(e - th) > ks) { ks = Math.abs(e - th); ksAt = x; ksE = e; ksT = th; }
     }
-
-    function fmt(value, digits) {
-        if (!Number.isFinite(value)) return '0.000';
-        return value.toFixed(digits == null ? 3 : digits);
+    c.stroke(); c.lineWidth = 1;
+    if (n > 0) {
+      c.strokeStyle = ink.mint; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(X(ksAt), CY(ksE)); c.lineTo(X(ksAt), CY(ksT)); c.stroke(); c.lineWidth = 1;
+      ink.label(c, 'D = ' + ks.toFixed(3), X(ksAt) + (ksAt > 0.8 ? -8 : 8), (CY(ksE) + CY(ksT)) / 2 + 3, { size: 9, color: ink.mint, align: ksAt > 0.8 ? 'right' : 'left', raw: true });
     }
+    stats.ks = ks; stats.worst = worst;
+  }
+  const stats = { ks: 0, worst: 0 };
 
-    function currentBins() {
-        return clamp(num(ui.bins, 20), 6, 40);
-    }
+  function readouts() {
+    const k = kDraws();
+    const [a, b] = interval();
+    K.text(ui.rateValue, String(Math.round(rate())));
+    K.text(ui.binsValue, String(binCount()));
+    K.text(ui.leftValue, a.toFixed(2));
+    K.text(ui.rightValue, b.toFixed(2));
+    K.text(ui.kValue, String(k));
+    K.text(ui.eq, k === 1 ? 'X ~ U(0, 1) · P(a ≤ X ≤ b) = b − a' : 'X = (U₁ + … + U' + subscript(k) + ') / ' + k + ' · Var X = 1/' + (12 * k));
+    const m = n ? sum / n : 0;
+    K.text(ui.samples, n.toLocaleString('en-US'));
+    K.text(ui.mean, m.toFixed(3));
+    K.text(ui.variance, (n ? sumSq / n - m * m : 0).toFixed(4));
+    K.text(ui.varLabel, 'variance · theory ' + (1 / (12 * k)).toFixed(4));
+    // The interval ends are whole hundredths, so they fall exactly on the 400 fine cells.
+    let ins = 0;
+    for (let i = Math.round(a * FINE); i < Math.round(b * FINE); i++) ins += fine[i];
+    K.text(ui.observed, (n ? ins / n : 0).toFixed(3));
+    K.text(ui.expected, (cdf(b, k) - cdf(a, k)).toFixed(3));
+    K.text(ui.error, stats.worst.toFixed(1) + 'σ');
+    K.text(ui.ks, stats.ks.toFixed(3));
+  }
+  const subscript = k => String(k).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]);
 
-    function interval() {
-        let left = clamp(num(ui.left, 25), 0, 95) / 100;
-        let right = clamp(num(ui.right, 75), 5, 100) / 100;
-        if (right <= left) {
-            if (ui.right === document.activeElement) left = Math.max(0, right - 0.01);
-            else right = Math.min(1, left + 0.01);
-        }
-        return { left, right };
-    }
+  const lab = K.create({
+    root, prefix: 'ud', canvas,
+    frame(dt) {
+      // Samples per frame at 60 frames a second, whatever the real frame rate.
+      pending += rate() * dt * 60;
+      const whole = Math.floor(pending);
+      pending -= whole;
+      sample(whole, true);
+      advance(dt);
+      draw();
+    },
+    draw, readouts
+  });
+  if (!lab) return;
 
-    function syncIntervalInputs() {
-        const range = interval();
-        if (ui.left) ui.left.value = Math.round(range.left * 100);
-        if (ui.right) ui.right.value = Math.round(range.right * 100);
-        return range;
-    }
-
-    function resetCounts() {
-        counts = new Array(currentBins()).fill(0);
-        for (const value of samples) {
-            const bin = Math.min(counts.length - 1, Math.floor(value * counts.length));
-            counts[bin]++;
-        }
-    }
-
-    function reset() {
-        calmed = false;     // a fresh run is the visitor's doing, so nothing restarts it for them
-        rng = makeRng(ui.seed && ui.seed.value);
-        samples = [];
-        total = 0;
-        sum = 0;
-        sumSq = 0;
-        resetCounts();
-        updateReadouts();
-        render();
-        if (running && visible) startLoop();
-    }
-
-    function addSamples(n) {
-        const bins = currentBins();
-        if (counts.length !== bins) resetCounts();
-
-        for (let i = 0; i < n; i++) {
-            const value = rng();
-            samples.push(value);
-            total++;
-            sum += value;
-            sumSq += value * value;
-            counts[Math.min(bins - 1, Math.floor(value * bins))]++;
-        }
-
-    }
-
-    // Counts samples inside the selected interval incrementally, so a long
-    // run costs only the new samples each frame instead of a full rescan.
-    const insideCache = { source: null, left: NaN, right: NaN, seen: 0, inside: 0 };
-
-    function observedProbability(range) {
-        if (!total) return 0;
-        if (insideCache.source !== samples || insideCache.left !== range.left || insideCache.right !== range.right) {
-            insideCache.source = samples;
-            insideCache.left = range.left;
-            insideCache.right = range.right;
-            insideCache.seen = 0;
-            insideCache.inside = 0;
-        }
-        for (let i = insideCache.seen; i < samples.length; i++) {
-            const value = samples[i];
-            if (value >= range.left && value <= range.right) insideCache.inside++;
-        }
-        insideCache.seen = samples.length;
-        return insideCache.inside / samples.length;
-    }
-
-    function maxBinError() {
-        if (!total || !counts.length) return 0;
-        const expected = 1 / counts.length;
-        let max = 0;
-        for (const count of counts) max = Math.max(max, Math.abs(count / total - expected));
-        return max;
-    }
-
-    function resize() {
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const r = frame.getBoundingClientRect();
-        W = Math.max(1, Math.round(r.width));
-        H = Math.max(1, Math.round(r.height));
-        canvas.width = Math.round(W * dpr);
-        canvas.height = Math.round(H * dpr);
-        canvas.style.width = W + 'px';
-        canvas.style.height = H + 'px';
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        captionFoot = 0;
-        if (caption) {
-            const c = caption.getBoundingClientRect();
-            if (c.height && c.top > r.top + r.height / 2) captionFoot = Math.max(0, Math.round(r.bottom - c.top) + 2);
-        }
-        render();
-    }
-
-    function drawBackground() {
-        ctx.globalCompositeOperation = 'source-over';
-        const bg = ctx.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, '#0f130e');
-        bg.addColorStop(0.54, '#0c0f0b');
-        bg.addColorStop(1, '#090b08');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, W, H);
-
-        const glow = ctx.createRadialGradient(W * 0.48, H * 0.45, 0, W * 0.48, H * 0.45, Math.max(W, H) * 0.62);
-        glow.addColorStop(0, 'rgba(226,214,150,0.075)');
-        glow.addColorStop(0.48, 'rgba(156,211,190,0.035)');
-        glow.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, W, H);
-    }
-
-    function drawPanelBox(x, y, width, height, label) {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = 'rgba(236,255,182,0.23)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
-        ctx.fillStyle = 'rgba(226,214,150,0.72)';
-        ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
-        ctx.fillText(label, x + 10, y + 17);
-    }
-
-    function drawHistogram(plot, range) {
-        const { x, y, width, height } = plot;
-        const bins = counts.length || currentBins();
-        const expectedCount = total / bins;
-        const maxCount = Math.max(1, expectedCount * 1.6, ...counts);
-        const intervalX = x + range.left * width;
-        const intervalW = Math.max(1, (range.right - range.left) * width);
-
-        ctx.fillStyle = 'rgba(236,255,182,0.08)';
-        ctx.fillRect(intervalX, y, intervalW, height);
-
-        ctx.strokeStyle = 'rgba(241,242,233,0.12)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let i = 0; i <= 4; i++) {
-            const py = y + height * i / 4;
-            ctx.moveTo(x, py + 0.5);
-            ctx.lineTo(x + width, py + 0.5);
-        }
-        ctx.stroke();
-
-        const barW = width / bins;
-        for (let i = 0; i < bins; i++) {
-            const h = counts[i] / maxCount * height;
-            const bx = x + i * barW + 1;
-            const by = y + height - h;
-            const inBand = (i + 0.5) / bins >= range.left && (i + 0.5) / bins <= range.right;
-            const grad = ctx.createLinearGradient(0, by, 0, y + height);
-            if (inBand) {
-                grad.addColorStop(0, 'rgba(226,214,150,0.92)');
-                grad.addColorStop(1, 'rgba(236,255,182,0.25)');
-            } else {
-                grad.addColorStop(0, 'rgba(156,211,190,0.78)');
-                grad.addColorStop(1, 'rgba(156,211,190,0.16)');
-            }
-            ctx.fillStyle = grad;
-            ctx.fillRect(bx, by, Math.max(1, barW - 2), h);
-        }
-
-        if (total) {
-            const expectedY = y + height - (expectedCount / maxCount) * height;
-            ctx.strokeStyle = 'rgba(210,247,104,0.72)';
-            ctx.setLineDash([7, 7]);
-            ctx.beginPath();
-            ctx.moveTo(x, expectedY);
-            ctx.lineTo(x + width, expectedY);
-            ctx.stroke();
-            ctx.setLineDash([]);
-        }
-    }
-
-    function drawCdf(plot, range) {
-        const { x, y, width, height } = plot;
-        const intervalX = x + range.left * width;
-        const intervalW = Math.max(1, (range.right - range.left) * width);
-        ctx.fillStyle = 'rgba(236,255,182,0.08)';
-        ctx.fillRect(intervalX, y, intervalW, height);
-
-        ctx.strokeStyle = 'rgba(241,242,233,0.12)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let i = 0; i <= 4; i++) {
-            const py = y + height * i / 4;
-            const px = x + width * i / 4;
-            ctx.moveTo(x, py + 0.5);
-            ctx.lineTo(x + width, py + 0.5);
-            ctx.moveTo(px + 0.5, y);
-            ctx.lineTo(px + 0.5, y + height);
-        }
-        ctx.stroke();
-
-        ctx.strokeStyle = 'rgba(210,247,104,0.72)';
-        ctx.lineWidth = 1.2;
-        ctx.setLineDash([8, 8]);
-        ctx.beginPath();
-        ctx.moveTo(x, y + height);
-        ctx.lineTo(x + width, y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        if (!samples.length) return;
-        const stride = Math.max(1, Math.floor(samples.length / 2400));
-        const subset = [];
-        for (let i = 0; i < samples.length; i += stride) subset.push(samples[i]);
-        subset.sort((a, b) => a - b);
-
-        ctx.strokeStyle = 'rgba(156,211,190,0.88)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(x, y + height);
-        for (let i = 0; i < subset.length; i++) {
-            const px = x + subset[i] * width;
-            const py = y + height - (i + 1) / subset.length * height;
-            ctx.lineTo(px, py);
-        }
-        ctx.lineTo(x + width, y);
-        ctx.stroke();
-    }
-
-    function drawLabels(hist, cdf) {
-        ctx.fillStyle = 'rgba(241,242,233,0.48)';
-        ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace';
-        ctx.fillText('0', hist.x, hist.y + hist.height + 15);
-        ctx.fillText('1', hist.x + hist.width - 6, hist.y + hist.height + 15);
-        ctx.fillText('0', cdf.x, cdf.y + cdf.height + 15);
-        ctx.fillText('1', cdf.x + cdf.width - 6, cdf.y + cdf.height + 15);
-    }
-
-    function drawVignette() {
-        ctx.globalCompositeOperation = 'source-over';
-        const g = ctx.createRadialGradient(W * 0.5, H * 0.5, Math.min(W, H) * 0.28, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-        g.addColorStop(0, 'rgba(9,11,8,0)');
-        g.addColorStop(1, 'rgba(9,11,8,0.68)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, W, H);
-    }
-
-    function render() {
-        if (!W || !H) return;
-        const pad = W < 620 ? 24 : 34;
-        const gap = W < 620 ? 32 : 38;
-        const top = pad + 12;       // room for the upper plot's title
-        const foot = 22 + captionFoot;   // room for the 0 and 1 under the lower plot, clear of the caption
-        // Split whatever height the frame offers, so neither plot nor its axis
-        // labels can run off the bottom of a short frame on a narrow screen.
-        const room = Math.max(120, H - top - gap - foot);
-        const histH = Math.round(room * 0.58);
-        const cdfH = room - histH;
-        const hist = { x: pad, y: top, width: W - pad * 2, height: histH };
-        const cdf = { x: pad, y: hist.y + hist.height + gap, width: W - pad * 2, height: cdfH };
-        const range = syncIntervalInputs();
-
-        drawBackground();
-        drawPanelBox(hist.x, hist.y, hist.width, hist.height, 'Histogram: empirical density');
-        drawHistogram(hist, range);
-        drawPanelBox(cdf.x, cdf.y, cdf.width, cdf.height, 'CDF: empirical vs theoretical');
-        drawCdf(cdf, range);
-        drawLabels(hist, cdf);
-        drawVignette();
-    }
-
-    // Writes text only where it differs. A readout that has not changed is left alone, so
-    // a live region is never handed the same words twice.
-    function setText(el, text) {
-        if (el && el.textContent !== text) el.textContent = text;
-    }
-
-    function updateReadouts() {
-        // The readouts are a live region only while the lab is idle, when every change
-        // is one the visitor made. While it plays they change on every frame. The state is
-        // set before anything is written, so the totals the sampler settles on by itself
-        // are read out once, as the result of the run.
-        const announce = running ? 'off' : 'polite';
-        if (ui.stats && ui.stats.getAttribute('aria-live') !== announce) ui.stats.setAttribute('aria-live', announce);
-
-        const bins = currentBins();
-        const rate = clamp(num(ui.rate, 80), 5, 240);
-        const range = syncIntervalInputs();
-        const observed = observedProbability(range);
-        const mean = total ? sum / total : 0;
-        const variance = total ? (sumSq / total) - mean * mean : 0;
-
-        setText(ui.rateValue, String(rate));
-        setText(ui.binsValue, String(bins));
-        setText(ui.leftValue, fmt(range.left, 2));
-        setText(ui.rightValue, fmt(range.right, 2));
-        setText(ui.samples, String(total));
-        setText(ui.mean, fmt(mean, 3));
-        setText(ui.variance, fmt(variance, 3));
-        setText(ui.observed, fmt(observed, 3));
-        setText(ui.expected, fmt(range.right - range.left, 3));
-        setText(ui.error, fmt(maxBinError(), 3));
-        setText(ui.status, running ? 'Sampling' : (!userStarted && total >= AUTOPLAY_LIMIT ? 'Settled' : 'Idle'));
-        setText(ui.toggle, running ? 'Pause' : 'Start');
-        if (ui.live) ui.live.classList.toggle('is-running', running && visible);
-    }
-
-    function tick() {
-        if (!(running && visible)) {
-            rafId = 0;
-            updateReadouts();
-            return;
-        }
-        let batch = clamp(num(ui.rate, 80), 5, 240);
-        // Autoplay stops on the limit exactly. A run the visitor started keeps the full rate.
-        if (!userStarted) batch = Math.min(batch, AUTOPLAY_LIMIT - total);
-        if (batch > 0) addSamples(batch);
-        if (!userStarted && total >= AUTOPLAY_LIMIT) running = false;
-        render();
-        updateReadouts();
-        rafId = running ? requestAnimationFrame(tick) : 0;
-    }
-
-    function startLoop() {
-        if (rafId) return;
-        rafId = requestAnimationFrame(tick);
-    }
-
-    function stopLoop() {
-        if (!rafId) return;
-        cancelAnimationFrame(rafId);
-        rafId = 0;
-    }
-
-    if (ui.toggle) {
-        ui.toggle.addEventListener('click', () => {
-            userStarted = true;
-            running = !running;
-            calmed = false;
-            updateReadouts();
-            if (running && visible) startLoop();
-            else stopLoop();
-        });
-    }
-
-    if (ui.draw) {
-        ui.draw.addEventListener('click', () => {
-            calmed = false;
-            addSamples(100);
-            render();
-            updateReadouts();
-        });
-    }
-
-    if (ui.reset) ui.reset.addEventListener('click', reset);
-
-    if (ui.reroll) {
-        ui.reroll.addEventListener('click', () => {
-            if (ui.seed) ui.seed.value = Date.now().toString(36).slice(-8);
-            reset();
-        });
-    }
-
-    // Using any control while reduced motion holds the sampler still counts as
-    // touching it: sampling then waits for Start instead of resuming on its own.
-    if (ui.rate) ui.rate.addEventListener('input', () => { calmed = false; updateReadouts(); });
-    if (ui.bins) {
-        ui.bins.addEventListener('input', () => {
-            calmed = false;
-            resetCounts();
-            render();
-            updateReadouts();
-        });
-    }
-
-    for (const control of [ui.left, ui.right]) {
-        if (!control) continue;
-        control.addEventListener('input', () => {
-            calmed = false;
-            syncIntervalInputs();
-            render();
-            updateReadouts();
-        });
-    }
-
-    if (ui.seed) {
-        ui.seed.addEventListener('change', reset);
-        ui.seed.addEventListener('keydown', (event) => {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                reset();
-            }
-        });
-    }
-
-    // A lab can be out of sight for three unrelated reasons: the browser tab is in
-    // the background, the lab is scrolled away, or its panel is not the open one.
-    // Each is tracked on its own, so one of them coming back never overrides another.
-    function syncVisibility() {
-        visible = projectActive && onScreen && !document.hidden;
-        if (visible && running) startLoop();
-        else stopLoop();
-        updateReadouts();
-    }
-
-    document.addEventListener('visibilitychange', syncVisibility);
-
-    if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver((entries) => {
-            onScreen = entries[entries.length - 1].isIntersecting;
-            syncVisibility();
-        }, { threshold: 0, rootMargin: '100px' });
-        observer.observe(frame);
-    }
-
-    if (projectPanel) {
-        projectPanel.addEventListener('project-panel-change', (event) => {
-            projectActive = !!event.detail.active;
-            if (projectActive) resize();
-            syncVisibility();
-        });
-    }
-
-    // Reduced motion can be switched on while a lab is already playing. Stop it
-    // then, and pick it back up only if the preference is lifted again and the
-    // visitor has not touched the controls in between.
-    if (motionQuery) {
-        const onMotionChange = () => {
-            if (motionQuery.matches) {
-                if (running) {
-                    running = false;
-                    calmed = true;
-                }
-            } else if (calmed) {
-                calmed = false;
-                running = true;
-            }
-            syncVisibility();
-        };
-        if (motionQuery.addEventListener) motionQuery.addEventListener('change', onMotionChange);
-        else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
-    }
-
-    if ('ResizeObserver' in window) {
-        const ro = new ResizeObserver(resize);
-        ro.observe(frame);
-    } else {
-        window.addEventListener('resize', resize);
-    }
-
-    resetCounts();
-    resize();
-    updateReadouts();
-    if (running && visible) startLoop();
+  if (ui.draw) ui.draw.addEventListener('click', () => { lab.touched(); sample(1000, !lab.reduced); if (!lab.running) rebar(); draw(); lab.refresh(); });
+  if (ui.reset) ui.reset.addEventListener('click', reset);
+  if (ui.reroll) ui.reroll.addEventListener('click', () => { ui.seed.value = K.freshSeed(); reset(); });
+  if (ui.k) { ui.k.addEventListener('input', () => { lab.touched(); lab.refresh(); draw(); }); ui.k.addEventListener('change', reset); }
+  for (const el of [ui.rate, ui.bins, ui.left, ui.right]) if (el) el.addEventListener('input', () => {
+    lab.touched();
+    lab.refresh(); draw();
+  });
+  if (ui.seed) {
+    ui.seed.addEventListener('change', reset);
+    ui.seed.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); reset(); } });
+  }
+  reset();
 })();
