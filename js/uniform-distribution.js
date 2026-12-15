@@ -349,11 +349,13 @@
       pending += rate() * dt * 60;
       const whole = Math.floor(pending);
       pending -= whole;
-      sample(whole, true);
+      // The history has a ceiling, and an unattended run stops much sooner: at the limit
+      // no new samples are drawn, and the lab pauses once the last ones have landed.
+      const limit = attended ? MAX_SAMPLES : UNATTENDED;
+      if (n < limit) sample(Math.min(whole, limit - n), true);
       advance(dt);
       draw();
-      // The history has a ceiling; an unattended run stops much sooner.
-      if ((n >= MAX_SAMPLES || (!attended && n >= UNATTENDED)) && !falling.length) lab.pause();
+      if (n >= limit && !falling.length) lab.pause();
     },
     draw, readouts
   });
