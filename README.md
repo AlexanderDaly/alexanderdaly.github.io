@@ -40,7 +40,7 @@ The source for [alexanderdaly.github.io](https://alexanderdaly.github.io). Plain
 | --- | --- |
 | `index.html` | Home: the WebGL2 strange-attractor hero, the manifesto, work, laboratory and writing |
 | `work.html`, `work/` | Case studies: NeuroFHE Relay & ENER, and Golem Harness, each with a live demo |
-| `projects.html` | The laboratory: five interactive experiments, each with full screen, a settings link and image export |
+| `projects.html` | The laboratory: six interactive experiments, each with full screen, a settings link and image export |
 | `projects/vector-physics-sandbox/` | The GPU force field on a page of its own, edge to edge |
 | `blog.html`, `posts/` | Writing. Essays carry their own inline simulations |
 | `about.html` | About, Now and the colophon |
@@ -54,6 +54,7 @@ The source for [alexanderdaly.github.io](https://alexanderdaly.github.io). Plain
 | `js/work-demos.js`, `js/lost.js`, `js/lab-share.js` | Case-study demos, the 404 walker, lab run links |
 | `js/lab-kit.js` | The labs' shared runtime: canvas sizing, play only while visible, reduced motion, readouts, full screen |
 | `js/random-walk.js`, `js/force-field.js`, `js/ecosystem.js`, `js/uniform-distribution.js`, `js/chamber-lab.js` | The five experiments: walks, the WebGL2 particle field, the firefly meadow, flat to bell, the cloud chamber |
+| `js/blind-arithmetic.js` | Blind Arithmetic: a real (toy-sized) lattice encryption scheme in BigInt, adding and multiplying encrypted bytes while the noise budget runs out |
 | `js/cloud-chamber.js` | The ambient chamber behind the Writing page head |
 | `fonts/` | Inter, Instrument Serif and JetBrains Mono, self-hosted under the OFL |
 | `og/` | 1200 by 630 share images, one per page |

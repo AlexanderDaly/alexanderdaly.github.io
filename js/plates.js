@@ -208,6 +208,62 @@
     }
   };
 
+  // --- Blind arithmetic: ciphertext that scrambles while the noise climbs ----
+  defs.cipher = {
+    fps: 24, still: 90, warm: 0,
+    init(p) {
+      return { noise: 2, steps: 0, clock: 0, crack: 0, glyphs: null, rows: 0, cols: 0 };
+    },
+    draw(p, s, dt) {
+      const { ctx, w, h } = p;
+      ctx.fillStyle = BG; ctx.fillRect(0, 0, w, h);
+      const fs = Math.max(10, Math.min(15, Math.round(h / 16)));
+      const lh = fs * 1.55, cw = fs * 0.62;
+      const cols = Math.max(12, Math.floor((w - 36) / cw)), rows = Math.max(3, Math.floor((h * 0.62 - 30) / lh));
+      if (!s.glyphs || s.rows !== rows || s.cols !== cols) {
+        s.rows = rows; s.cols = cols; s.glyphs = [];
+        for (let i = 0; i < rows * cols; i++) s.glyphs.push((p.rng() * 16) | 0);
+      }
+      // every so often the server runs one more multiplication
+      s.clock += dt;
+      if (s.clock > 0.9) {
+        s.clock = 0;
+        if (s.crack > 0) { s.crack -= 1; if (s.crack <= 0) { s.noise = 2; s.steps = 0; } }
+        else { s.steps++; s.noise += 6 + p.rng() * 4; if (s.noise >= 39) s.crack = 3; }
+        for (let i = 0; i < s.glyphs.length; i++) if (p.rng() < 0.6) s.glyphs[i] = (p.rng() * 16) | 0;
+      }
+      for (let i = 0; i < s.glyphs.length; i++) if (p.rng() < 0.01) s.glyphs[i] = (p.rng() * 16) | 0;
+      ctx.font = mono(fs);
+      ctx.textBaseline = 'alphabetic';
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const fresh = s.clock < 0.3 && p.rng() < 0.4;
+          ctx.fillStyle = rgba(fresh ? LIME : DIM, fresh ? 0.9 : 0.55);
+          ctx.fillText('0123456789abcdef'[s.glyphs[r * cols + c]], 18 + c * cw, 26 + r * lh + fs);
+        }
+      }
+      // the phase word: message on the left, noise climbing in from the right
+      const bits = 48, gap = 2, bx = 18, bw = (w - 36 - gap * (bits - 1)) / bits, by = h - 54, bh = 26;
+      const top = Math.min(48, Math.ceil(s.noise));
+      const RED = '255,122,92', AMB = '242,193,78';
+      for (let k = 0; k < bits; k++) {
+        const bit = bits - 1 - k;
+        let col, a = 1;
+        if (bit >= 40) { col = s.crack > 0 ? RED : LIME; a = s.crack > 0 ? 0.5 + 0.5 * p.rng() : ((bit * 7 + 3) % 3 ? 0.35 : 0.95); }
+        else if (bit < top) { col = bit > 32 ? RED : bit > 24 ? AMB : MINT; a = 0.45 + 0.5 * p.rng(); }
+        else { col = DIM; a = 0.12; }
+        ctx.fillStyle = rgba(col, a);
+        ctx.fillRect(bx + k * (bw + gap), by, bw, bh);
+      }
+      const tx = bx + 8 * (bw + gap) - gap / 2;
+      ctx.strokeStyle = 'rgba(255,122,92,0.9)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(tx, by - 6); ctx.lineTo(tx, by + bh + 6); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = mono(10);
+      ctx.fillStyle = rgba(s.crack > 0 ? RED : INK, 0.7);
+      ctx.fillText(s.crack > 0 ? 'NOISE REACHED THE MESSAGE' : 'NOISE BUDGET ' + Math.max(0, 39 - top) + ' BITS · DEPTH ' + s.steps, bx, h - 12);
+    }
+  };
+
   // --- Cloud chamber: ionisation tracks condensing and fading ----------------
   defs.chamber = {
     fps: 30, still: 160, warm: 50,

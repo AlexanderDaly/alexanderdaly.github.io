@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Experiments — Alexander Daly</title>
-<meta name="description" content="Five live experiments by Alexander Daly: 65,536 random walkers, a million-particle GPU force field, a firefly meadow that synchronises, uniform draws folding into a bell curve, and a cloud chamber with a magnetic field. The seeded ones can be shared as a link to the same seed and settings.">
+<meta name="description" content="Six live experiments by Alexander Daly: 65,536 random walkers, a million-particle GPU force field, a firefly meadow that synchronises, uniform draws folding into a bell curve, a cloud chamber with a magnetic field, and real encrypted arithmetic racing its own noise. The seeded ones can be shared as a link to the same seed and settings.">
 <meta name="author" content="Alexander Daly">
 <meta name="theme-color" content="#10120f">
 <meta name="color-scheme" content="dark">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Alexander Daly">
 <meta property="og:title" content="Experiments — Alexander Daly">
-<meta property="og:description" content="Five live experiments by Alexander Daly: 65,536 random walkers, a million-particle GPU force field, a firefly meadow that synchronises, uniform draws folding into a bell curve, and a cloud chamber with a magnetic field. The seeded ones can be shared as a link to the same seed and settings.">
+<meta property="og:description" content="Six live experiments by Alexander Daly: 65,536 random walkers, a million-particle GPU force field, a firefly meadow that synchronises, uniform draws folding into a bell curve, a cloud chamber with a magnetic field, and real encrypted arithmetic racing its own noise. The seeded ones can be shared as a link to the same seed and settings.">
 <meta property="og:url" content="https://alexanderdaly.github.io/projects.html">
 <meta property="og:image" content="https://alexanderdaly.github.io/og/experiments.jpg">
 <meta property="og:image:width" content="1200">
@@ -38,6 +38,7 @@
 <script defer src="/js/ecosystem.js"></script>
 <script defer src="/js/uniform-distribution.js"></script>
 <script defer src="/js/chamber-lab.js"></script>
+<script defer src="/js/blind-arithmetic.js"></script>
 </head>
 <body data-nav="lab">
 <!-- chrome:header -->
@@ -53,7 +54,7 @@
 <div class="wrap">
 <span class="eyebrow"><b>02</b> The laboratory</span>
 <h1><span class="reveal-line"><span>The experiment</span></span> <span class="reveal-line"><span style="--d:.08s"><em>index.</em></span></span></h1>
-<div class="page-head-row"><p class="lede reveal" style="--d:.2s">Five instruments for watching simple rules turn into patterns. Everything runs live in your browser, everything answers your hand, and every one can go full screen. The seeded ones share their exact setup as a link.</p></div>
+<div class="page-head-row"><p class="lede reveal" style="--d:.2s">Six instruments for watching simple rules turn into patterns, from random walks to arithmetic done blind. Everything runs live in your browser, everything answers your hand, and every one can go full screen. The seeded ones share their exact setup as a link.</p></div>
 </div>
 </section>
 
@@ -66,6 +67,7 @@
 <button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-ecosystem" id="project-tab-ecosystem" data-project-target="ecosystem"><span class="lab-tab-n">03</span><span class="lab-tab-title">Firefly Meadow</span><span class="lab-tab-meta">Emergence</span></button>
 <button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-uniform" id="project-tab-uniform" data-project-target="uniform"><span class="lab-tab-n">04</span><span class="lab-tab-title">Flat to Bell</span><span class="lab-tab-meta">Sampling · CLT</span></button>
 <button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-chamber" id="project-tab-chamber" data-project-target="chamber"><span class="lab-tab-n">05</span><span class="lab-tab-title">Cloud Chamber</span><span class="lab-tab-meta">Particle physics</span></button>
+<button class="project-switch lab-tab" type="button" role="tab" aria-selected="false" aria-controls="project-blind" id="project-tab-blind" data-project-target="blind"><span class="lab-tab-n">06</span><span class="lab-tab-title">Blind Arithmetic</span><span class="lab-tab-meta">Encrypted computing</span></button>
 </div>
 </div>
 </section>
@@ -222,6 +224,28 @@
 <div class="lab-notes"><div><span class="eyebrow">Reading the tracks</span><p>Thickness is ionisation: slow, doubly charged alphas tear through the vapour and stop within a few centimetres. Muons from cosmic rays are so fast they barely notice it. Electrons are so light that the field bends them hard, and as collisions slow them the radius p/(qB) shrinks, so they spiral in.</p></div><div><span class="eyebrow">What it is not</span><p>Live detector data. This is a model of the shapes, rates and curls, tuned for intuition rather than measurement. The real thing is easy to build at home with isopropyl alcohol, dry ice and a fish tank, and it looks a lot like this.</p></div></div>
 </div>
 </section>
+<section class="project-panel lab-panel" id="project-blind" data-project-panel="blind" role="tabpanel" aria-labelledby="project-tab-blind" hidden>
+<div class="wrap">
+<header class="lab-intro"><div><span class="eyebrow">Experiment 06 · Encrypted computing</span><h2 id="blind-title">Math on numbers <em>nobody can see.</em></h2></div><p>Two numbers are locked under a lattice key and handed to a server that adds and multiplies them without ever reading them. The encryption is real and runs in your browser. Every operation leaves a little noise behind, and once that noise reaches the message the answer quietly turns into garbage. Find out how far you get.</p></header>
+<div class="lab" data-lab="blind">
+<div class="lab-frame lab-frame--stack">
+<canvas id="blind-canvas" role="img" aria-label="Encrypted arithmetic. On the left, the key holder's view: the value the ciphertext decrypts to, the expression computed so far and a ring showing the noise budget left. On the right, the server's view: seventeen 48-bit numbers that look random. Along the bottom, the 48-bit phase word, with the message in the top eight bits and noise climbing up from the bottom toward a red line."></canvas>
+<div class="lab-overlay" aria-hidden="true"><div class="lab-live"><span class="dot"></span><span id="ba-status">Idle</span></div><div class="lab-eq">b = ⟨a, s⟩ + Δ·m + e · decrypt m = ⌊(b − ⟨a, s⟩) / Δ⌉ · works while |e| &lt; Δ/2</div></div>
+</div>
+<aside class="lab-side" aria-label="Blind arithmetic controls">
+<div class="lab-actions"><button class="lab-btn primary" type="button" id="ba-toggle">Autopilot</button><button class="lab-btn" type="button" id="ba-boot">Bootstrap</button><button class="lab-btn" type="button" id="ba-reset">Reset</button></div>
+<div class="lab-actions" role="group" aria-label="Operations on the encrypted numbers"><button class="lab-btn" type="button" id="ba-add">X + Y</button><button class="lab-btn" type="button" id="ba-mul">X × Y</button><button class="lab-btn" type="button" id="ba-square">X²</button></div>
+<label class="lab-control" for="ba-x"><span>X, encrypted fresh <output id="ba-x-value" for="ba-x">42</output></span><input id="ba-x" type="range" min="0" max="255" value="42"></label>
+<label class="lab-control" for="ba-y"><span>Y, encrypted fresh <output id="ba-y-value" for="ba-y">7</output></span><input id="ba-y" type="range" min="0" max="255" value="7"></label>
+<label class="lab-control" for="ba-seed"><span>Key seed</span><input id="ba-seed" type="text" value="blind-2026" maxlength="32" spellcheck="false" autocomplete="off"></label>
+<div class="lab-actions"><button class="lab-btn" type="button" id="ba-reroll">New key</button><button class="lab-btn" type="button" data-lab-link>Copy settings link</button><button class="lab-btn" type="button" data-lab-save>Save image</button><button class="lab-btn" type="button" data-lab-full>Full screen</button></div>
+<div class="lab-key"><span><i class="k-lime"></i>message bits</span><span><i class="k-mint"></i>noise bits</span><span><i class="k-red"></i>the line noise must not cross</span></div>
+<div class="lab-stats" aria-live="polite" aria-atomic="true"><div class="lab-stat"><span class="lab-stat-value" id="ba-reads">42</span><span class="lab-stat-label">X decrypts to</span></div><div class="lab-stat"><span class="lab-stat-value" id="ba-truth">42</span><span class="lab-stat-label">X should be</span></div><div class="lab-stat"><span class="lab-stat-value" id="ba-budget">–</span><span class="lab-stat-label">noise budget left</span></div><div class="lab-stat"><span class="lab-stat-value" id="ba-depth">0</span><span class="lab-stat-label">multiplications deep</span></div><div class="lab-stat"><span class="lab-stat-value" id="ba-ops">0</span><span class="lab-stat-label">steps</span></div><div class="lab-stat"><span class="lab-stat-value" id="ba-size">102 B</span><span class="lab-stat-label">ciphertext for one byte</span></div></div>
+</aside>
+</div>
+<div class="lab-notes"><div><span class="eyebrow">What is real</span><p>The scheme. Your browser runs a BFV-style lattice encryption of bytes with BigInt: addition adds ciphertexts, multiplication tensors them and folds the result back down with a relinearisation key. The noise you see is measured with the secret key, never estimated. Only the sizes are toys: 16 dimensions instead of a thousand or more, so it is quick to watch and keeps nothing secret.</p></div><div><span class="eyebrow">What is staged</span><p>Bootstrap. The real thing runs the decryption itself under encryption to wash the noise out, and it is far too heavy for a web page. Here the key holder decrypts and re-encrypts with the larger noise a real bootstrap leaves behind. Noise is the hard limit of everything in encrypted computing, including <a class="link" href="/work/neurofhe-ener.html">NeuroFHE <span class="arr"></span></a></p></div></div>
+</div>
+</section>
 
 </main>
 <!-- chrome:footer -->
@@ -242,7 +266,7 @@
 <div class="statusbar" role="group" aria-label="Site status">
 <i class="sb-progress" aria-hidden="true"></i>
 <button class="sb-seed" type="button" data-reroll title="Reroll the universe"><span class="dot"></span>Universe <b data-seed-label>loading</b><span class="ico-roll" aria-hidden="true"></span></button>
-<span class="sb-info"><span id="sb-info">The laboratory / five live experiments</span></span>
+<span class="sb-info"><span id="sb-info">The laboratory / six live experiments</span></span>
 <span class="sb-pos" id="sb-pos" aria-hidden="true">X 0000 · Y 00000</span>
 <button class="sb-console" type="button" data-console aria-expanded="false" aria-controls="site-console" title="Open the console"><span class="sb-key" aria-hidden="true">~</span>Console</button>
 </div>

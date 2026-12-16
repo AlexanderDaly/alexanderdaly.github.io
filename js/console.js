@@ -19,6 +19,7 @@
     ['eco', '/projects.html#ecosystem', 'Firefly Meadow', 'lab'],
     ['uniform', '/projects.html#uniform', 'Flat to Bell', 'lab'],
     ['chamber', '/projects.html#chamber', 'Cloud Chamber', 'lab'],
+    ['blind', '/projects.html#blind', 'Blind Arithmetic', 'lab'],
     ['writing', '/blog.html', 'Writing', ''],
     ['note', '/posts/neurofhe-ener-progress.html', 'NeuroFHE & ENER: From Idea to Reference Design', 'writing'],
     ['measure', '/posts/transition-rules-measure-constructors.html', 'Transition Rules as Measure Constructors', 'writing'],

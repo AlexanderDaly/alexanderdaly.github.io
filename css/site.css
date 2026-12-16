@@ -256,6 +256,8 @@ a:hover .plate-go{background:var(--lime);border-color:var(--lime);color:var(--bg
 .lab-card{grid-column:span 4;display:flex;flex-direction:column;min-width:0}
 .lab-card--xl{grid-column:span 7}
 .lab-card--l{grid-column:span 5}
+.lab-grid .lab-card--wide{grid-column:1/-1}
+.lab-card--wide .plate{height:clamp(220px,19vw,300px)}
 .lab-card .plate{height:clamp(230px,22vw,340px);transition:border-color .4s}
 .lab-card--xl .plate,.lab-card--l .plate{height:clamp(300px,31vw,480px)}
 .lab-card:hover .plate{border-color:var(--line-2)}
