@@ -140,7 +140,10 @@
 
   // Display values ease toward the real ones so the bars climb instead of jumping.
   const view = { noise: 0, flash: 0, scramble: 0, scrambleY: 0, beam: 0, beamOp: '', crack: 0, boot: 0 };
+  // Drawing noise only. The autopilot's choices come from pilotRng, which is seeded
+  // from the key seed and never touched by drawing, so a shared link replays the same run.
   let fxRng = K.rng('blind/fx');
+  let pilotRng = K.rng('blind/blind-2026/pilot');
 
   function measure() {
     const e = noiseOf(S.X, S.mx);
@@ -179,7 +182,10 @@
   }
 
   function reset(silent) {
-    keygen((ui.seed && ui.seed.value.trim()) || 'blind-2026');
+    const seed = (ui.seed && ui.seed.value.trim()) || 'blind-2026';
+    keygen(seed);
+    pilotRng = K.rng('blind/' + seed + '/pilot');
+    pilotClock = 0; pilotPlan = null; wreckFor = 0;
     S.ops = 0; S.bootstraps = 0;
     freshY();
     freshX(true);
@@ -206,7 +212,7 @@
     } else if (kind === 'sq') {
       S.X = hMul(S.X, S.X);
       S.mx = (S.mx * S.mx) % 256;
-      S.expr = (S.expr.indexOf(' ') >= 0 ? '(' + S.expr + ')' : S.expr) + '²';
+      S.expr = (/^\d+$/.test(S.expr) ? S.expr : '(' + S.expr + ')') + '²';
       S.depth++;
       view.beamOp = '²';
     } else if (kind === 'boot') {
@@ -245,8 +251,9 @@
     if (S.broken) {
       if (wreckFor <= 0) { wreckFor = 1; pilotClock = 2.4; return; }
       wreckFor = 0;
-      ui.x.value = String(2 + fxRng.int(250));
-      ui.y.value = String(2 + fxRng.int(30));
+      ui.x.value = String(2 + pilotRng.int(250));
+      ui.y.value = String(2 + pilotRng.int(30));
+      S.bootstraps = 0;
       syncOutputs();
       freshY();
       freshX(true);
@@ -255,9 +262,9 @@
       paint();
       return;
     }
-    if (!pilotPlan) pilotPlan = fxRng() < 0.55 ? 'rescue' : 'crash';
-    if (S.budget < 12 && pilotPlan === 'rescue' && S.bootstraps < 2) { operate('boot'); pilotPlan = fxRng() < 0.5 ? 'rescue' : 'crash'; pilotClock = 1.6; return; }
-    const r = fxRng();
+    if (!pilotPlan) pilotPlan = pilotRng() < 0.55 ? 'rescue' : 'crash';
+    if (S.budget < 12 && pilotPlan === 'rescue' && S.bootstraps < 2) { operate('boot'); pilotPlan = pilotRng() < 0.5 ? 'rescue' : 'crash'; pilotClock = 1.6; return; }
+    const r = pilotRng();
     operate(r < 0.22 ? 'add' : r < 0.78 ? 'mul' : 'sq');
     pilotClock = 1.25;
   }
@@ -519,8 +526,8 @@
     if (budgetBits > 0) span(BUDGET_TOP - 1, top, budgetBits + (W < 680 ? ' bits left' : ' bits of budget'), ink.ink3, 'center');
     if (top > 0) span(Math.min(top - 1, QBITS - LOGT - 1), 0, 'noise · ' + top + ' bits', top >= BUDGET_TOP ? RED : top > BUDGET_TOP - 14 ? AMBER : ink.mint, 'right');
 
-    if (view.crack > 0.01 || S.broken) {
-      const a = S.broken ? Math.max(0.65, view.crack) : view.crack;
+    if (S.broken) {
+      const a = Math.max(0.65, view.crack);
       c.save();
       c.globalAlpha = a;
       c.fillStyle = RED;
@@ -578,7 +585,8 @@
   }
   function animTick(now) {
     animRaf = 0;
-    if (!lab || !lab.visible) return;
+    // Hidden mid-animation: finish it now, so the lab is not frozen half way when it returns.
+    if (!lab || !lab.visible) { settle(); paint(); return; }
     if (lab.running) return;            // the lab's own loop is drawing
     const dt = animLast ? Math.min(0.05, (now - animLast) / 1000) : 1 / 60;
     animLast = now;
@@ -606,7 +614,7 @@
     resize(w, h, dpr) { W = w; H = h; DPR = dpr; },
     frame(dt) {
       pilot(dt);
-      advance(dt);
+      if (lab.reduced) settle(); else advance(dt);
       paint();
     },
     draw() { if (lab && lab.reduced) settle(); paint(); },
@@ -637,6 +645,8 @@
 
   syncOutputs();
   reset(true);
+  settle();          // the first view shows the real ciphertext, not a scramble in progress
+  paint();
   lab.refresh();
 
   // A small hook for tests and the curious: the scheme itself, nothing hidden.
