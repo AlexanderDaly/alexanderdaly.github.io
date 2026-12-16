@@ -5,7 +5,7 @@
    ========================================================================== */
 
 .lab-rack{padding:0 0 clamp(28px,3vw,48px)}
-.lab-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border:1px solid var(--line)}
+.lab-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;border:1px solid var(--line)}
 .lab-tab{position:relative;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:baseline;text-align:left;padding:20px 20px 22px;border-right:1px solid var(--line);color:var(--ink-2);background:var(--bg);transition:background-color .3s,color .3s}
 .lab-tab:last-child{border-right:0}
 .lab-tab-n{font:400 10.5px/1 var(--font-mono);letter-spacing:.08em;color:var(--ink-4);transition:color .3s}
@@ -81,6 +81,7 @@
 .lab-key .k-dash{border-top:2px dashed var(--ink-2)}
 .lab-key .k-ink{border-color:var(--ink)}
 .lab-key .k-heat{height:8px;border:0;background:linear-gradient(90deg,#162818,#346036,#96cd5c,#d2f768,#faffe2)}
+.lab-key .k-red{border-top:2px dashed #ff7a5c}
 .lab-key .k-dot{width:8px;height:8px;border:0;border-radius:50%;background:var(--lime)}
 
 /* Toggle switches and segmented choices. */
@@ -132,6 +133,7 @@
   .lab-tab-meta{display:none}
   .lab-frame{min-height:0;height:min(110vw,520px)}
   .lab-frame--tall{height:min(140vw,620px)}
+  .lab-frame--stack{height:min(160vw,620px)}
   .lab-eq{right:16px;top:auto;bottom:12px;left:16px;font-size:9px}
   .chamber-bar{font-size:9px}
   .lab-side{padding:16px}
