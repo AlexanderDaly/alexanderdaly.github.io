@@ -558,7 +558,7 @@
     sound.fight(false); sound.over();
     setMode('over');
     $('uv-over-score').textContent = fmt(score);
-    $('uv-over-line').textContent = beat && score > beat ? 'You beat ' + fmt(beat) + '. Send it back.' : beat ? fmt(beat - score + 10) + ' short of the score you were sent.' : record ? 'Your best yet.' : 'Your best is ' + fmt(best) + '.';
+    $('uv-over-line').textContent = !score ? 'Hold to lock on. Let go to fire. Go again.' : beat && score > beat ? 'You beat ' + fmt(beat) + '. Send it back.' : beat ? fmt(beat - score + 10) + ' short of the score you were sent.' : record ? 'Your best yet.' : 'Your best is ' + fmt(best) + '.';
     $('uv-over-wave').textContent = String(G.wave); $('uv-over-volley').textContent = String(G.bestVolley); $('uv-over-kills').textContent = String(G.kills);
     const url = new URL('/universe.html', location.origin === 'null' ? 'https://alexanderdaly.github.io' : location.origin);
     url.searchParams.set('seed', FN.seed); url.searchParams.set('beat', score); url.hash = 'defend';

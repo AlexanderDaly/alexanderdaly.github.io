@@ -203,7 +203,7 @@ a:hover .plate-go{background:var(--lime);border-color:var(--lime);color:var(--bg
 .landing-copy a,.landing-copy button{pointer-events:auto}
 .landing h1{font-size:clamp(62px,7.5vw,138px);line-height:.98;font-weight:520;letter-spacing:-.058em;margin-bottom:30px}
 .landing h1 .line{display:block}
-.landing h1 em{color:var(--lime);letter-spacing:-.035em;font-size:1.12em;line-height:.85}
+.landing h1 em{color:var(--lime);letter-spacing:-.035em;font-size:1.12em;line-height:.85;padding-left:.14em;margin-left:-.14em}   /* the p's foot hangs left of its box; Safari only repaints the box */
 .landing-lede{font-size:clamp(16px,1.25vw,19px);line-height:1.7;color:var(--ink-3);margin-bottom:32px;max-width:27em}
 .landing-cta{display:flex;flex-wrap:wrap;gap:12px}
 .field-art{position:absolute;right:calc(var(--gutter) * -.35);top:0;width:58%;height:100%;overflow:hidden}
