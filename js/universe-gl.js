@@ -169,13 +169,19 @@ uniform vec3 uA[12], uB[12], uAtm[12];
 
 const float REGION = 26.0;
 
-vec3 sky(vec3 d){
-  vec3 c = textureLod(uCube, d, 0.0).rgb;
+// Beside the hole one pixel covers a strip of sky, spread times longer than usual. Read at a
+// single point it would sparkle, so the gas is averaged along the strip and the stars thin out.
+vec3 sky(vec3 d, vec3 along, float spread){
+  vec3 c = vec3(0.0);
+  float strip = min(uPx * (spread - 1.0), 1.6), lod = max(log2(strip * .16 * float(textureSize(uCube, 0).x)), 0.0);
+  if (strip < uPx * .05) c = textureLod(uCube, d, 0.0).rgb;
+  else for (int k = 0; k < 4; k++) c += textureLod(uCube, d + along * strip * (float(k) * .25 - .375), lod).rgb * .25;
   vec3 s = d * 34.0, id = floor(s), h = hash3(id);
-  if (hash1(id + 3.0) > .84) {
-    vec3 star = normalize(id + .3 + h * .4);
-    float off = length(d - star) / max(uPx, .0007);
-    float m = (pow(h.y, 5.0) * 5.0 + .35) * clamp(.0017 / uPx, .12, 1.0);   // a coarse pixel spreads the same light
+  if (spread < 12.0 && hash1(id + 3.0) > .84) {
+    vec3 to = d - normalize(id + .3 + h * .4); float a = dot(to, along);
+    float off = length(vec2(a / spread, length(to - along * a))) / max(uPx, .0007);
+    float m = (pow(h.y, 5.0) * 5.0 + .35) * clamp(.0017 / uPx, .12, 1.0);           // a coarse pixel spreads the same light
+    m *= (12.0 - spread) / (11.0 * spread);
     c += exp(-off * off * .8) * m * mix(vec3(1.0, .74, .48), vec3(.62, .80, 1.0), h.z);
     c += m * .010 / (1.0 + off * off * .05) * step(.72, h.y);
   }
@@ -370,7 +376,7 @@ void main(){
   else worlds(p, rd, entry, h1, g1, f1, b1);
 
   vec3 col = vec3(0.0), acc = vec3(0.0), front = vec3(0.0), halo = vec3(0.0);
-  float T = 1.0, clear = 1.0, hair = 0.0;
+  vec3 along = vec3(0.0); float T = 1.0, clear = 1.0, hair = 0.0, spread = 1.0;
   if (h1.cov < .999) {
     bool eaten = false;
     if (enters) {
@@ -407,13 +413,17 @@ void main(){
       // Light aimed almost exactly at the photon orbit circles many times and arrives as a ring
       // thinner than a pixel. Left to the loop it breaks into dots, so draw it where it must be.
       float u0 = 1.0 / length(uCam), hc = inversesqrt(4.0 / 27.0 + u0 * u0 * u0);
-      float off = (h - hc) * u0 / (max(sqrt(max(1.0 - h2 * u0 * u0, 0.0)), .15) * uPx);
-      hair = exp(-off * off * .7);
+      float ahead = -dot(rd, uCam) * u0, off = (h - hc) * u0 / (max(abs(ahead), .15) * uPx);
+      // The same h also fits a ray leaving the hole behind. The ring is ahead, until one is inside the photon orbit.
+      if ((ahead > 0.0) == (u0 < 2.0 / 3.0)) hair = exp(-off * off * .7);
+      // How fast the bending changes from this pixel to the next, from the ray's closest approach were there no hole.
+      float miss = inversesqrt(max(1.0 / h2 - u0 * u0 * u0, 1e-6));
+      spread = 1.0 + 2.0 * max(ahead, 0.0) / (u0 * miss * max(miss - 2.598, .001)); along = cross(hv, v) / h;
       float g = .72 / (1.0 - .5 * hv.y / h);                                              // the same beaming as the disc
       halo = mix(uCool * .7, uHot, clamp(g * 1.05 - .12, 0.0, 1.0)) * g * g * g * 1.5;
     }
     if (!eaten) {
-      col = sky(v);
+      col = sky(v, along, spread);
       if (enters) {
         Hit h2; vec3 g2; vec4 f2, b2;
         worlds(p, v, 1e5, h2, g2, f2, b2);
@@ -649,8 +659,8 @@ void main(){
     const CUBE = opts.cube || 1024;
     const cube = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube);
-    for (let i = 0; i < 6; i++) gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA16F, CUBE, CUBE, 0, gl.RGBA, gl.HALF_FLOAT, null);
-    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(CUBE) + 1, gl.RGBA16F, CUBE, CUBE);
+    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     const cubeFbo = gl.createFramebuffer();
 
     const target = (w, h) => {
@@ -765,8 +775,9 @@ void main(){
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + baked, cube, 0);
       gl.viewport(0, 0, CUBE, CUBE); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
       quad();
-      baked++;
-      return baked >= 6;
+      if (++baked < 6) return false;
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube); gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+      return true;
     }
     // True once a frame can be drawn. Safe to call every frame while it is not.
     function prepare() { return ready() && !!def && bake(); }

@@ -84,6 +84,7 @@
   const fov = () => 2 * Math.atan(baseTan() * (1 + fovKick));
 
   function setMode(next) {
+    if (mode === 'defend' && next !== mode) hintLeft = Math.min(hintLeft, 0.01);     // how to play is no use after the run
     mode = next; dirty = true;
     stage.dataset.mode = next;
     body.classList.toggle('uv-playing', next === 'defend');
@@ -826,7 +827,7 @@
     return dt;
   }
 
-  let last = 0, raf = 0;
+  let last = 0, raf = 0, warming = 3;
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const gap = last ? now - last : 16.7; last = now;
@@ -834,6 +835,13 @@
       if (R.failed) { cancelAnimationFrame(raf); raf = 0; noWorld('The universe did not start on this graphics driver, but everything in it is a real page. Here is the chart.'); return; }
       ready = false;
       if (fall) fall.t += Math.min(0.05, gap / 1000);
+      return;
+    }
+    if (warming) {
+      // Drawn behind the loading line, one of them in flight, so that whatever the graphics driver
+      // still has to compile is compiled before anything moves.
+      const was = mode; if (warming === 2) mode = 'fly';
+      draw(0); mode = was; warming--;
       return;
     }
     if (!ready) { ready = true; dirty = true; stage.classList.add('is-ready'); if (pending) { const p = pending; pending = null; p(); } }
@@ -942,7 +950,7 @@
   if (W < 900 && innerWidth < 900) $('uv-chart').open = false;
   if (beat) { $('uv-defend').querySelector('span').textContent = 'Beat ' + fmt(beat); $('uv-defend').classList.remove('btn--ghost'); $('uv-go').classList.add('btn--ghost'); }
   const hash = location.hash.slice(1);
-  if (!beat && hash === 'defend') $('uv-defend').focus({ preventScroll: true });
+  if (beat || hash === 'defend') $('uv-defend').focus({ preventScroll: true });
   if (!beat && hash && UV.WORLDS.some(w => w.id === hash)) pending = () => goTo(hash);
 
   // For the console, and for anyone poking about.

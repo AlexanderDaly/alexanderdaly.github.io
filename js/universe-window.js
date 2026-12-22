@@ -2,14 +2,16 @@
 //
 // It costs nothing until it is nearly on screen (the renderer is fetched then), stops when
 // it leaves, and shows a still picture where WebGL 2 is missing. With reduced motion it
-// draws one frame and holds it.
+// draws one frame and holds it. The first frame makes the graphics driver compile the
+// shader, which can hold the whole page up for a moment, so it waits for a pause in the
+// scrolling; the still picture stands in until then.
 
 (() => {
   'use strict';
   const FN = window.FN, root = document.querySelector('.uv-window');
   if (!FN || !root || !('IntersectionObserver' in window)) return;
   const canvas = root.querySelector('canvas');
-  let R = null, def = null, raf = 0, last = 0, t = 0, seen = false, loading = false, drawn = false;
+  let R = null, def = null, raf = 0, last = 0, t = 0, seen = false, loading = false, drawn = false, begun = false, moved = 0;
 
   function begin() {
     R = window.UV && window.UV.renderer(canvas, { skyOnly: true, start: 4, cube: 512, max: 0.76 });
@@ -30,14 +32,14 @@
     raf = 0;
     const gap = last ? now - last : 16; last = now;
     if (R.failed) return;
-    if (R.prepare()) {
+    if ((begun || performance.now() - moved > 160) && R.prepare()) {
       if (!FN.reduced) { t += Math.min(0.05, gap / 1000); R.pace(gap); }
       const wide = root.clientWidth > 820, view = window.UV.cinema(def, t, wide ? -0.2 : 0);
       // Kept above the middle, clear of the words.
       const c = view.cam; view.basis = window.UV.basis(Math.atan2(-c[0], -c[2]) - (wide ? 0.2 : 0), Math.atan2(-c[1], 21) - 0.13, -0.13);
       if (!wide) view.fov = 1.35;
       R.render({ ...view, time: t });
-      root.classList.add('is-live'); drawn = true;
+      root.classList.add('is-live'); drawn = begun = true;
       if (FN.reduced) return;
     }
     raf = requestAnimationFrame(tick);
@@ -56,6 +58,7 @@
     document.head.appendChild(script);
   }, { rootMargin: '200px 0px' }).observe(root);
   document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else wake(); });
+  addEventListener('scroll', () => { moved = performance.now(); }, { passive: true });
   FN.on('seed', () => { if (R) grow(); });
   FN.on('motion', () => { drawn = false; wake(); });
 })();
