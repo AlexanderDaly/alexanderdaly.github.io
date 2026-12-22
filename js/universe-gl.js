@@ -182,23 +182,46 @@ vec3 sky(vec3 d){
   return c * uGain;
 }
 
+// Rings of gas about two pixels thick at any distance: the two nearest sizes, blended.
+float rings(float r, float a, float across){
+  float l = clamp(-log2(across * 1.9), 1.0, 8.0), lo = floor(l), k = l - lo, f = exp2(lo);
+  vec2 q = vec2(cos(a), sin(a)) * 1.5 + vec2(0.0, lo * 7.0);
+  vec3 lean = vec3(.11, .07, 1.0) * r * f;        // on a slant through the noise, which would repeat within the disc if crossed square on
+  float n = mix(vn(vec3(q, 0.0) + lean), vn(vec3(q, 0.0) + vec3(0.0, 7.0, 0.0) + lean * 2.0), k) - .5;
+  return n / sqrt(k * k + (1.0 - k) * (1.0 - k)) * (1.0 - smoothstep(.5, 1.2, across * f));
+}
+
 // Matter in the disc: gas on circular orbits, sheared by its own speed. Two copies of the
 // texture take turns, because one that kept winding up would end as a blur.
-vec4 disc(vec3 p, vec3 rd){
+// wide is how much disc one pixel covers here, seen square on. Shear winds the gas into stripes
+// far thinner than that near the hole, so what is finer than a pixel gives way to rings that are not.
+vec4 disc(vec3 p, vec3 rd, float wide){
   float r = length(p.xz);
-  if (r < 2.4 || r > uDiscOut) return vec4(0.0);
-  float ang = atan(p.z, p.x), om = 2.1 / pow(r, 1.5), cyc = 24.0, d = 0.0;
+  vec2 along = normalize(rd.xz + 1e-5);
+  float c1 = min(abs(dot(along, p.xz)) / r, 1.0), s1 = sqrt(1.0 - c1 * c1), slant = 1.0 / max(abs(rd.y), .02);
+  float across = wide * length(vec2(c1 * slant, s1)), around = wide * length(vec2(c1, s1 * slant));
+  float w = min(across, 40.0) * .5;
+  if (r + w < 2.4 || r - w > uDiscOut) return vec4(0.0);
+  float edge = smoothstep(2.4, 3.1, r) * (1.0 - smoothstep(uDiscOut * .55, uDiscOut, r));
+  if (w > .15) {                                  // a pixel wider than the edge sees the share of it that is disc
+    float share = clamp((min(r + w, uDiscOut * .78) - max(r - w, 2.75)) / (2.0 * w), 0.0, 1.0);
+    edge = mix(edge, share, smoothstep(.15, .6, w)); r = clamp(r, 2.75, uDiscOut);
+  }
+  if (edge <= 0.0) return vec4(0.0);
+  float ang = atan(p.z, p.x), om = 2.1 / pow(r, 1.5), cyc = 24.0, d = .5;
   for (int k = 0; k < 2; k++) {
-    float ph = fract(uTime / cyc + float(k) * .5);
-    float a = ang - om * (ph * cyc + 40.0) * 1.35;
-    vec3 q = vec3(cos(a) * 3.2, sin(a) * 3.2, r * 2.3 + float(k) * 19.0);
-    float f = vn(q) * .5 + vn(q * vec3(2.1, 2.1, 3.1) + 5.0) * .3 + vn(q * vec3(4.3, 4.3, 5.2) + 11.0) * .2;
+    float ph = fract(uTime / cyc + float(k) * .5), turned = om * ph * cyc * 1.35, wound = turned + om * 54.0;
+    float a = ang - wound, blur = 3.2 * (1.5 * wound * across + around) / r + 2.3 * across, f = 0.0;
+    vec3 q = vec3(cos(a) * 3.2, sin(a) * 3.2, r * 2.3 + float(k) * 19.0), keep = 1.0 - smoothstep(.35, 1.3, blur * vec3(1.0, 2.3, 4.6));
+    if (keep.x > 0.0) f += (vn(q) - .5) * .5 * keep.x;
+    if (keep.y > 0.0) f += (vn(q * vec3(2.1, 2.1, 3.1) + 5.0) - .5) * .3 * keep.y;
+    if (keep.z > 0.0) f += (vn(q * vec3(4.3, 4.3, 5.2) + 11.0) - .5) * .2 * keep.z;
+    if (keep.z < 1.0) f += rings(r + float(k) * 3.7, ang - turned, across) * (1.0 - .5 * keep.x - .3 * keep.y - .2 * keep.z) * .8;
     d += f * (1.0 - abs(ph * 2.0 - 1.0));
   }
-  float edge = smoothstep(2.4, 3.1, r) * (1.0 - smoothstep(uDiscOut * .55, uDiscOut, r));
   float dens = edge * smoothstep(.24, .74, d);
   float v = sqrt(.5 / max(r - 1.0, .4));
-  vec3 dir = vec3(-p.z, 0.0, p.x) / r;
+  vec3 dir = vec3(-p.z, 0.0, p.x) / length(p.xz);
   float g = sqrt(max(1.0 - 1.5 / r, .05)) / (1.0 + v * dot(dir, rd));   // redshift and beaming
   float heat = pow(3.0 / r, 1.4) * g;
   vec3 c = mix(uCool * .7, uHot, clamp(heat * 1.05 - .12, 0.0, 1.0));
@@ -242,7 +265,9 @@ void worlds(vec3 ro, vec3 rd, float far, out Hit hit, out vec3 glow, out vec4 rf
         float a = .25 + .75 * vn(vec3(rr * 26.0, float(i) * 9.0, 2.5));
         a *= .45 + .55 * vn(vec3(rr * 90.0, 3.5, float(i)));
         a *= smoothstep(1.38, 1.46, rr) * (1.0 - smoothstep(2.25, 2.45, rr)) * (1.0 - .9 * smoothstep(.02, .0, abs(rr - 1.95)));
-        float s = dot(q, L), shade = s < 0.0 && length(q - L * s) < R ? .05 : 1.0;
+        // The light is a disc, not a point, so the shadow softens with distance.
+        float s = dot(q, L), soft = R * .05 - min(s, 0.0) * .09 + tr * uPx / max(abs(dn), .1);
+        float shade = mix(1.0, .07, smoothstep(0.0, R * .4, -s) * (1.0 - smoothstep(R - soft, R + soft, length(q - L * s))));
         vec4 ring = vec4(mix(uB[i], vec3(.9), .35) * a * shade * .5, a * .85) * veil;
         if (d > R || tr < th) rf = ring; else rb = ring;
       }
@@ -344,13 +369,13 @@ void main(){
   if (inside) { h1 = Hit(1e5, -1, 0.0); g1 = vec3(0.0); f1 = b1 = vec4(0.0); }
   else worlds(p, rd, entry, h1, g1, f1, b1);
 
-  vec3 col = vec3(0.0), acc = vec3(0.0);
-  float T = 1.0;
+  vec3 col = vec3(0.0), acc = vec3(0.0), front = vec3(0.0), halo = vec3(0.0);
+  float T = 1.0, clear = 1.0, hair = 0.0;
   if (h1.cov < .999) {
     bool eaten = false;
     if (enters) {
       p += rd * entry;
-      vec3 hv = cross(p, v); float h2 = dot(hv, hv), jitter = .75 + .5 * hash1(vec3(gl_FragCoord.xy, 1.0));
+      vec3 hv = cross(p, v); float h2 = dot(hv, hv), h = sqrt(h2), way = entry, swept = 0.0, jitter = .75 + .5 * hash1(vec3(gl_FragCoord.xy, 1.0));
       eaten = true;
       for (int i = 0; i < 128; i++) {
         if (i >= uSteps) { eaten = dot(p, p) < 9.0; break; }
@@ -358,10 +383,14 @@ void main(){
         if (r < 1.02) break;
         if (r > REGION && dot(p, v) > 0.0) { eaten = false; break; }
         float dt = clamp(.105 * (r - .72), .035, 1.7) * (i == 0 ? jitter : 1.0);
-        v -= p * (1.5 * h2 / (r2 * r2 * r) * (1.0 - smoothstep(13.0, REGION, r)) * dt);
-        vec3 pn = p + v * dt;
+        vec3 pm = p + v * dt * .5; float m2 = dot(pm, pm), m = sqrt(m2);       // bend halfway through the step
+        v -= pm * (1.5 * h2 / (m2 * m2 * m) * (1.0 - smoothstep(13.0, REGION, m)) * dt);
+        vec3 pn = pm + v * dt * .5;
+        way += dt; swept += h / m2 * dt;
+        if (swept < 3.5) { front = acc; clear = T; }
         if (p.y * pn.y < 0.0) {
-          vec4 d = disc(mix(p, pn, p.y / (p.y - pn.y)), normalize(v));
+          // Light that has been round the hole packs the whole disc into a hair: e times finer for each extra radian.
+          vec4 d = disc(mix(p, pn, p.y / (p.y - pn.y)), normalize(v), way * uPx * exp(clamp(swept - 2.3, 0.0, 6.0)));
           acc += T * d.rgb; T *= 1.0 - d.a;
           if (T < .02) { eaten = true; break; }
         }
@@ -375,6 +404,13 @@ void main(){
         p = pn;
       }
       v = normalize(v);
+      // Light aimed almost exactly at the photon orbit circles many times and arrives as a ring
+      // thinner than a pixel. Left to the loop it breaks into dots, so draw it where it must be.
+      float u0 = 1.0 / length(uCam), hc = inversesqrt(4.0 / 27.0 + u0 * u0 * u0);
+      float off = (h - hc) * u0 / (max(sqrt(max(1.0 - h2 * u0 * u0, 0.0)), .15) * uPx);
+      hair = exp(-off * off * .7);
+      float g = .72 / (1.0 - .5 * hv.y / h);                                              // the same beaming as the disc
+      halo = mix(uCool * .7, uHot, clamp(g * 1.05 - .12, 0.0, 1.0)) * g * g * g * 1.5;
     }
     if (!eaten) {
       col = sky(v);
@@ -386,7 +422,7 @@ void main(){
         col = (col + g2) * (1.0 - f2.a) + f2.rgb;
       }
     }
-    col = acc + col * T;
+    col = mix(acc + col * T, front + halo * clear, hair);
     col = col * (1.0 - b1.a) + b1.rgb;
   }
   if (h1.i >= 0) col = mix(col, surface(h1.i, uCam + rd * h1.t, rd), h1.cov);

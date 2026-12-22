@@ -722,23 +722,30 @@
 
   const css = getComputedStyle(document.documentElement);
   const lime = css.getPropertyValue('--lime').trim() || '#d2f768';
+  let panels = [], panelsAt = -1;
   function drawHud(dt) {
     ctx.clearRect(0, 0, W, H);
-    // World labels: nearest first, and one that would sit on another keeps only its dot.
+    // World labels: nearest first. One without room for its name keeps only its dot, and none sits under a panel.
     const show = mode === 'fly' || mode === 'warp', placed = [];
     if (show) {
+      if (Math.abs(clock - panelsAt) > 0.2) {
+        panelsAt = clock;
+        panels = [$('uv-chart'), $('uv-card')].filter(el => el.id === 'uv-chart' || near).map(el => el.getBoundingClientRect());
+      }
+      const covered = (x, y, w) => panels.some(r => x + w > r.left - 6 && x < r.right + 6 && y > r.top - 12 && y < r.bottom + 12);
       const spot = (at, size) => { const p = add(at, pos, -1).map(x => x * SHIP), d = len(p) / SHIP; return { s: toScreen(p), d, r: size / d / view.tan * H / 2 }; };
       const list = def.worlds.map((w, i) => ({ w, i, ...spot(w.pos, w.size) })).sort((a, b) => a.d - b.d), solid = list.concat(spot([0, 0, 0], 2.6));
       const hidden = o => solid.some(q => q.d < o.d && q.s.z > 0 && Math.hypot(q.s.x - o.s.x, q.s.y - o.s.y) < q.r);
       for (const o of list) {
-        const tag = tags[o.i], on = o.s.z > 0 && o.s.x > 10 && o.s.x < W - 10 && o.s.y > 70 && o.s.y < H - 50 && o.w !== near && !(warp && u01() > 0.05 && u01() < 0.95) && !hidden(o);
+        const tag = tags[o.i], x = o.s.x, y = o.s.y - Math.min(H * 0.3, o.r) - 12;
+        const on = o.s.z > 0 && x > 10 && x < W - 10 && o.s.y > 70 && o.s.y < H - 50 && o.w !== near && !(warp && u01() > 0.05 && u01() < 0.95) && !hidden(o) && !covered(x, y, 8);
         tag.classList.toggle('on', on);
         if (!on) continue;
-        const rad = Math.min(H * 0.3, o.r) + 12, y = o.s.y - rad;
-        const wide = o.s.x < W - 120 && !placed.some(q => Math.abs(q[0] - o.s.x) < 190 && Math.abs(q[1] - y) < 26);
-        if (wide) placed.push([o.s.x, y]);
+        const room = Math.min(o.w.name.length * 7.05, W >= 900 ? 210 : 150) + 61;    // the name, its dot and its distance
+        const wide = x + room < W && !covered(x, y, room) && !placed.some(q => x < q.x + q.room && q.x < x + room && Math.abs(q.y - y) < 26);
+        if (wide) placed.push({ x, y, room });
         tag.classList.toggle('mini', !wide);
-        tag.style.transform = 'translate(' + o.s.x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+        tag.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
         const text = o.d.toFixed(0) + ' r'; if (tag.children[2].textContent !== text) tag.children[2].textContent = text;
       }
     } else tags.forEach(t => t.classList.remove('on'));
