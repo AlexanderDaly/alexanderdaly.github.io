@@ -78,8 +78,20 @@
     }
 
     window.addEventListener('hashchange', () => {
-        showProject(projectFromHash() || currentProject(), { scroll: false });
+        const linked = projectFromHash();
+        showProject(linked || currentProject(), { scroll: !!linked });
     });
 
-    showProject(projectFromHash() || currentProject(), { scroll: false });
+    // A link that names an experiment should land on it, not on the top of the page with the
+    // experiment out of sight. Read before showProject, which writes a hash of its own.
+    const linked = projectFromHash();
+    showProject(linked || currentProject(), { scroll: false });
+    if (linked) {
+        const land = () => {
+            const panel = panels.find(item => item.dataset.projectPanel === linked);
+            if (window.scrollY < 10 && !panel.hidden) panel.scrollIntoView({ block: 'start', behavior: 'instant' });
+        };
+        if (document.readyState === 'complete') land();
+        else window.addEventListener('load', () => requestAnimationFrame(land), { once: true });
+    }
 })();

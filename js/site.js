@@ -205,7 +205,7 @@
     menu.setAttribute('aria-modal', 'true');
     menu.setAttribute('aria-label', 'Site menu');
     const links = $$('.site-nav a').map((a, i) => `<a href="${a.getAttribute('href')}"><i>0${i + 1}</i>${a.lastChild.textContent.trim()}</a>`).join('');
-    menu.innerHTML = `<button class="menu-close" type="button">Close</button><nav aria-label="Menu"><a href="/"><i>00</i>Home</a>${links}</nav>` +
+    menu.innerHTML = `<button class="menu-close" type="button">Close</button><nav aria-label="Menu"><a href="/"><i>00</i>Home</a>${links}<a href="/universe.html"><i>05</i>Universe</a></nav>` +
       `<div class="site-menu-foot"><span>Universe <span data-seed-label>${seed}</span></span><span><a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X</a> · <a href="https://github.com/AlexanderDaly" target="_blank" rel="noopener noreferrer">GitHub</a></span></div>`;
     doc.body.appendChild(menu);
     $('.menu-close', menu).addEventListener('click', () => toggleMenu(false));

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fly the universe — Alexander Daly</title>
+<meta name="description" content="Fly through the universe behind this site: a black hole that bends starlight, twelve worlds that are real pages, and Interceptor, a lock-on defence game. One seed, one universe.">
+<meta name="author" content="Alexander Daly">
+<meta name="theme-color" content="#050604">
+<meta name="color-scheme" content="dark">
+<link rel="canonical" href="https://alexanderdaly.github.io/universe.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Alexander Daly">
+<meta property="og:title" content="Fly the universe">
+<meta property="og:description" content="Fly through the universe behind this site: a black hole that bends starlight, twelve worlds that are real pages, and Interceptor, a lock-on defence game. One seed, one universe.">
+<meta property="og:url" content="https://alexanderdaly.github.io/universe.html">
+<meta property="og:image" content="https://alexanderdaly.github.io/og/universe.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@0xHondo">
+<meta name="twitter:creator" content="@0xHondo">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="alternate" type="application/rss+xml" title="Alexander Daly: Writing" href="/feed.xml">
+<link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/universe.css">
+<script>document.documentElement.className='js'</script>
+<script defer src="/js/site.js"></script>
+<script defer src="/js/universe-gl.js"></script>
+<script defer src="/js/universe-sound.js"></script>
+<script defer src="/js/universe.js"></script>
+<noscript><style>.uv-loading{display:none}.uv-title{opacity:1!important;visibility:visible!important}</style></noscript>
+</head>
+<body class="uv-page" data-nav="universe">
+<!-- chrome:header -->
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-head">
+<a class="brand" href="/" aria-label="Alexander Daly, home"><span class="brand-mark" aria-hidden="true">ad.</span><span class="brand-name">Alexander Daly</span></a>
+<nav class="site-nav" aria-label="Main"><a href="/work.html"><i>01</i>Work</a><a href="/projects.html"><i>02</i>Experiments</a><a href="/blog.html"><i>03</i>Writing</a><a href="/about.html"><i>04</i>About</a></nav>
+<div class="head-tools"><a class="head-fly" href="/universe.html" aria-current="page">Fly the universe</a><a class="head-x" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">@0xHondo</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
+</header>
+<!-- /chrome:header -->
+<main id="main">
+<div class="uv" id="uv" data-mode="title" tabindex="-1" role="group" aria-label="The universe. Use the chart to travel between worlds.">
+<canvas id="uv-gl" aria-hidden="true"></canvas>
+<canvas id="uv-hud" aria-hidden="true"></canvas>
+<div class="uv-labels" id="uv-labels" aria-hidden="true"></div>
+<p class="uv-loading">Growing a universe</p>
+
+<section class="uv-title" id="uv-title" aria-labelledby="uv-h1">
+<span class="eyebrow">You are inside <span data-seed-label>this universe</span></span>
+<h1 id="uv-h1">Fly the <em>seed.</em></h1>
+<p class="uv-lede" id="uv-lede">The phrase in the status bar grows every drawing on this site. It also grows this: one black hole and twelve worlds, each of them a real page. Land on one. Or fall in, and come out in a different universe.</p>
+<div class="uv-ways"><button class="btn" type="button" id="uv-go"><span>Take the helm</span> <i class="arr arr--right" aria-hidden="true"></i></button><button class="btn btn--ghost" type="button" id="uv-defend"><span>Play Interceptor</span></button></div>
+<div class="uv-small"><button type="button" data-uv-sound aria-pressed="false">Sound <b>off</b></button><button type="button" id="uv-daily">Today’s Interceptor run</button><button type="button" data-reroll>Another universe</button></div>
+</section>
+
+<details class="uv-chart" id="uv-chart" open>
+<summary><span>Chart</span><span id="uv-count">0 / 12 charted</span></summary>
+<ol>
+<li><button type="button" data-go="neurofhe">NeuroFHE Relay</button><a href="/work/neurofhe-ener.html" aria-label="Open the page: NeuroFHE Relay"><span>NeuroFHE Relay</span><i class="arr" aria-hidden="true"></i></a></li>
+<li><button type="button" data-go="golem">Golem Harness</button><a href="/work/golem-harness.html" aria-label="Open the page: Golem Harness"><span>Golem Harness</span><i class="arr" aria-hidden="true"></i></a></li>
+<li><button type="button" data-go="vectors">GPU Force Field</button><a href="/projects.html#vectors" aria-label="Open the page: GPU Force Field"><span>GPU Force Field</span><i class="arr" aria-hidden="true"></i></a></li>
+<li><button type="button" data-go="walk">Random Walk Lab</button><a href="/projects.html#random-walk" aria-label="Open the page: Random Walk Lab"><span>Random Walk Lab</span><i class="arr" aria-hidden="true"></i></a></li>
+<li><button type="button" data-go="eco">Firefly Meadow</button><a href="/projects.html#ecosystem" aria-label="Open the page: Firefly Meadow"><span>Firefly Meadow</span><i class="arr" aria-hidden="true"></i></a></li>
+<li><button type="button" data-go="uniform">Flat to Bell</button><a href="/projects.html#uniform" aria-label="Open the page: Flat to Bell"><span>Flat to Bell</span><i class="arr" aria-hidden="true"></i></a></li>
+<li><button type="button" data-go="chamber">Cloud Chamber</button><a href="/projects.html#chamber" aria-label="Open the page: Cloud Chamber"><span>Cloud Chamber</span><i class="arr" aria-hidden="true"></i></a></li>
+<li><button type="button" data-go="blind">Blind Arithmetic</button><a href="/projects.html#blind" aria-label="Open the page: Blind Arithmetic"><span>Blind Arithmetic</span><i class="arr" aria-hidden="true"></i></a></li>
+<li><button type="button" data-go="note">From idea to reference design</button><a href="/posts/neurofhe-ener-progress.html" aria-label="Open the page: From idea to reference design"><span>From idea to reference design</span><i class="arr" aria-hidden="true"></i></a></li>
+<li><button type="button" data-go="measure">Transition rules as measure constructors</button><a href="/posts/transition-rules-measure-constructors.html" aria-label="Open the page: Transition rules as measure constructors"><span>Transition rules as measure constructors</span><i class="arr" aria-hidden="true"></i></a></li>
+<li><button type="button" data-go="funnels">Gundam’s funnels as defensive drones</button><a href="/posts/gundam-funnels-defensive-drones.html" aria-label="Open the page: Gundam’s funnels as defensive drones"><span>Gundam’s funnels as defensive drones</span><i class="arr" aria-hidden="true"></i></a></li>
+<li><button type="button" data-go="elegy">Elegy for a broken build</button><a href="/posts/elegy-for-a-broken-build.html" aria-label="Open the page: Elegy for a broken build"><span>Elegy for a broken build</span><i class="arr" aria-hidden="true"></i></a></li>
+</ol>
+</details>
+
+<section class="uv-card" id="uv-card" aria-labelledby="uv-card-name" inert>
+<span class="eyebrow" id="uv-card-kind"></span>
+<h2 id="uv-card-name"></h2>
+<p id="uv-card-text"></p>
+<div><a class="btn btn--sm" id="uv-land" href="/">Land here <i class="arr" aria-hidden="true"></i></a><button class="btn btn--sm btn--ghost" type="button" id="uv-next">Next world</button></div>
+</section>
+
+<div class="uv-tools">
+<button class="uv-tool" type="button" id="uv-boost">Hold to boost</button>
+<button class="uv-tool uv-tool--hot" type="button" id="uv-fall">Fall in<kbd>F</kbd></button>
+<button class="uv-tool" type="button" id="uv-range">Interceptor<kbd>I</kbd></button>
+<button class="uv-tool" type="button" id="uv-photo">Photo<kbd>P</kbd></button>
+<button class="uv-tool" type="button" data-uv-sound aria-pressed="false">Sound <b>off</b><kbd>M</kbd></button>
+</div>
+
+<div class="uv-game" id="uv-game">
+<div class="uv-g-left"><span>Score</span><strong id="uv-score">0</strong><span id="uv-target"></span></div>
+<div class="uv-g-mid"><span>Wave <span id="uv-wave">01</span> · <span id="uv-chain">×1.0</span></span><span class="uv-pips" id="uv-guns" aria-hidden="true"></span></div>
+<div class="uv-g-right"><span>Hull</span><span class="uv-pips" id="uv-hull" role="img" aria-label="Hull 5 of 5"></span><button type="button" id="uv-quit">Quit</button></div>
+</div>
+
+<p class="uv-hint" id="uv-hint"></p>
+<div class="uv-banner" id="uv-banner" aria-hidden="true"><b id="uv-banner-big"></b><span id="uv-banner-small"></span></div>
+
+<section class="uv-over" id="uv-over" aria-labelledby="uv-over-score" inert>
+<div class="uv-over-in">
+<span class="eyebrow">The shell is down</span>
+<h2 id="uv-over-score">0</h2>
+<p id="uv-over-line"></p>
+<dl><div><dt>Wave</dt><dd id="uv-over-wave">0</dd></div><div><dt>Best volley</dt><dd id="uv-over-volley">0</dd></div><div><dt>Intercepts</dt><dd id="uv-over-kills">0</dd></div></dl>
+<div class="uv-ways"><button class="btn" type="button" id="uv-again">Again</button><a class="btn btn--ghost" id="uv-post" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">Post it on X <i class="arr" aria-hidden="true"></i></a></div>
+<div class="uv-small"><button type="button" id="uv-copy">Copy challenge link</button><button type="button" id="uv-leave">Back to flying</button><a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">Follow @0xHondo</a></div>
+</div>
+</section>
+<p class="sr-only" id="uv-say" role="status"></p>
+</div>
+</main>
+<!-- chrome:statusbar -->
+<div class="statusbar" role="group" aria-label="Site status">
+<i class="sb-progress" aria-hidden="true"></i>
+<button class="sb-seed" type="button" data-reroll title="Reroll the universe"><span class="dot"></span>Universe <b data-seed-label>loading</b><span class="ico-roll" aria-hidden="true"></span></button>
+<span class="sb-info"><span id="sb-info">Orbiting the hole / pick a way in</span></span>
+<span class="sb-pos" id="sb-pos" aria-hidden="true">X 0000 · Y 00000</span>
+<button class="sb-console" type="button" data-console aria-expanded="false" aria-controls="site-console" title="Open the console"><span class="sb-key" aria-hidden="true">~</span>Console</button>
+</div>
+<!-- /chrome:statusbar -->
+</body>
+</html>

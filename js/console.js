@@ -25,12 +25,14 @@
     ['measure', '/posts/transition-rules-measure-constructors.html', 'Transition Rules as Measure Constructors', 'writing'],
     ['funnels', '/posts/gundam-funnels-defensive-drones.html', 'Gundam’s Funnels Make More Sense as Defensive Drones', 'writing'],
     ['elegy', '/posts/elegy-for-a-broken-build.html', 'Elegy for a Broken Build', 'writing'],
+    ['universe', '/universe.html', 'The universe', ''],
+    ['interceptor', '/universe.html#defend', 'Interceptor', 'universe'],
     ['about', '/about.html', 'About', ''],
     ['rss', '/feed.xml', 'RSS feed', ''],
     ['x', 'https://x.com/0xHondo', '@0xHondo on X', ''],
     ['github', 'https://github.com/AlexanderDaly', 'GitHub', '']
   ];
-  const ALIASES = { experiments: 'lab', labs: 'lab', blog: 'writing', ener: 'neurofhe', index: 'home', '~': 'home', '/': 'home', twitter: 'x', feed: 'rss' };
+  const ALIASES = { fly: 'universe', defend: 'interceptor', play: 'interceptor', game: 'interceptor', experiments: 'lab', labs: 'lab', blog: 'writing', ener: 'neurofhe', index: 'home', '~': 'home', '/': 'home', twitter: 'x', feed: 'rss' };
   const pageFor = name => {
     const key = String(name || '').toLowerCase().replace(/^\/+|\/+$|\.html$/g, '') || 'home';
     return PAGES.find(page => page[0] === (ALIASES[key] || key));
@@ -122,6 +124,9 @@
     print('  attractor [name]   home page: switch the strange attractor');
     print('  shock              home page: send a shockwave through the field');
     print('  save               download the current drawing as an image');
+    print('  fly [world]        go into the universe, for example: fly golem');
+    print('  defend             hold the line in Interceptor');
+    print('  fall               universe page: go through the hole');
     print('  chaos              you probably should not');
     print('Reading', 'c-dim');
     print('  whoami   about   now   motto   poem   stats   clear   exit');
@@ -174,6 +179,20 @@
     if (want === 'next') { FN.hero.next(); print('Now showing ' + FN.hero.kind + '.', 'c-ok'); return; }
     if (FN.hero.set(want)) print('Now showing ' + FN.hero.kind + '.', 'c-ok');
     else print('Unknown attractor. Choices: ' + FN.hero.kinds.join(', ') + '.', 'c-err');
+  });
+
+  define('fly', 'go into the universe', args => {
+    const u = FN.universe, want = (args[0] || '').toLowerCase(), names = { lab: '', gpu: 'vectors' }, id = names[want] || want;
+    if (!u) { print('Going in…', 'c-ok'); setTimeout(() => { location.href = '/universe.html' + (id ? '#' + encodeURIComponent(id) : ''); }, 180); return; }
+    if (!id) { print('Worlds: ' + u.worlds.join(', ') + '.'); return; }
+    if (!u.worlds.includes(id)) { print('No such world. Choices: ' + u.worlds.join(', ') + '.', 'c-err'); return; }
+    toggle(false); u.go(id);
+  });
+  define('defend interceptor', 'play Interceptor', () => {
+    if (FN.universe) { toggle(false); FN.universe.defend(); } else commands.open.run(['interceptor']);
+  });
+  define('fall', 'go through the hole', () => {
+    if (FN.universe) { toggle(false); FN.universe.fall(); } else printLink('The hole is in the universe: ', 'go in', '/universe.html');
   });
 
   define('shock boom', 'send a shockwave through the field', () => {
