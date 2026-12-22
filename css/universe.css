@@ -1,7 +1,7 @@
 /* The universe page: a full-window stage with the interface laid over it. */
 .uv-page{overflow:hidden;height:100vh;height:100dvh;padding:0}
 /* The picture darkens itself behind the header and the game-over panel (uShade in universe-gl.js).
-   Gradients and clipping here would each stall Chrome the first time they were drawn, mid-game. */
+   Gradients, clipping and fades here would each stall Chrome the first time they were drawn. */
 .uv-page:not(.uv-flat) .site-head{background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
 .uv-page:not(.uv-flat) .head-x:not(:hover){color:var(--ink);border-color:rgba(244,245,238,.42);background:rgba(13,15,12,.5)}
 .uv-page:not(.uv-flat) .head-fly{background:rgba(13,15,12,.5)}
@@ -9,8 +9,6 @@
 .uv-page:not(.uv-flat) .site-nav a i{color:var(--ink-2)}
 .uv{position:fixed;inset:0 0 var(--bar-h) 0;background:#050604;outline:0;--glass:rgba(12,14,11,.66)}
 .uv canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none}
-#uv-gl{opacity:0;transition:opacity 1.4s}
-.uv.is-ready #uv-gl{opacity:1}
 #uv-hud{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .uv[data-mode="defend"] #uv-hud{cursor:none}
 .uv [inert]{pointer-events:none}
@@ -105,7 +103,7 @@
 .uv-over dd{font-size:26px;font-weight:540;letter-spacing:-.03em}
 .uv-over .uv-ways,.uv-over .uv-small{justify-content:center}
 
-.uv-loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:400 11px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.uv-loading{position:absolute;z-index:1;right:var(--gutter);bottom:22px;font:400 11px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
 .uv.is-ready .uv-loading,.uv-flat .uv-loading{display:none}
 
 /* No WebGL 2: the chart is the page. */

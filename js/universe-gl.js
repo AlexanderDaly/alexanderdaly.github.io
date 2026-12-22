@@ -236,7 +236,7 @@ vec4 disc(vec3 p, vec3 rd, float wide){
 }
 
 struct Hit { float t; int i; float cov; };
-void worlds(vec3 ro, vec3 rd, float far, out Hit hit, out vec3 glow, out vec4 rf, out vec4 rb){
+void worlds(vec3 ro, vec3 rd, float far, float way, vec3 along, float spread, out Hit hit, out vec3 glow, out vec4 rf, out vec4 rb){
   hit = Hit(1e5, -1, 0.0); glow = vec3(0.0); rf = vec4(0.0); rb = vec4(0.0);
   for (int i = 0; i < 12; i++) {
     vec3 P = uP[i].xyz, oc = P - ro; float R = uP[i].w;
@@ -244,7 +244,8 @@ void worlds(vec3 ro, vec3 rd, float far, out Hit hit, out vec3 glow, out vec4 rf
     if (tc < 0.0 || tc > far + R) continue;
     float d = length(oc - rd * tc);
     if (d > R * 3.0) continue;
-    float px = max(tc * uPx, 1e-4), cov = smoothstep(R + px, R - px, d);
+    float lean = dot(oc - rd * tc, along) / max(d, 1e-4);
+    float px = max((way + tc) * uPx * sqrt(1.0 + (spread * spread - 1.0) * lean * lean), 1e-4), cov = smoothstep(R + px, R - px, d) * min(R / px, 1.0);
     float th = tc - sqrt(max(R * R - d * d, 0.0));
     if (cov > 0.0 && th < hit.t && th > 0.0) { hit.t = th; hit.i = i; hit.cov = cov; }
   }
@@ -256,6 +257,7 @@ void worlds(vec3 ro, vec3 rd, float far, out Hit hit, out vec3 glow, out vec4 rf
     float d = length(oc - rd * tc);
     if (d > R * 3.0) continue;
     float th = tc - sqrt(max(R * R - d * d, 0.0)), veil = i != hit.i && tc > hit.t ? 1.0 - hit.cov : 1.0;
+    veil *= min(R / ((way + tc) * uPx * spread), 1.0);           // a pixel that covers more than the world sees less of it
     vec3 L = -normalize(P);
     if (d > R * .98) {
       vec3 n = normalize(ro + rd * tc - P);
@@ -373,15 +375,16 @@ void main(){
 
   Hit h1; vec3 g1; vec4 f1, b1;
   if (inside) { h1 = Hit(1e5, -1, 0.0); g1 = vec3(0.0); f1 = b1 = vec4(0.0); }
-  else worlds(p, rd, entry, h1, g1, f1, b1);
+  else worlds(p, rd, entry, 0.0, uRight, 1.0, h1, g1, f1, b1);
 
   vec3 col = vec3(0.0), acc = vec3(0.0), front = vec3(0.0), halo = vec3(0.0);
-  vec3 along = vec3(0.0); float T = 1.0, clear = 1.0, hair = 0.0, spread = 1.0;
-  if (h1.cov < .999) {
-    bool eaten = false;
+  vec3 along = vec3(0.0), across = vec3(0.0); float T = 1.0, clear = 1.0, hair = 0.0, spread = 1.0, way = 0.0;
+  Hit h2 = Hit(1e5, -1, 0.0); vec3 g2 = vec3(0.0); vec4 f2 = vec4(0.0), b2 = vec4(0.0);
+  bool eaten = h1.cov >= .999;
+  if (!eaten) {
     if (enters) {
-      p += rd * entry;
-      vec3 hv = cross(p, v); float h2 = dot(hv, hv), h = sqrt(h2), way = entry, swept = 0.0, jitter = .75 + .5 * hash1(vec3(gl_FragCoord.xy, 1.0));
+      p += rd * entry; way = entry;
+      vec3 hv = cross(p, v); float hh = dot(hv, hv), h = sqrt(hh), swept = 0.0, jitter = .75 + .5 * hash1(vec3(gl_FragCoord.xy, 1.0));
       eaten = true;
       for (int i = 0; i < 128; i++) {
         if (i >= uSteps) { eaten = dot(p, p) < 9.0; break; }
@@ -390,7 +393,7 @@ void main(){
         if (r > REGION && dot(p, v) > 0.0) { eaten = false; break; }
         float dt = clamp(.105 * (r - .72), .035, 1.7) * (i == 0 ? jitter : 1.0);
         vec3 pm = p + v * dt * .5; float m2 = dot(pm, pm), m = sqrt(m2);       // bend halfway through the step
-        v -= pm * (1.5 * h2 / (m2 * m2 * m) * (1.0 - smoothstep(13.0, REGION, m)) * dt);
+        v -= pm * (1.5 * hh / (m2 * m2 * m) * (1.0 - smoothstep(13.0, REGION, m)) * dt);
         vec3 pn = pm + v * dt * .5;
         way += dt; swept += h / m2 * dt;
         if (swept < 3.5) { front = acc; clear = T; }
@@ -417,25 +420,38 @@ void main(){
       // The same h also fits a ray leaving the hole behind. The ring is ahead, until one is inside the photon orbit.
       if ((ahead > 0.0) == (u0 < 2.0 / 3.0)) hair = exp(-off * off * .7);
       // How fast the bending changes from this pixel to the next, from the ray's closest approach were there no hole.
-      float miss = inversesqrt(max(1.0 / h2 - u0 * u0 * u0, 1e-6));
-      spread = 1.0 + 2.0 * max(ahead, 0.0) / (u0 * miss * max(miss - 2.598, .001)); along = cross(hv, v) / h;
+      float miss = inversesqrt(max(1.0 / hh - u0 * u0 * u0, 1e-6));
+      spread = 1.0 + 2.0 * max(ahead, 0.0) / (u0 * miss * max(miss - 2.598, .001)); across = hv / h; along = cross(across, v);
       float g = .72 / (1.0 - .5 * hv.y / h);                                              // the same beaming as the disc
       halo = mix(uCool * .7, uHot, clamp(g * 1.05 - .12, 0.0, 1.0)) * g * g * g * 1.5;
     }
+    if (enters && !eaten) worlds(p, v, 1e5, way, along, spread, h2, g2, f2, b2);
+  }
+
+  // Far off, or squeezed beside the hole, a world's pattern is finer than a pixel, so four points of
+  // it are averaged. One loop does the world in view (1) and the one seen past the hole (2), because
+  // each call of surface() would be compiled anew, and it is most of this shader.
+  vec3 s1 = vec3(0.0), s2 = vec3(0.0);
+  int n1 = h1.i < 0 ? 0 : uP[h1.i].w > h1.t * uPx * 140.0 ? 1 : 4, n2 = h2.i < 0 ? 0 : uP[h2.i].w > (way + h2.t) * uPx * spread * 140.0 ? 1 : 4;
+  for (int k = 0; k < n1 + n2; k++) {
+    bool near = k < n1; int i = near ? h1.i : h2.i, j = near ? k : k - n1, n = near ? n1 : n2;
+    vec2 q = n == 1 ? vec2(0.0) : j == 0 ? vec2(-.375, -.125) : j == 1 ? vec2(.125, -.375) : j == 2 ? vec2(.375, .125) : vec2(-.125, .375);
+    vec3 ro = near ? uCam : p, r = near ? rd + (uRight * q.x + uUp * q.y) * uPx : v + (along * q.x * spread + across * q.y) * uPx * (1.0 + way / h2.t);
+    r = normalize(r);
+    vec3 oc = uP[i].xyz - ro; float tc = dot(oc, r);
+    vec3 s = surface(i, ro + r * (tc - sqrt(max(uP[i].w * uP[i].w - dot(oc, oc) + tc * tc, 0.0))), r) / float(n);
+    if (near) s1 += s; else s2 += s;
+  }
+
+  if (h1.cov < .999) {
     if (!eaten) {
-      col = sky(v, along, spread);
-      if (enters) {
-        Hit h2; vec3 g2; vec4 f2, b2;
-        worlds(p, v, 1e5, h2, g2, f2, b2);
-        col = col * (1.0 - b2.a) + b2.rgb;
-        if (h2.i >= 0) col = mix(col, surface(h2.i, p + v * h2.t, v), h2.cov);
-        col = (col + g2) * (1.0 - f2.a) + f2.rgb;
-      }
+      col = sky(v, along, spread) * (1.0 - b2.a) + b2.rgb;
+      col = (mix(col, s2, h2.cov) + g2) * (1.0 - f2.a) + f2.rgb;
     }
     col = mix(acc + col * T, front + halo * clear, hair);
     col = col * (1.0 - b1.a) + b1.rgb;
   }
-  if (h1.i >= 0) col = mix(col, surface(h1.i, uCam + rd * h1.t, rd), h1.cov);
+  col = mix(col, s1, h1.cov);
   col = (col + g1) * (1.0 - f1.a) + f1.rgb;
   o = vec4(min(col, vec3(40.0)), 1.0);
 }`;
@@ -782,6 +798,16 @@ void main(){
     // True once a frame can be drawn. Safe to call every frame while it is not.
     function prepare() { return ready() && !!def && bake(); }
 
+    // A driver finishes compiling a shader inside the first draw that uses it, and does not say so.
+    // A fence behind that draw does: true once the graphics card is through everything it was given.
+    let fence = null;
+    function settled() {
+      if (!fence) { fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return !fence; }
+      if (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) return false;
+      gl.deleteSync(fence); fence = null;
+      return true;
+    }
+
     function view(u, s, tx, ty) {
       gl.uniform3fv(u.uEye, s.eye); gl.uniform3fv(u.uRight, s.basis[0]); gl.uniform3fv(u.uUp, s.basis[1]); gl.uniform3fv(u.uFwd, s.basis[2]); gl.uniform2f(u.uTan, tx, ty);
     }
@@ -865,7 +891,7 @@ void main(){
     }
 
     return {
-      gl, resize, render, prepare, setUniverse, pace,
+      gl, resize, render, prepare, settled, setUniverse, pace,
       get failed() { return failed; },
       get scale() { return LEVELS[level]; },
       set scale(v) { level = LEVELS.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(LEVELS[best] - v) ? i : best), 0); if (W) sizeSky(); }

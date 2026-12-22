@@ -816,7 +816,7 @@
     fx.flash *= Math.exp(-dt * 2.6); if (fx.flash < 0.004) fx.flash = 0;
     fx.hurt *= Math.exp(-dt * 2.4); if (fx.hurt < 0.004) fx.hurt = 0;
     shake *= Math.exp(-dt * 3.4);
-    if (!fall && fx.fade > 0) fx.fade = Math.max(0, fx.fade - dt * 1.4);
+    if (!fall && fx.fade > 0) fx.fade = Math.max(0, fx.fade - dt * (mode === 'title' ? 0.8 : 1.4));
     const ease = FN.reduced ? 1 : 1 - Math.exp(-dt * 5);
     shade.head = lerp(shade.head, mode === 'defend' ? 0 : 1, ease); shade.panel = lerp(shade.panel, mode === 'over' ? 1 : 0, ease);
     if (mode === 'warp' && warp) warpUpdate(dt);
@@ -827,7 +827,7 @@
     return dt;
   }
 
-  let last = 0, raf = 0, warming = 3;
+  let last = 0, raf = 0, warm = 0;
   function frame(now) {
     raf = requestAnimationFrame(frame);
     const gap = last ? now - last : 16.7; last = now;
@@ -837,11 +837,11 @@
       if (fall) fall.t += Math.min(0.05, gap / 1000);
       return;
     }
-    if (warming) {
-      // Drawn behind the loading line, one of them in flight, so that whatever the graphics driver
-      // still has to compile is compiled before anything moves.
-      const was = mode; if (warming === 2) mode = 'fly';
-      draw(0); mode = was; warming--;
+    if (warm < 3) {
+      // Two frames behind the loading line, still faded to black and one of them in flight, so the
+      // graphics driver does its compiling now. Then nothing starts until the card is through them.
+      if (warm < 2) { const was = mode; if (warm) mode = 'fly'; draw(0); mode = was; warm++; }
+      else if (R.settled()) warm = 3;
       return;
     }
     if (!ready) { ready = true; dirty = true; stage.classList.add('is-ready'); if (pending) { const p = pending; pending = null; p(); } }
