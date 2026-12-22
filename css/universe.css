@@ -1,7 +1,9 @@
 /* The universe page: a full-window stage with the interface laid over it. */
 .uv-page{overflow:hidden;height:100vh;height:100dvh;padding:0}
-.uv-page .site-head{background:linear-gradient(rgba(8,9,7,.72),transparent);border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
-.uv{position:fixed;inset:0 0 var(--bar-h) 0;background:#050604;overflow:hidden;outline:0;--glass:rgba(12,14,11,.66)}
+/* The picture darkens itself behind the header and the game-over panel (uShade in universe-gl.js).
+   Gradients and clipping here would each stall Chrome the first time they were drawn, mid-game. */
+.uv-page:not(.uv-flat) .site-head{background:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+.uv{position:fixed;inset:0 0 var(--bar-h) 0;background:#050604;outline:0;--glass:rgba(12,14,11,.66)}
 .uv canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none}
 #uv-gl{opacity:0;transition:opacity 1.4s}
 .uv.is-ready #uv-gl{opacity:1}
@@ -19,8 +21,9 @@
 .uv-tag:hover{color:var(--lime)}.uv-tag:hover i{background:var(--lime)}
 .uv-tag.mini:hover span{display:inline}
 
-.uv-title{position:absolute;left:0;bottom:0;top:0;width:min(100%,900px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:var(--head-h) var(--gutter) 24px;opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s,transform .9s var(--ease);transform:translateX(-24px);pointer-events:none;background:linear-gradient(90deg,rgba(5,6,4,.78),rgba(5,6,4,.42) 55%,transparent)}
-.uv[data-mode="title"] .uv-title{opacity:1;visibility:visible;transform:none}
+.uv-title{position:absolute;left:0;bottom:0;top:0;width:min(100%,900px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:var(--head-h) var(--gutter) 24px;opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s,transform .9s var(--ease);transform:translateX(-24px);pointer-events:none;background:linear-gradient(90deg,rgba(5,6,4,.8),rgba(5,6,4,.56) 58%,transparent)}
+.uv[data-mode="title"] .uv-title{opacity:1;visibility:visible;transform:none;animation:uv-in 1s}
+@keyframes uv-in{from{opacity:0}}
 .uv[data-mode="title"] .uv-title>*{pointer-events:auto}
 .uv-title h1{font-size:clamp(46px,8.2vw,136px);letter-spacing:-.06em;line-height:.88;margin:20px 0 26px;overflow-wrap:anywhere}
 .uv-title h1 em{color:var(--lime);letter-spacing:-.035em}
@@ -88,7 +91,7 @@
 #uv-quit:hover{color:var(--lime)}
 .uv-playing .site-head{transform:translateY(-102%);visibility:hidden}
 
-.uv-over{position:absolute;inset:0;display:grid;place-items:center;padding:24px var(--gutter);background:radial-gradient(rgba(5,6,4,.72),rgba(5,6,4,.3));opacity:0;visibility:hidden;transition:opacity .7s .25s,visibility .7s .25s;overflow-y:auto}
+.uv-over{position:absolute;inset:0;display:grid;place-items:center;padding:24px var(--gutter);opacity:0;visibility:hidden;transition:opacity .7s .25s,visibility .7s .25s;overflow-y:auto}
 .uv[data-mode="over"] .uv-over{opacity:1;visibility:visible}
 .uv-over-in{width:min(620px,100%);text-align:center}
 .uv-over h2{font-size:clamp(68px,13vw,176px);font-weight:600;letter-spacing:-.07em;line-height:.9;margin:14px 0 12px;font-variant-numeric:tabular-nums}
@@ -104,7 +107,7 @@
 /* No WebGL 2: the chart is the page. */
 .uv-flat .uv[data-mode] .uv-chart{opacity:1;visibility:visible;transform:none}
 .uv-flat{overflow:auto;height:auto}
-.uv-flat .uv{position:relative;inset:auto;min-height:calc(100vh - var(--bar-h));display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,420px);gap:40px;padding:calc(var(--head-h) + 30px) var(--gutter) 60px;background:var(--bg)}
+.uv-flat .uv{position:relative;inset:auto;overflow:hidden;min-height:calc(100vh - var(--bar-h));display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,420px);gap:40px;padding:calc(var(--head-h) + 30px) var(--gutter) 60px;background:var(--bg)}
 .uv-flat .uv canvas,.uv-flat .uv-ways,.uv-flat .uv-small,.uv-flat .uv-tools,.uv-flat .uv-game,.uv-flat .uv-card,.uv-flat .uv-labels,.uv-flat .uv-banner,.uv-flat .uv-hint,.uv-flat .uv-over,.uv-flat .uv-chart li button{display:none}
 .uv-flat .uv .uv-title,.uv-flat .uv .uv-chart{position:static;width:auto;max-height:none;opacity:1;visibility:visible;transform:none;padding-inline:0;background:none}
 .uv-flat .uv-chart ol{max-height:none}
@@ -140,7 +143,7 @@
   .uv-page .brand-name{display:none}
   .uv-card{width:min(330px,44%);bottom:66px;padding:12px 16px 14px}.uv-card h2{font-size:20px;margin:4px 0 6px}.uv-card p{font-size:13px;line-height:1.45;margin-bottom:10px}
   .uv-over h2{font-size:clamp(44px,20vh,84px);margin:6px 0}.uv-over dl{margin:10px 0 14px}.uv-over dd{font-size:20px}.uv-over .uv-small{margin-top:12px}}
-@media(prefers-reduced-motion:reduce){.uv *{transition-duration:.01s!important}}
+@media(prefers-reduced-motion:reduce){.uv *{transition-duration:.01s!important;animation:none!important}}
 @media print{.uv{display:none}}
 
 /* The window on the home page. */

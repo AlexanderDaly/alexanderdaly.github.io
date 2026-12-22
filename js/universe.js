@@ -77,6 +77,7 @@
   const mouse = { x: 0, y: 0, down: false, touch: touchy, inside: false, sx: 0, sy: 0, moved: 0 };
   const steer = { x: 0, y: 0 };
   const fx = { fade: 1, flash: 0, hurt: 0, split: 0, tunnel: 0, expose: 1 };
+  const shade = { head: 1, panel: 0, tall: 68 };   // what the picture darkens for: the header, the game-over panel
   let shake = 0, thrusting = false, fovKick = 0;
 
   const baseTan = () => Math.max(0.56, 0.44 / (W / H));    // tall screens see further up, not less across
@@ -670,12 +671,12 @@
   // ---------------------------------------------------------------------------
   // Drawing
   // ---------------------------------------------------------------------------
-  function draw(dt) {
+  function draw(dt, bare) {
     beams.length = dots.length = 0;
     const meshes = { ship: [], funnel: [], missile: [], slug: [], crate: [], node: [], core: [] };
     let cam, f = fov();
     if (mode === 'title') {
-      const c = UV.cinema(def, time, W > 900 ? -0.27 : 0);
+      const c = UV.cinema(def, time, W > 1500 ? -0.27 : W > 900 ? -0.34 : 0);     // clear of the words, which take more of a small screen
       if (W <= 900) c.basis = UV.basis(Math.atan2(-c.cam[0], -c.cam[2]), Math.atan2(-c.cam[1], 21) - 0.24, -0.13);
       view.basis = c.basis; view.eye = [0, 0, 0]; cam = c.cam;
       f = 2 * Math.atan(baseTan() * 0.92);
@@ -717,7 +718,7 @@
     }
     view.tan = Math.tan(f / 2);
     const L = norm(add(norm(pos.map(x => -x)), view.basis[1], 0.55));
-    R.render({ cam, basis: view.basis, fov: f, time, eye: view.eye, light: add(L, view.basis[2], -0.45), meshes, beams, dots, fx });
+    R.render({ cam, basis: view.basis, fov: f, time, eye: view.eye, light: add(L, view.basis[2], -0.45), meshes, beams, dots, fx, shade: bare ? null : [shade.tall / H, shade.head, shade.panel] });
   }
 
   const css = getComputedStyle(document.documentElement);
@@ -800,6 +801,7 @@
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(3.7e6 / (W * H))), hd = Math.min(window.devicePixelRatio || 1, 2);
     R.resize(Math.round(W * dpr), Math.round(H * dpr));
     hud.width = Math.round(W * hd); hud.height = Math.round(H * hd); ctx.setTransform(hd, 0, 0, hd, 0, 0);
+    shade.tall = document.querySelector('.site-head').offsetHeight;
     dirty = true;
   }
 
@@ -814,6 +816,8 @@
     fx.hurt *= Math.exp(-dt * 2.4); if (fx.hurt < 0.004) fx.hurt = 0;
     shake *= Math.exp(-dt * 3.4);
     if (!fall && fx.fade > 0) fx.fade = Math.max(0, fx.fade - dt * 1.4);
+    const ease = FN.reduced ? 1 : 1 - Math.exp(-dt * 5);
+    shade.head = lerp(shade.head, mode === 'defend' ? 0 : 1, ease); shade.panel = lerp(shade.panel, mode === 'over' ? 1 : 0, ease);
     if (mode === 'warp' && warp) warpUpdate(dt);
     else if (mode === 'fall' && fall) fallUpdate(dt);
     else if (mode === 'fly') flyUpdate(dt);
@@ -909,7 +913,7 @@
   function photo() {
     if (!ready) return;
     // Drawn and copied in one go, so the frame is still there to copy. At full quality, just once.
-    const was = R.scale; R.scale = 1; draw(0); R.scale = was;
+    const was = R.scale; R.scale = 1; draw(0, true); R.scale = was;
     FN.saveImage(canvas, 'universe-' + FN.seed, 'Universe ' + FN.seed + (near ? ' · ' + near.name : ''));
   }
 

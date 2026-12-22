@@ -476,8 +476,9 @@ void main(){ vec3 c = textureLod(uTex, uv + uPix * vec2(-1, -1), 0.0).rgb + text
  if (uCut > 0.0) { float l = max(c.r, max(c.g, c.b)); c *= max(l - uCut, 0.0) / max(l, 1e-4); c = min(c, vec3(12.0)); } o = vec4(c, 1.0); }`;
   const UP = HEAD + `in vec2 uv; out vec4 o; uniform sampler2D uTex; uniform vec2 uPix;
 void main(){ vec3 c = textureLod(uTex, uv, 0.0).rgb * 4.0; for (int i = 0; i < 4; i++) { vec2 d = i < 2 ? vec2(i * 2 - 1, 0) : vec2(0, i * 2 - 5); vec2 e = vec2((i & 1) * 2 - 1, (i & 2) - 1); c += textureLod(uTex, uv + uPix * d, 0.0).rgb * 2.0 + textureLod(uTex, uv + uPix * e, 0.0).rgb; } o = vec4(c / 16.0, 1.0); }`;
-  const FINAL = HEAD + `in vec2 uv; out vec4 o; uniform sampler2D uTex, uBloom; uniform vec4 uFx; uniform vec3 uFx2; uniform float uTime; uniform vec3 uHot;
+  const FINAL = HEAD + `in vec2 uv; out vec4 o; uniform sampler2D uTex, uBloom; uniform vec4 uFx; uniform vec3 uFx2, uShade; uniform float uTime; uniform vec3 uHot;
 // uFx: fade to black, white flash, damage, lens split. uFx2: bloom, tunnel, exposure
+// uShade: height of the page header, how dark behind it, how dark behind a panel in the middle
 float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main(){
   vec2 d = uv - .5; float r2 = dot(d, d); vec2 s = d * r2 * uFx.w;
@@ -489,6 +490,9 @@ void main(){
   c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14);
   c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
   c *= 1.0 - smoothstep(1.0 - uFx2.y, 1.25 - uFx2.y, sqrt(r2) * 1.6) * step(.001, uFx2.y);
+  // The page could lay gradients over the picture instead, but a browser stalls the first time it draws each one.
+  float head = uShade.y * .72 * clamp((uv.y - 1.0) / max(uShade.x, .001) + 1.0, 0.0, 1.0), panel = uShade.z * mix(.72, .3, min(sqrt(r2) * 1.41, 1.0));
+  c = mix(c, vec3(.022, .025, .017), 1.0 - (1.0 - head) * (1.0 - panel));
   c *= 1.0 - uFx.x;
   c += (h(gl_FragCoord.xy + fract(uTime) * 91.0) - .5) * .022;
   o = vec4(c, 1.0);
@@ -843,6 +847,7 @@ void main(){
       gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
       bind(0, gl.TEXTURE_2D, main.tex, u.uTex); bind(1, gl.TEXTURE_2D, bloom[0].tex, u.uBloom);
       gl.uniform4f(u.uFx, fx.fade || 0, fx.flash || 0, fx.hurt || 0, .006 + (fx.split || 0)); gl.uniform3f(u.uFx2, .16, fx.tunnel || 0, fx.expose || 1);
+      gl.uniform3fv(u.uShade, s.shade || [0, 0, 0]);
       gl.uniform1f(u.uTime, s.time); gl.uniform3fv(u.uHot, def.pal.hot);
       quad();
       return true;
