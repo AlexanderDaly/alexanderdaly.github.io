@@ -257,8 +257,12 @@
   });
 
   define('motto', 'the working motto', () => {
-    print('All things being equal? Inequalities provide more operators.', 'c-ok');
-    print('∀ x, y : x = y ⇒ ?   { <, >, ≤, ≥, ≠ } ⊇ { = }', 'c-dim');
+    print('Wander long enough? You get everywhere.', 'c-ok');
+    // A real <sub>: the site's mono font has no small n of its own.
+    const n = doc.createElement('sub');
+    n.textContent = 'n';
+    print('∀ x ∈ ℤ² : P( ∃ n : S', 'c-dim').append(n, ' = x ) = 1');
+    printLink('S is a random walk on an endless grid (Pólya, 1921). ', 'Try one', '/projects.html#random-walk');
   });
 
   define('poem elegy verse', 'a stanza from the Elegy', () => {

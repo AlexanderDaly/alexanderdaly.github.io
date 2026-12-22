@@ -22,11 +22,13 @@
   <img src="https://readme-typing-svg.herokuapp.com?font=Fira+Code&size=22&duration=3000&pause=1000&color=58A6FF&center=true&vCenter=true&width=500&lines=systems+thinker;worldbuilder;simulation+architect" alt="Typing SVG" />
 </p>
 
-<!-- Epigraph: "all things being equal? inequalities provide more operators" -->
+<!-- Epigraph: "wander long enough? you get everywhere" -->
 
 $$
-\forall x,y : x = y \implies \text{?} \quad \{ <, >, \leq, \geq, \neq \} \supseteq \{ = \}
+\forall x \in \mathbb{Z}^2 : P( \exists n : S_n = x ) = 1
 $$
+
+<p align="center"><sub>Wander long enough? You get everywhere. S<sub>n</sub> is a random walk on an endless grid (Pólya, 1921).</sub></p>
 
 ---
 
