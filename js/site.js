@@ -196,6 +196,29 @@
   addEventListener('storage', event => { if (event.key === 'fn-way-in') pointHome(); });
 
   // ---------------------------------------------------------------------------
+  // A click while one page fades into the next
+  // ---------------------------------------------------------------------------
+  // For that half second the browser shows pictures of the page and gives every click to the
+  // root element, so a quick visitor's click did nothing. Now the press ends the fade, and the
+  // click goes on to what was pressed.
+  const under = event => doc.elementFromPoint(event.clientX, event.clientY);
+  let pressed = null;
+  addEventListener('pointerdown', event => {
+    const fade = doc.activeViewTransition;
+    pressed = null;
+    if (!fade || event.target !== root || event.button) return;
+    fade.ready.catch(() => {});                         // ending it early is fine
+    fade.skipTransition();
+    pressed = under(event);
+  }, true);
+  addEventListener('click', event => {
+    const target = pressed;
+    pressed = null;
+    if (event.target !== root || !target || target === root || target !== under(event)) return;
+    target.dispatchEvent(new MouseEvent('click', event));
+  }, true);
+
+  // ---------------------------------------------------------------------------
   // Header: solid once scrolled, tucks away on the way down
   // ---------------------------------------------------------------------------
   const head = $('.site-head');
