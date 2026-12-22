@@ -32,16 +32,16 @@ def header(nav, url):
 <header class="site-head">
 <a class="brand" href="/" aria-label="Alexander Daly, home"><span class="brand-mark" aria-hidden="true">ad.</span><span class="brand-name">Alexander Daly</span></a>
 <nav class="site-nav" aria-label="Main">%s</nav>
-<div class="head-tools"><a class="head-x" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">@0xHondo</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
+<div class="head-tools"><a class="head-fly" href="/universe.html"%s>Fly the universe</a><a class="head-x" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">@0xHondo</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
 </header>
-''' % links
+''' % (links, ' aria-current="page"' if nav == 'universe' else '')
 
 
 FOOTER = '''<footer class="site-foot">
 <div class="wrap">
 <div class="foot-grid">
 <div><p class="foot-lede">Simple rules. Complex <em>possibilities.</em></p><p class="foot-note" style="margin-top:18px">Plain HTML, CSS and JavaScript. No frameworks, no trackers, no build step.</p></div>
-<div><h2>Site</h2><ul><li><a href="/work.html">Work</a></li><li><a href="/projects.html">Experiments</a></li><li><a href="/blog.html">Writing</a></li><li><a href="/about.html">About</a></li><li><a href="/feed.xml">RSS feed</a></li></ul></div>
+<div><h2>Site</h2><ul><li><a href="/work.html">Work</a></li><li><a href="/projects.html">Experiments</a></li><li><a href="/blog.html">Writing</a></li><li><a href="/about.html">About</a></li><li><a href="/universe.html">The universe</a></li><li><a href="/feed.xml">RSS feed</a></li></ul></div>
 <div><h2>Elsewhere</h2><ul><li><a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X / @0xHondo</a></li><li><a href="https://github.com/AlexanderDaly" target="_blank" rel="noopener noreferrer">GitHub</a></li></ul></div>
 <div><h2>This universe</h2><button class="foot-seed" type="button" data-reroll title="Reroll the universe"><span data-seed-label>loading</span><span class="ico-roll" aria-hidden="true"></span></button><p class="foot-note">Every drawing on this site grows from that seed. Reroll it, or <button class="text-btn" type="button" data-copy-universe>copy a link</button> that rebuilds this exact one.</p></div>
 </div>

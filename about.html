@@ -36,7 +36,7 @@
 <header class="site-head">
 <a class="brand" href="/" aria-label="Alexander Daly, home"><span class="brand-mark" aria-hidden="true">ad.</span><span class="brand-name">Alexander Daly</span></a>
 <nav class="site-nav" aria-label="Main"><a href="/work.html"><i>01</i>Work</a><a href="/projects.html"><i>02</i>Experiments</a><a href="/blog.html"><i>03</i>Writing</a><a href="/about.html" aria-current="page"><i>04</i>About</a></nav>
-<div class="head-tools"><a class="head-x" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">@0xHondo</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
+<div class="head-tools"><a class="head-fly" href="/universe.html">Fly the universe</a><a class="head-x" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">@0xHondo</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
 </header>
 <!-- /chrome:header -->
 <main id="main">
@@ -68,8 +68,11 @@
 <section class="sec sec--lime" aria-labelledby="motto-title">
 <div class="wrap">
 <span class="eyebrow" id="motto-title">Working motto</span>
-<blockquote class="motto reveal"><p>All things being equal? <em>Inequalities provide more operators.</em></p></blockquote>
-<p class="motto-math" aria-hidden="true">∀ x, y : x = y ⇒ ?&emsp;{ &lt;, &gt;, ≤, ≥, ≠ } ⊇ { = }</p>
+<blockquote class="motto reveal"><p>Wander long enough? <em>You get everywhere.</em></p></blockquote>
+<div class="motto-foot">
+<p class="motto-math" aria-hidden="true">∀ x ∈ ℤ² : P( ∃ n : S<sub>n</sub> = x ) = 1</p>
+<p class="motto-key">S<sub>n</sub> is where you stand after n blocks in an endless grid of streets, each one north, south, east or west at random. George Pólya proved in 1921 that such a walk always comes back. Which means it also gets to every corner x, with probability 1. <a href="/projects.html#random-walk">Try it in the random walk lab</a></p>
+</div>
 </div>
 </section>
 
@@ -102,8 +105,8 @@
 <div class="sec-head"><div><span class="eyebrow"><b>§</b>Colophon</span><h2 id="colophon-title" class="reveal">How this site <em>is made.</em></h2></div></div>
 <dl class="colophon">
 <div><dt>Engine</dt><dd>Plain HTML, CSS and JavaScript. No framework, no bundler and no build step.</dd></div>
-<div><dt>Drawing</dt><dd>A WebGL2 particle system on the home page. Every other plate is a 2D canvas sketch.</dd></div>
-<div><dt>The seed</dt><dd>One phrase in the status bar grows every drawing. Share the link and the same universe rebuilds.</dd></div>
+<div><dt>Drawing</dt><dd>A WebGL2 particle system on the home page, and a ray-traced black hole in <a class="inl" href="/universe.html">the universe</a>. Every other plate is a 2D canvas sketch.</dd></div>
+<div><dt>The seed</dt><dd>One phrase in the status bar grows every drawing, and the universe you can fly through. Share the link and the same universe rebuilds.</dd></div>
 <div><dt>Type</dt><dd>Inter, Instrument Serif and JetBrains Mono, all open source and served from this site.</dd></div>
 <div><dt>Color</dt><dd>Lime on near-black, with paper for breathing room. Amber appears only when something is rejected.</dd></div>
 <div><dt>Privacy</dt><dd>No trackers, no analytics, no cookies. Nothing you type in a demo leaves the page.</dd></div>
@@ -126,7 +129,7 @@
 <div class="wrap">
 <div class="foot-grid">
 <div><p class="foot-lede">Simple rules. Complex <em>possibilities.</em></p><p class="foot-note" style="margin-top:18px">Plain HTML, CSS and JavaScript. No frameworks, no trackers, no build step.</p></div>
-<div><h2>Site</h2><ul><li><a href="/work.html">Work</a></li><li><a href="/projects.html">Experiments</a></li><li><a href="/blog.html">Writing</a></li><li><a href="/about.html">About</a></li><li><a href="/feed.xml">RSS feed</a></li></ul></div>
+<div><h2>Site</h2><ul><li><a href="/work.html">Work</a></li><li><a href="/projects.html">Experiments</a></li><li><a href="/blog.html">Writing</a></li><li><a href="/about.html">About</a></li><li><a href="/universe.html">The universe</a></li><li><a href="/feed.xml">RSS feed</a></li></ul></div>
 <div><h2>Elsewhere</h2><ul><li><a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X / @0xHondo</a></li><li><a href="https://github.com/AlexanderDaly" target="_blank" rel="noopener noreferrer">GitHub</a></li></ul></div>
 <div><h2>This universe</h2><button class="foot-seed" type="button" data-reroll title="Reroll the universe"><span data-seed-label>loading</span><span class="ico-roll" aria-hidden="true"></span></button><p class="foot-note">Every drawing on this site grows from that seed. Reroll it, or <button class="text-btn" type="button" data-copy-universe>copy a link</button> that rebuilds this exact one.</p></div>
 </div>

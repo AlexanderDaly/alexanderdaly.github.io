@@ -78,7 +78,7 @@
       if (!opts || opts.url !== false) {
         const url = new URL(location.href);
         url.searchParams.set('seed', seed);
-        history.replaceState(null, '', url);
+        history.replaceState(history.state, '', url);
       }
       FN.emit('seed', seed);
       return seed;
@@ -167,6 +167,58 @@
   else if (motionQuery.addListener) motionQuery.addListener(motionChanged);
 
   // ---------------------------------------------------------------------------
+  // The way home
+  // ---------------------------------------------------------------------------
+  // There are two ways into this site, the front page and the universe, and home is the one
+  // used last. So the logo takes someone who has been flying back to the world they left, and
+  // everyone else to the front page. The universe is forgotten again after a day.
+  const IN_ORBIT = /^\/universe\.html(#[a-z]{1,16})?$/;
+  const page = location.pathname.replace(/index\.html$/, '');
+  FN.cameFrom = path => { try { localStorage.setItem('fn-way-in', JSON.stringify([path, Date.now()])); } catch (e) { /* private mode */ } };
+
+  function wayHome() {
+    try {
+      const [path, at] = JSON.parse(localStorage.getItem('fn-way-in'));
+      if (IN_ORBIT.test(path) && Date.now() - at < 864e5) return path;
+    } catch (e) { /* nothing kept */ }
+    return '/';
+  }
+  function pointHome() {
+    if (page === '/' || page === '/universe.html') return;
+    const home = wayHome(), flown = home !== '/', logo = $('.brand'), fly = $('.head-fly');
+    $$('.brand,[data-home]').forEach(a => { a.href = home; });
+    if (logo) logo.setAttribute('aria-label', 'Alexander Daly, ' + (flown ? 'back to the universe' : 'home'));
+    if (fly) { fly.href = flown ? home : '/universe.html'; fly.textContent = flown ? 'Back to orbit' : 'Fly the universe'; }
+  }
+  const arrive = () => { if (page === '/') FN.cameFrom('/'); pointHome(); };
+  arrive();
+  addEventListener('pageshow', event => { if (event.persisted) arrive(); });     // Back can bring a page back as it was
+  addEventListener('storage', event => { if (event.key === 'fn-way-in') pointHome(); });
+
+  // ---------------------------------------------------------------------------
+  // A click while one page fades into the next
+  // ---------------------------------------------------------------------------
+  // For that half second the browser shows pictures of the page and gives every click to the
+  // root element, so a quick visitor's click did nothing. Now the press ends the fade, and the
+  // click goes on to what was pressed.
+  const under = event => doc.elementFromPoint(event.clientX, event.clientY);
+  let pressed = null;
+  addEventListener('pointerdown', event => {
+    const fade = doc.activeViewTransition;
+    pressed = null;
+    if (!fade || event.target !== root || event.button) return;
+    fade.ready.catch(() => {});                         // ending it early is fine
+    fade.skipTransition();
+    pressed = under(event);
+  }, true);
+  addEventListener('click', event => {
+    const target = pressed;
+    pressed = null;
+    if (event.target !== root || !target || target === root || target !== under(event)) return;
+    target.dispatchEvent(new MouseEvent('click', event));
+  }, true);
+
+  // ---------------------------------------------------------------------------
   // Header: solid once scrolled, tucks away on the way down
   // ---------------------------------------------------------------------------
   const head = $('.site-head');
@@ -205,7 +257,7 @@
     menu.setAttribute('aria-modal', 'true');
     menu.setAttribute('aria-label', 'Site menu');
     const links = $$('.site-nav a').map((a, i) => `<a href="${a.getAttribute('href')}"><i>0${i + 1}</i>${a.lastChild.textContent.trim()}</a>`).join('');
-    menu.innerHTML = `<button class="menu-close" type="button">Close</button><nav aria-label="Menu"><a href="/"><i>00</i>Home</a>${links}</nav>` +
+    menu.innerHTML = `<button class="menu-close" type="button">Close</button><nav aria-label="Menu"><a href="/"><i>00</i>Home</a>${links}<a href="/universe.html"><i>05</i>Universe</a></nav>` +
       `<div class="site-menu-foot"><span>Universe <span data-seed-label>${seed}</span></span><span><a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X</a> · <a href="https://github.com/AlexanderDaly" target="_blank" rel="noopener noreferrer">GitHub</a></span></div>`;
     doc.body.appendChild(menu);
     $('.menu-close', menu).addEventListener('click', () => toggleMenu(false));

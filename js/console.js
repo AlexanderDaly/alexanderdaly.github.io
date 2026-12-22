@@ -25,12 +25,14 @@
     ['measure', '/posts/transition-rules-measure-constructors.html', 'Transition Rules as Measure Constructors', 'writing'],
     ['funnels', '/posts/gundam-funnels-defensive-drones.html', 'Gundam’s Funnels Make More Sense as Defensive Drones', 'writing'],
     ['elegy', '/posts/elegy-for-a-broken-build.html', 'Elegy for a Broken Build', 'writing'],
+    ['universe', '/universe.html', 'The universe', ''],
+    ['interceptor', '/universe.html#defend', 'Interceptor', 'universe'],
     ['about', '/about.html', 'About', ''],
     ['rss', '/feed.xml', 'RSS feed', ''],
     ['x', 'https://x.com/0xHondo', '@0xHondo on X', ''],
     ['github', 'https://github.com/AlexanderDaly', 'GitHub', '']
   ];
-  const ALIASES = { experiments: 'lab', labs: 'lab', blog: 'writing', ener: 'neurofhe', index: 'home', '~': 'home', '/': 'home', twitter: 'x', feed: 'rss' };
+  const ALIASES = { fly: 'universe', defend: 'interceptor', play: 'interceptor', game: 'interceptor', experiments: 'lab', labs: 'lab', blog: 'writing', ener: 'neurofhe', index: 'home', '~': 'home', '/': 'home', twitter: 'x', feed: 'rss' };
   const pageFor = name => {
     const key = String(name || '').toLowerCase().replace(/^\/+|\/+$|\.html$/g, '') || 'home';
     return PAGES.find(page => page[0] === (ALIASES[key] || key));
@@ -122,6 +124,9 @@
     print('  attractor [name]   home page: switch the strange attractor');
     print('  shock              home page: send a shockwave through the field');
     print('  save               download the current drawing as an image');
+    print('  fly [world]        go into the universe, for example: fly golem');
+    print('  defend             hold the line in Interceptor');
+    print('  fall               universe page: go through the hole');
     print('  chaos              you probably should not');
     print('Reading', 'c-dim');
     print('  whoami   about   now   motto   poem   stats   clear   exit');
@@ -174,6 +179,22 @@
     if (want === 'next') { FN.hero.next(); print('Now showing ' + FN.hero.kind + '.', 'c-ok'); return; }
     if (FN.hero.set(want)) print('Now showing ' + FN.hero.kind + '.', 'c-ok');
     else print('Unknown attractor. Choices: ' + FN.hero.kinds.join(', ') + '.', 'c-err');
+  });
+
+  define('fly', 'go into the universe', args => {
+    // The worlds are the pages kept under work, lab and writing. One goes by another name out there.
+    const worlds = PAGES.filter(page => /^(work|lab|writing)$/.test(page[3])).map(page => page[0]);
+    const want = (args[0] || '').toLowerCase(), id = want === 'gpu' ? 'vectors' : want, u = FN.universe;
+    if (want && !worlds.includes(want)) { print('No such world. Choices: ' + worlds.join(', ') + '.', 'c-err'); return; }
+    if (!u) { print('Going in…', 'c-ok'); setTimeout(() => { location.href = '/universe.html' + (id ? '#' + id : ''); }, 180); return; }
+    if (!want) { print('Worlds: ' + worlds.join(', ') + '.'); return; }
+    if (u.go(id) === false) print('Not from here. Finish what you are doing first.', 'c-dim'); else toggle(false);
+  });
+  define('defend interceptor', 'play Interceptor', () => {
+    if (FN.universe) { toggle(false); FN.universe.defend(); } else commands.open.run(['interceptor']);
+  });
+  define('fall', 'go through the hole', () => {
+    if (FN.universe) { if (FN.universe.fall() === false) print('Not from here. Finish what you are doing first.', 'c-dim'); else toggle(false); } else printLink('The hole is in the universe: ', 'go in', '/universe.html');
   });
 
   define('shock boom', 'send a shockwave through the field', () => {
@@ -236,8 +257,12 @@
   });
 
   define('motto', 'the working motto', () => {
-    print('All things being equal? Inequalities provide more operators.', 'c-ok');
-    print('∀ x, y : x = y ⇒ ?   { <, >, ≤, ≥, ≠ } ⊇ { = }', 'c-dim');
+    print('Wander long enough? You get everywhere.', 'c-ok');
+    // A real <sub>: the site's mono font has no small n of its own.
+    const n = doc.createElement('sub');
+    n.textContent = 'n';
+    print('∀ x ∈ ℤ² : P( ∃ n : S', 'c-dim').append(n, ' = x ) = 1');
+    printLink('S is a random walk on an endless grid (Pólya, 1921). ', 'Try one', '/projects.html#random-walk');
   });
 
   define('poem elegy verse', 'a stanza from the Elegy', () => {

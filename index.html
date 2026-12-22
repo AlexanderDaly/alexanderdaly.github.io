@@ -26,10 +26,12 @@
 <link rel="preload" href="/fonts/inter-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/universe.css">
 <script>document.documentElement.className='js'</script>
 <script defer src="/js/site.js"></script>
 <script defer src="/js/plates.js"></script>
 <script defer src="/js/hero-field.js"></script>
+<script defer src="/js/universe-window.js"></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Person", "name": "Alexander Daly", "url": "https://alexanderdaly.github.io/", "description": "Independent developer and creative technologist building systems, simulations and digital worlds.", "sameAs": ["https://x.com/0xHondo", "https://github.com/AlexanderDaly"]}</script>
 </head>
 <body class="home">
@@ -39,7 +41,7 @@
 <header class="site-head">
 <a class="brand" href="/" aria-label="Alexander Daly, home"><span class="brand-mark" aria-hidden="true">ad.</span><span class="brand-name">Alexander Daly</span></a>
 <nav class="site-nav" aria-label="Main"><a href="/work.html"><i>01</i>Work</a><a href="/projects.html"><i>02</i>Experiments</a><a href="/blog.html"><i>03</i>Writing</a><a href="/about.html"><i>04</i>About</a></nav>
-<div class="head-tools"><a class="head-x" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">@0xHondo</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
+<div class="head-tools"><a class="head-fly" href="/universe.html">Fly the universe</a><a class="head-x" href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">@0xHondo</a><button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-menu">Menu</button></div>
 </header>
 <!-- /chrome:header -->
 <main id="main">
@@ -51,7 +53,7 @@
 <div class="landing-copy">
 <h1 id="landing-title"><span class="line">Simple rules.</span> <span class="line">Complex</span> <span class="line"><em>possibilities.</em></span></h1>
 <p class="landing-lede">I build systems, simulations, and digital worlds.<br>A collection of experiments in what happens next.</p>
-<div class="landing-cta"><a class="btn" href="/work.html">See the work <span class="arr"></span></a><a class="btn btn--ghost" href="/projects.html">Play with the experiments</a></div>
+<div class="landing-cta"><a class="btn" href="/universe.html">Fly this universe <span class="arr"></span></a><a class="btn btn--ghost" href="/work.html">See the work</a></div>
 <p class="hero-hint" id="hero-hint" hidden></p>
 </div>
 <div class="field-art">
@@ -74,6 +76,14 @@
 <div class="reveal" style="--d:.16s"><span class="eyebrow">Emergence</span><h3>Write down what surprised me.</h3><p>Code is a way of seeing. This site is where I keep what I saw.</p></div>
 </div>
 </div>
+</div>
+</section>
+
+<section class="uv-window" id="universe" aria-labelledby="universe-title">
+<canvas aria-hidden="true"></canvas>
+<div class="wrap">
+<div><span class="eyebrow uv-live">Live · <span data-seed-label>your universe</span></span><h2 id="universe-title">It is not a picture. <em>Go in.</em></h2></div>
+<div><p>The seed that draws this site also grows a place. Fly between twelve worlds that are really its pages, hold off a siege, or fall through the hole in the middle and come out somewhere else.</p><a class="btn" href="/universe.html">Take the helm <span class="arr"></span></a></div>
 </div>
 </section>
 
@@ -160,7 +170,7 @@
 <div class="wrap">
 <div class="foot-grid">
 <div><p class="foot-lede">Simple rules. Complex <em>possibilities.</em></p><p class="foot-note" style="margin-top:18px">Plain HTML, CSS and JavaScript. No frameworks, no trackers, no build step.</p></div>
-<div><h2>Site</h2><ul><li><a href="/work.html">Work</a></li><li><a href="/projects.html">Experiments</a></li><li><a href="/blog.html">Writing</a></li><li><a href="/about.html">About</a></li><li><a href="/feed.xml">RSS feed</a></li></ul></div>
+<div><h2>Site</h2><ul><li><a href="/work.html">Work</a></li><li><a href="/projects.html">Experiments</a></li><li><a href="/blog.html">Writing</a></li><li><a href="/about.html">About</a></li><li><a href="/universe.html">The universe</a></li><li><a href="/feed.xml">RSS feed</a></li></ul></div>
 <div><h2>Elsewhere</h2><ul><li><a href="https://x.com/0xHondo" target="_blank" rel="noopener noreferrer">X / @0xHondo</a></li><li><a href="https://github.com/AlexanderDaly" target="_blank" rel="noopener noreferrer">GitHub</a></li></ul></div>
 <div><h2>This universe</h2><button class="foot-seed" type="button" data-reroll title="Reroll the universe"><span data-seed-label>loading</span><span class="ico-roll" aria-hidden="true"></span></button><p class="foot-note">Every drawing on this site grows from that seed. Reroll it, or <button class="text-btn" type="button" data-copy-universe>copy a link</button> that rebuilds this exact one.</p></div>
 </div>
