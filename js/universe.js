@@ -719,7 +719,7 @@
     }
     view.tan = Math.tan(f / 2);
     const L = norm(add(norm(pos.map(x => -x)), view.basis[1], 0.55));
-    R.render({ cam, basis: view.basis, fov: f, time, eye: view.eye, light: add(L, view.basis[2], -0.45), meshes, beams, dots, fx, shade: bare ? null : [shade.tall / H, shade.head, shade.panel] });
+    R.render({ cam, basis: view.basis, fov: f, time, eye: view.eye, light: add(L, view.basis[2], -0.45), meshes, beams, dots, fx, shade: bare ? null : [shade.tall / H, shade.head, shade.panel, 0] });
   }
 
   const css = getComputedStyle(document.documentElement);

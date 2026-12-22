@@ -38,7 +38,7 @@
       // Kept above the middle, clear of the words.
       const c = view.cam; view.basis = window.UV.basis(Math.atan2(-c[0], -c[2]) - (wide ? 0.2 : 0), Math.atan2(-c[1], 21) - 0.13, -0.13);
       if (!wide) view.fov = 1.35;
-      R.render({ ...view, time: t });
+      R.render({ ...view, time: t, shade: [0, 0, 0, 1] });
       root.classList.add('is-live'); drawn = begun = true;
       if (FN.reduced) return;
     }
