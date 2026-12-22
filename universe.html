@@ -34,7 +34,11 @@
 <script defer src="/js/universe.js"></script>
 </head>
 <body class="uv-page uv-flat" data-nav="universe">
-<script>document.body.classList.remove('uv-flat')</script>
+<script>
+document.body.classList.remove('uv-flat');
+// If one of the scripts never arrived, go back to the plain page, where the chart is a list of links.
+addEventListener('load', function () { if (!window.FN || !FN.universe) document.body.classList.add('uv-flat'); });
+</script>
 <!-- chrome:header -->
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-head">

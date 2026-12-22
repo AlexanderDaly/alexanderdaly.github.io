@@ -51,13 +51,13 @@
             button.tabIndex = active ? 0 : -1;
         }
 
-        if (window.location.hash !== '#' + next) {
-            window.history.replaceState(null, '', '#' + next);
-        }
+        // Every entry in the history that has been shown carries a mark (see hashchange below).
+        window.history.replaceState(Object.assign({}, window.history.state, { shown: true }), '', '#' + next);
 
         if (shouldScroll) {
             const panel = panels.find(item => item.dataset.projectPanel === next);
-            if (panel) panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            const calm = window.FN && window.FN.reduced;
+            if (panel) panel.scrollIntoView({ block: 'start', behavior: calm ? 'instant' : 'smooth' });
         }
     }
 
@@ -77,9 +77,13 @@
         });
     }
 
+    // A link to an experiment makes a new entry in the history and lands on the experiment.
+    // Back and Forward return to an entry that was shown before, and there the browser puts
+    // the reader back where they were, so the page keeps out of its way.
     window.addEventListener('hashchange', () => {
         const linked = projectFromHash();
-        showProject(linked || currentProject(), { scroll: !!linked });
+        const shown = window.history.state && window.history.state.shown;
+        showProject(linked || currentProject(), { scroll: !!linked && !shown });
     });
 
     // A link that names an experiment should land on it, not on the top of the page with the

@@ -34,8 +34,8 @@
   // ---------------------------------------------------------------------------
   // The chart is plain HTML, so it works before, without and instead of WebGL.
   // ---------------------------------------------------------------------------
-  let charted = store.get('fn-charted', []);
-  if (!Array.isArray(charted)) charted = [];
+  const saved = () => { const list = store.get('fn-charted', []); return Array.isArray(list) ? list : []; };
+  let charted = saved();
   function chartState() {
     const n = UV.WORLDS.filter(w => charted.includes(w.id)).length;
     $('uv-count').textContent = n + ' / 12 charted';
@@ -44,7 +44,8 @@
   }
   function chart(id) {
     if (charted.includes(id)) return;
-    charted.push(id); store.set('fn-charted', charted);
+    charted = [...new Set([...saved(), ...charted, id])];      // another tab may have charted some since
+    store.set('fn-charted', charted);
     if (chartState() === 12) FN.toast('All twelve worlds charted');
   }
   chartState();
@@ -83,7 +84,14 @@
   const baseTan = () => Math.max(0.56, 0.44 / (W / H));    // tall screens see further up, not less across
   const fov = () => 2 * Math.atan(baseTan() * (1 + fovKick));
 
+  // Something cut a warp or a fall short: put the picture they bend back as it was.
+  function straighten() { warp = fall = null; fovKick = 0; fx.split = fx.tunnel = 0; fx.expose = 1; }
+
+  // A page's logo leads back here: to the world the visitor was at, or to open space.
+  const wayBack = world => { if (ready) FN.cameFrom('/universe.html' + (world ? '#' + world.id : mode === 'title' ? '' : '#fly')); };
+
   function setMode(next) {
+    if (lost) return;                // the plain page has no modes
     if (mode === 'defend' && next !== mode) hintLeft = Math.min(hintLeft, 0.01);     // how to play is no use after the run
     mode = next; dirty = true;
     stage.dataset.mode = next;
@@ -91,6 +99,7 @@
     $('uv-title').inert = next !== 'title'; $('uv-over').inert = next !== 'over';
     $('uv-chart').inert = next === 'title' || next === 'defend' || next === 'over' || next === 'fall';
     if (next !== 'fly') showCard(null);
+    wayBack(near);
   }
 
   // ---------------------------------------------------------------------------
@@ -109,7 +118,7 @@
 
   function showCard(world) {
     if (near === world) return;
-    near = world;
+    near = world; wayBack(world);
     const card = $('uv-card');
     card.classList.toggle('on', !!world); card.inert = !world;
     if (!world) return;
@@ -207,8 +216,9 @@
   function newUniverse() {
     def = UV.make(FN); R.setUniverse(def); sound.key(FN.rng('key'));
     ready = false; dirty = true; jumps++;
+    showDare();
     if (fall) return;
-    warp = null;
+    straighten();
     if (mode === 'defend' || mode === 'over') { quitGame(); return; }
     if (mode !== 'title') { outside(); setMode('fly'); banner(FN.seed, 'New universe', 3.2); }
     fx.flash = FN.reduced ? 0 : 0.9;
@@ -300,14 +310,26 @@
   // The rules are the essay's: a shell of drones, light-speed beams, a short dwell, a capacitor
   // that has to recharge. Hold to paint targets, let go to fire one funnel at each. A volley
   // pays by its size, so patience scores and panic does not.
-  const beat = clamp(Math.floor(+params.get('beat')) || 0, 0, 99999999);
   let G = null;
   const HULL = 5, FAR = 430;
   const today = () => 'daily-' + new Date().toISOString().slice(0, 10);
 
+  // A challenge is a score in one universe, the one its link names. Anywhere else the waves are
+  // different, so there it is not mentioned, not judged, and not passed on in the address.
+  const dare = { seed: FN.shared ? FN.seed : null, score: clamp(Math.floor(+params.get('beat')) || 0, 0, 99999999) };
+  const beat = () => (FN.seed === dare.seed ? dare.score : 0);
+  function showDare() {
+    if (!dare.score) return;
+    const target = beat(), url = new URL(location.href);
+    if (target) url.searchParams.set('beat', target); else url.searchParams.delete('beat');
+    history.replaceState(history.state, '', url);
+    $('uv-defend').querySelector('span').textContent = target ? 'Beat ' + fmt(target) : 'Play Interceptor';
+    $('uv-defend').classList.toggle('btn--ghost', !target); $('uv-go').classList.toggle('btn--ghost', !!target);
+  }
+
   function startGame() {
     if (!ready) return;
-    warp = null; fall = null; parked = null; keys.clear();
+    straighten(); parked = null; keys.clear();
     const a = def.phase + 0.9;
     pos = [Math.cos(a) * 29, 5.5, Math.sin(a) * 29];
     yaw = Math.atan2(-pos[0], -pos[2]) + (W > 700 ? 0.36 : 0.05); pitch = -0.02; roll = 0; speed = 0;
@@ -553,14 +575,14 @@
   }
 
   function endGame() {
-    const score = Math.round(G.score / 10) * 10, best = store.get('fn-interceptor-best', 0), record = score > best;
+    const score = Math.round(G.score / 10) * 10, best = store.get('fn-interceptor-best', 0), record = score > best, target = beat();
     if (record) store.set('fn-interceptor-best', score);
     G.final = score; G.queue = []; G.locks = []; mouse.down = false;
     G.foes.forEach(e => burst(local(e.p), RED, 0.7, 5)); G.foes = [];
     sound.fight(false); sound.over();
     setMode('over');
     $('uv-over-score').textContent = fmt(score);
-    $('uv-over-line').textContent = !score ? 'Hold to lock on. Let go to fire. Go again.' : beat && score > beat ? 'You beat ' + fmt(beat) + '. Send it back.' : beat ? fmt(beat - score + 10) + ' short of the score you were sent.' : record ? 'Your best yet.' : 'Your best is ' + fmt(best) + '.';
+    $('uv-over-line').textContent = !score ? 'Hold to lock on. Let go to fire. Go again.' : target && score > target ? 'You beat ' + fmt(target) + '. Send it back.' : target ? fmt(target - score + 10) + ' short of the score you were sent.' : record ? 'Your best yet.' : 'Your best is ' + fmt(best) + '.';
     $('uv-over-wave').textContent = String(G.wave); $('uv-over-volley').textContent = String(G.bestVolley); $('uv-over-kills').textContent = String(G.kills);
     const url = new URL('/universe.html', location.origin === 'null' ? 'https://alexanderdaly.github.io' : location.origin);
     url.searchParams.set('seed', FN.seed); url.searchParams.set('beat', score); url.hash = 'defend';
@@ -585,7 +607,7 @@
     $('uv-hull').innerHTML = Array.from({ length: HULL }, (_, i) => '<i class="' + (i < G.hull ? 'on' : '') + '"></i>').join('');
     $('uv-hull').setAttribute('aria-label', 'Hull ' + G.hull + ' of ' + HULL);
     $('uv-guns').innerHTML = funnels.map((f, i) => '<i class="' + (i < G.locks.length ? 'lock' : i < ready2 ? 'on' : '') + '"></i>').join('');
-    $('uv-target').textContent = beat ? 'Beat ' + fmt(beat) : '';
+    $('uv-target').textContent = beat() ? 'Beat ' + fmt(beat()) : '';
   }
 
   // ---------------------------------------------------------------------------
@@ -811,8 +833,8 @@
     clock += dt;
     // With reduced motion the scenery holds still; things only move because someone moved them.
     if (!FN.reduced || mode === 'defend' || (mode === 'fly' && !parked)) time += dt;
-    if (hintLeft > 0 && (hintLeft -= dt) <= 0) $('uv-hint').classList.remove('on');
-    if (bannerLeft > 0 && (bannerLeft -= dt) <= 0) $('uv-banner').classList.remove('on');
+    if (hintLeft > 0 && !(hintLeft = Math.max(0, hintLeft - dt))) $('uv-hint').classList.remove('on');
+    if (bannerLeft > 0 && !(bannerLeft = Math.max(0, bannerLeft - dt))) $('uv-banner').classList.remove('on');
     fx.flash *= Math.exp(-dt * 2.6); if (fx.flash < 0.004) fx.flash = 0;
     fx.hurt *= Math.exp(-dt * 2.4); if (fx.hurt < 0.004) fx.hurt = 0;
     shake *= Math.exp(-dt * 3.4);
@@ -832,7 +854,7 @@
     raf = requestAnimationFrame(frame);
     const gap = last ? now - last : 16.7; last = now;
     if (!R.prepare()) {
-      if (R.failed) { cancelAnimationFrame(raf); raf = 0; noWorld('The universe did not start on this graphics driver, but everything in it is a real page. Here is the chart.'); return; }
+      if (R.failed) { giveUp('The universe did not start on this graphics driver, but everything in it is a real page. Here is the chart.'); return; }
       ready = false;
       if (fall) fall.t += Math.min(0.05, gap / 1000);
       return;
@@ -844,7 +866,7 @@
       else if (R.settled()) warm = 3;
       return;
     }
-    if (!ready) { ready = true; dirty = true; stage.classList.add('is-ready'); if (pending) { const p = pending; pending = null; p(); } }
+    if (!ready) { ready = true; dirty = true; wayBack(near); stage.classList.add('is-ready'); if (pending) { const p = pending; pending = null; p(); } }
     const still = FN.reduced && (mode === 'title' || (mode === 'fly' && parked)) && !dirty && !fx.fade && !fx.flash && !hintLeft && !bannerLeft;
     if (still) return;
     if (!FN.reduced || mode !== 'title') R.pace(gap);
@@ -854,8 +876,10 @@
   }
   function wake() { if (!raf && !document.hidden && !lost && !body.classList.contains('uv-flat')) { last = 0; raf = requestAnimationFrame(frame); } }
   function rest() { cancelAnimationFrame(raf); raf = 0; }
+  // The picture is gone for good: leave the plain page, silent and with its links working.
+  function giveUp(reason) { lost = true; ready = false; rest(); sound.set(false); noWorld(reason); }
   document.addEventListener('visibilitychange', () => { sound.hush(document.hidden); if (document.hidden) { pauseGame(true); keys.clear(); mouse.down = false; rest(); } else wake(); });
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; rest(); noWorld('The graphics driver let go of the universe. Reload to go back in, or use the chart.'); });
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); giveUp('The graphics driver let go of the universe. Reload to go back in, or use the chart.'); });
   FN.on('motion', () => { dirty = true; });
 
   // ---------------------------------------------------------------------------
@@ -889,11 +913,11 @@
 
   addEventListener('keydown', event => {
     const t = event.target;
-    if (event.metaKey || event.ctrlKey || event.altKey || (t.closest && t.closest('input,textarea,.console,.site-menu'))) return;
+    if (lost || event.metaKey || event.ctrlKey || event.altKey || (t.closest && t.closest('input,textarea,.console,.site-menu'))) return;
     const key = event.key.toLowerCase(), control = t.closest && t.closest('a,button,summary');
     if (control && (key === ' ' || key === 'enter')) return;
     if (G && G.pause && key !== 'escape' && key !== 'm') pauseGame(false);
-    if (key === 'escape') { if (mode === 'defend' && !G.pause) pauseGame(true); else if (mode === 'defend' || mode === 'over') quitGame(); else if (mode === 'fly' || mode === 'warp') { warp = null; fovKick = 0; fx.split = 0; parked = null; setMode('title'); $('uv-go').focus({ preventScroll: true }); } return; }
+    if (key === 'escape') { if (mode === 'defend' && !G.pause) pauseGame(true); else if (mode === 'defend' || mode === 'over') quitGame(); else if (mode === 'fly' || mode === 'warp') { straighten(); parked = null; setMode('title'); $('uv-go').focus({ preventScroll: true }); } return; }
     if (mode === 'title' || mode === 'over') return;
     if (/^(arrow(up|down|left|right)| |w|a|s|d|shift)$/.test(key)) { keys.add(key); if (key !== 'shift') event.preventDefault(); dirty = true; return; }
     if (event.repeat) return;
@@ -948,10 +972,13 @@
   boost.addEventListener('contextmenu', e => e.preventDefault());
 
   if (W < 900 && innerWidth < 900) $('uv-chart').open = false;
-  if (beat) { $('uv-defend').querySelector('span').textContent = 'Beat ' + fmt(beat); $('uv-defend').classList.remove('btn--ghost'); $('uv-go').classList.add('btn--ghost'); }
+  showDare();
   const hash = location.hash.slice(1);
-  if (beat || hash === 'defend') $('uv-defend').focus({ preventScroll: true });
-  if (!beat && hash && UV.WORLDS.some(w => w.id === hash)) pending = () => goTo(hash);
+  if (beat() || hash === 'defend') $('uv-defend').focus({ preventScroll: true });
+  else if (hash === 'fly') pending = () => enter();
+  else if (UV.WORLDS.some(w => w.id === hash)) pending = () => goTo(hash);
+  // A link in the chart leaves from the world it belongs to, wherever the ship is.
+  document.querySelectorAll('#uv-chart a').forEach(a => a.addEventListener('click', () => wayBack(def.worlds.find(w => w.href === a.getAttribute('href')))));
 
   // For the console, and for anyone poking about.
   FN.universe = {

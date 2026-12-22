@@ -728,6 +728,8 @@ void main(){
     // is room. A step up that failed is tried again later, and each time later still.
     // When two steps down in a row buy nothing, the screen is what is slow (a phone saving
     // power shows 30 frames a second), so the quality goes back and that pace is accepted.
+    // At the bottom there is no second step to take, so the last one is looked at twice.
+    // Near the cap of 60 a step may have helped without showing it, and no screen is that slow.
     let ema = 0, held = 0, frames = 0, late = 23, before = 0, from = 0, fruitless = 0, rose = false, blocked = 0, wait = 900;
     function move(next) { level = next; held = 0; ema = 0; sizeSky(); }
     function pace(gap) {
@@ -735,9 +737,10 @@ void main(){
       const g = Math.min(gap, 60);          // one hitch is not a slow machine
       ema = ema ? ema + (g - ema) * 0.08 : g; held++; frames++;
       if (held < 45) return;
-      if (ema > late && level > 0) {
-        if (before && ema > before * 0.92) fruitless++; else fruitless = 0;
+      if (ema > late && (level > 0 || before)) {
+        if (before && ema > before * 0.92 && ema < 55) fruitless++; else fruitless = 0;
         if (fruitless >= 2) { late = ema * 1.3; before = fruitless = 0; move(from); return; }
+        if (!level) { held = 0; if (!fruitless) before = 0; return; }
         if (!before) from = level;
         before = ema;
         if (rose) { blocked = frames + wait; wait = Math.min(wait * 2, 20000); rose = false; }

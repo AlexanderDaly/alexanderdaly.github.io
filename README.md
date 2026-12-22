@@ -88,9 +88,12 @@ In code, `FN.rng('some-salt')` returns a random generator tied to the current se
 `universe.html` draws the current seed as a black hole and twelve worlds. Each world is an entry in `UV.WORLDS` in `js/universe-gl.js` (name, link, text, colours) with a matching row in the page's chart and a surface in the `surface()` shader function, picked by position in the list. The page answers these links:
 
 - `?seed=quiet-lattice-42` opens that universe, `#golem` (any world id) flies straight to a world.
-- `?seed=...&beat=48200` is a challenge. Interceptor's waves come from the seed, so both players face the same ones. Scores live only in the link and in the player's own browser.
+- `?seed=...&beat=48200` is a challenge. Interceptor's waves come from the seed, so both players face the same ones, and the target counts only in that universe. Scores live only in the link and in the player's own browser.
+- `#fly` skips the title and hands over the helm.
 
-Drawing quality follows the frame time. In a console, `FN.universe.quality = 1` forces full resolution and `FN.universe.advance(2)` runs the scene forward two seconds.
+Drawing quality follows the frame time. In a console, `FN.universe.quality = 1` sets full resolution until frames come late again, and `FN.universe.advance(2)` runs the scene forward two seconds.
+
+The site has two ways in, the front page and the universe, and home is the one used last ("The way home" in `js/site.js`). After a flight the logo on every page leads back to the world the visitor left, for a day or until they open the front page.
 
 ## Adding a post
 

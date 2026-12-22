@@ -78,7 +78,7 @@
       if (!opts || opts.url !== false) {
         const url = new URL(location.href);
         url.searchParams.set('seed', seed);
-        history.replaceState(null, '', url);
+        history.replaceState(history.state, '', url);
       }
       FN.emit('seed', seed);
       return seed;
@@ -165,6 +165,35 @@
   const motionChanged = () => { reduced = motionQuery.matches; FN.emit('motion', reduced); };
   if (motionQuery.addEventListener) motionQuery.addEventListener('change', motionChanged);
   else if (motionQuery.addListener) motionQuery.addListener(motionChanged);
+
+  // ---------------------------------------------------------------------------
+  // The way home
+  // ---------------------------------------------------------------------------
+  // There are two ways into this site, the front page and the universe, and home is the one
+  // used last. So the logo takes someone who has been flying back to the world they left, and
+  // everyone else to the front page. The universe is forgotten again after a day.
+  const IN_ORBIT = /^\/universe\.html(#[a-z]{1,16})?$/;
+  const page = location.pathname.replace(/index\.html$/, '');
+  FN.cameFrom = path => { try { localStorage.setItem('fn-way-in', JSON.stringify([path, Date.now()])); } catch (e) { /* private mode */ } };
+
+  function wayHome() {
+    try {
+      const [path, at] = JSON.parse(localStorage.getItem('fn-way-in'));
+      if (IN_ORBIT.test(path) && Date.now() - at < 864e5) return path;
+    } catch (e) { /* nothing kept */ }
+    return '/';
+  }
+  function pointHome() {
+    if (page === '/' || page === '/universe.html') return;
+    const home = wayHome(), flown = home !== '/', logo = $('.brand'), fly = $('.head-fly');
+    $$('.brand,[data-home]').forEach(a => { a.href = home; });
+    if (logo) logo.setAttribute('aria-label', 'Alexander Daly, ' + (flown ? 'back to the universe' : 'home'));
+    if (fly) { fly.href = flown ? home : '/universe.html'; fly.textContent = flown ? 'Back to orbit' : 'Fly the universe'; }
+  }
+  const arrive = () => { if (page === '/') FN.cameFrom('/'); pointHome(); };
+  arrive();
+  addEventListener('pageshow', event => { if (event.persisted) arrive(); });     // Back can bring a page back as it was
+  addEventListener('storage', event => { if (event.key === 'fn-way-in') pointHome(); });
 
   // ---------------------------------------------------------------------------
   // Header: solid once scrolled, tucks away on the way down
