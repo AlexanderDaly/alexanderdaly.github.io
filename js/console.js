@@ -182,17 +182,19 @@
   });
 
   define('fly', 'go into the universe', args => {
-    const u = FN.universe, want = (args[0] || '').toLowerCase(), names = { lab: '', gpu: 'vectors' }, id = names[want] || want;
-    if (!u) { print('Going in…', 'c-ok'); setTimeout(() => { location.href = '/universe.html' + (id ? '#' + encodeURIComponent(id) : ''); }, 180); return; }
-    if (!id) { print('Worlds: ' + u.worlds.join(', ') + '.'); return; }
-    if (!u.worlds.includes(id)) { print('No such world. Choices: ' + u.worlds.join(', ') + '.', 'c-err'); return; }
-    toggle(false); u.go(id);
+    // The worlds are the pages kept under work, lab and writing. One goes by another name out there.
+    const worlds = PAGES.filter(page => /^(work|lab|writing)$/.test(page[3])).map(page => page[0]);
+    const want = (args[0] || '').toLowerCase(), id = want === 'gpu' ? 'vectors' : want, u = FN.universe;
+    if (want && !worlds.includes(want)) { print('No such world. Choices: ' + worlds.join(', ') + '.', 'c-err'); return; }
+    if (!u) { print('Going in…', 'c-ok'); setTimeout(() => { location.href = '/universe.html' + (id ? '#' + id : ''); }, 180); return; }
+    if (!want) { print('Worlds: ' + worlds.join(', ') + '.'); return; }
+    if (u.go(id) === false) print('Not from here. Finish what you are doing first.', 'c-dim'); else toggle(false);
   });
   define('defend interceptor', 'play Interceptor', () => {
     if (FN.universe) { toggle(false); FN.universe.defend(); } else commands.open.run(['interceptor']);
   });
   define('fall', 'go through the hole', () => {
-    if (FN.universe) { toggle(false); FN.universe.fall(); } else printLink('The hole is in the universe: ', 'go in', '/universe.html');
+    if (FN.universe) { if (FN.universe.fall() === false) print('Not from here. Finish what you are doing first.', 'c-dim'); else toggle(false); } else printLink('The hole is in the universe: ', 'go in', '/universe.html');
   });
 
   define('shock boom', 'send a shockwave through the field', () => {

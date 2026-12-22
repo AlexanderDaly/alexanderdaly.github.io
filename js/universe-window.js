@@ -22,7 +22,7 @@
   function grow() { def = window.UV.make(FN); R.setUniverse(def); drawn = false; wake(); }
   function size() {
     if (!R) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25, Math.sqrt(2.4e6 / (root.clientWidth * root.clientHeight)));
     R.resize(Math.max(2, Math.round(root.clientWidth * dpr)), Math.max(2, Math.round(root.clientHeight * dpr)));
     drawn = false; wake();
   }

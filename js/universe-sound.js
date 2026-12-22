@@ -8,12 +8,14 @@
   const UV = window.UV = window.UV || {};
   const MODES = [[0, 3, 5, 7, 10], [0, 2, 3, 7, 10], [0, 2, 5, 7, 9], [0, 3, 5, 7, 8], [0, 2, 4, 7, 9]];
   const CHORDS = [[0, 2, 4, 7], [1, 3, 5, 8], [-2, 1, 3, 6], [-1, 2, 4, 6]];
+  // The mix is kept out of the bottom two octaves where it can be: most people will hear this
+  // through a laptop or a phone, which cannot play them.
   const TEMPO = 104, SIXTEENTH = 60 / TEMPO / 4;
 
   UV.sound = () => {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     let ac = null, on = false, out, wet, padFilter, padGain, engineGain, engineFilter, noiseBuf;
-    let pads = [], root = 45, mode = MODES[0], chord = 0, step = 0, nextStep = 0, timer = 0, heat = 0, fighting = false, bend = 0;
+    let pads = [], root = 45, mode = MODES[0], chord = 0, step = 0, nextStep = 0, timer = 0, heat = 0, fighting = false, bend = 0, told = 0;
 
     const note = (degree, octave) => {
       const n = mode.length, d = ((degree % n) + n) % n;
@@ -32,11 +34,11 @@
       noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
       const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
 
-      padFilter = ac.createBiquadFilter(); padFilter.type = 'lowpass'; padFilter.frequency.value = 520; padFilter.Q.value = 0.8;
+      padFilter = ac.createBiquadFilter(); padFilter.type = 'lowpass'; padFilter.frequency.value = 760; padFilter.Q.value = 0.8;
       padGain = ac.createGain(); padGain.gain.value = 0.055; padFilter.connect(padGain); padGain.connect(out); padGain.connect(wet);
       const lfo = ac.createOscillator(), depth = ac.createGain(); lfo.frequency.value = 0.06; depth.gain.value = 260; lfo.connect(depth); depth.connect(padFilter.frequency); lfo.start();
       pads = [0, 1, 2, 3].map(i => [-5, 6].map(cents => {
-        const o = ac.createOscillator(); o.type = 'sawtooth'; o.detune.value = cents + i; o.frequency.value = note(CHORDS[0][i], -1); o.connect(padFilter); o.start(); return o;
+        const o = ac.createOscillator(); o.type = 'sawtooth'; o.detune.value = cents + i; o.frequency.value = note(CHORDS[0][i], i ? 0 : -1); o.connect(padFilter); o.start(); return o;
       }));
       const hum = ac.createBufferSource(); hum.buffer = noiseBuf; hum.loop = true;
       engineFilter = ac.createBiquadFilter(); engineFilter.type = 'lowpass'; engineFilter.frequency.value = 90;
@@ -74,14 +76,14 @@
         const bar = step % 16;
         if (step % 64 === 0) {
           chord = (chord + 1) % CHORDS.length;
-          pads.forEach((pair, i) => pair.forEach(o => o.frequency.setTargetAtTime(note(CHORDS[chord][i], -1), nextStep, 0.9)));
+          pads.forEach((pair, i) => pair.forEach(o => o.frequency.setTargetAtTime(note(CHORDS[chord][i], i ? 0 : -1), nextStep, 0.9)));
         }
         if (fighting) {
-          if (bar % 4 === 0) thump(nextStep, 0.30 + heat * 0.12);
+          if (bar % 4 === 0) thump(nextStep, 0.17 + heat * 0.08);
           if (bar % 4 === 2 && heat > 0.15) hiss(nextStep, 0.05, 0.05 + heat * 0.04, 9000, 6000, 'highpass');
           if (bar === 4 || bar === 12) hiss(nextStep, 0.16, heat > 0.3 ? 0.11 : 0.05, 2600, 900, 'bandpass', 0.8);
-          if (bar % 2 === 0 || heat > 0.5) voice(note(CHORDS[chord][0] + ARP[(step >> (heat > 0.5 ? 0 : 1)) % 8], 1), nextStep, 0.2, 'square', 0.022 + heat * 0.012, 1300 + heat * 2600, true);
-          if (bar % 8 === 0 || bar === 6 || bar === 11) voice(note(CHORDS[chord][0], -1), nextStep, 0.26, 'sawtooth', 0.13, 460 + heat * 400);
+          if (bar % 2 === 0 || heat > 0.5) voice(note(CHORDS[chord][0] + ARP[(step >> (heat > 0.5 ? 0 : 1)) % 8], 1), nextStep, 0.2, 'square', 0.040 + heat * 0.016, 1700 + heat * 2600, true);
+          if (bar % 8 === 0 || bar === 6 || bar === 11) voice(note(CHORDS[chord][0], -1), nextStep, 0.26, 'sawtooth', 0.085, 900 + heat * 700);
         } else if (bar === 0 && step % 32 === 0 || bar === 10 && step % 64 > 32) {
           voice(note(CHORDS[chord][step % 3] + 5, 1), nextStep, 2.6, 'triangle', 0.045, 2400, true);
         }
@@ -109,22 +111,22 @@
       key(rng) { root = 40 + Math.floor(rng() * 9); mode = MODES[Math.floor(rng() * MODES.length)]; chord = 0; step = 0; },
       // speed 0..1; depth 0..1 is how far down the well we are. Time runs slow there, so it all goes flat.
       flight(speed, depth) {
-        if (!live()) return;
-        const t = ac.currentTime;
+        if (!live() || ac.currentTime - told < 0.1) return;     // ten times a second is plenty for a glide
+        const t = told = ac.currentTime;
         engineGain.gain.setTargetAtTime(0.05 + speed * 0.22, t, 0.2); engineFilter.frequency.setTargetAtTime(70 + speed * 900, t, 0.25);
         bend = -1900 * depth * depth;
         pads.forEach((pair, i) => pair.forEach((o, k) => o.detune.setTargetAtTime((k ? 6 : -5) + i + bend, t, 0.15)));
       },
       fight(value, intensity) { fighting = value; heat = Math.min(1, intensity || 0); if (live()) padGain.gain.setTargetAtTime(value ? 0.035 : 0.055, ac.currentTime, 0.5); },
-      lock(i) { if (live()) voice(note(CHORDS[chord][0] + i, 2), ac.currentTime, 0.16, 'square', 0.05, 5200, true); },
+      lock(i) { if (live()) voice(note(CHORDS[chord][0] + i, 2), ac.currentTime, 0.16, 'square', 0.075, 5200, true); },
       fire(n) {
         if (!live()) return;
         const t = ac.currentTime;
-        for (let i = 0; i < Math.min(n, 6); i++) { const o = voice(note(CHORDS[chord][i % 4] + (i > 3 ? 5 : 0), 1), t + i * 0.035, 0.5, 'sawtooth', 0.075, 4200, true); o.frequency.exponentialRampToValueAtTime(note(CHORDS[chord][i % 4], 0), t + i * 0.035 + 0.45); }
+        for (let i = 0; i < Math.min(n, 6); i++) { const o = voice(note(CHORDS[chord][i % 4] + (i > 3 ? 5 : 0), 1), t + i * 0.035, 0.5, 'sawtooth', 0.11, 4800, true); o.frequency.exponentialRampToValueAtTime(note(CHORDS[chord][i % 4], 0), t + i * 0.035 + 0.45); }
         hiss(t, 0.22, 0.10, 7000, 900, 'bandpass', 1.4);
       },
-      boom(size) { if (!live()) return; const t = ac.currentTime; hiss(t, 0.35 + size * 0.6, 0.12 + size * 0.13, 2400 + size * 900, 70); thump(t, 0.18 + size * 0.3, 150); },
-      hit() { if (!live()) return; const t = ac.currentTime; hiss(t, 0.9, 0.5, 1800, 50); thump(t, 0.8, 90); voice(note(1, 0) * 1.03, t, 0.7, 'sawtooth', 0.12, 1500, true); },
+      boom(size) { if (!live()) return; const t = ac.currentTime; hiss(t, 0.35 + size * 0.6, 0.16 + size * 0.15, 3200 + size * 900, 110); thump(t, 0.10 + size * 0.2, 170); },
+      hit() { if (!live()) return; const t = ac.currentTime; hiss(t, 0.9, 0.5, 2600, 70); thump(t, 0.5, 120); voice(note(1, 0) * 1.03, t, 0.7, 'sawtooth', 0.12, 1500, true); },
       warp() { if (!live()) return; const t = ac.currentTime; hiss(t, 2.6, 0.12, 180, 5200, 'bandpass', 2.4); voice(note(0, 0), t, 2.2, 'triangle', 0.08, 1800, true).frequency.exponentialRampToValueAtTime(note(0, 2), t + 2.1); },
       arrive() { if (!live()) return; const t = ac.currentTime; [0, 2, 4, 7].forEach((d, i) => voice(note(d, 1), t + i * 0.09, 1.8, 'triangle', 0.06, 3000, true)); },
       wave() { if (!live()) return; const t = ac.currentTime; [0, 4, 7].forEach((d, i) => voice(note(d, 1), t + i * SIXTEENTH * 2, 0.6, 'sawtooth', 0.07, 2600, true)); },

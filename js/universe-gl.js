@@ -627,8 +627,9 @@ void main(){
 
     let W = 0, H = 0, skyT = null, main = null, ms = null, bloom = [];
     const LEVELS = [0.3, 0.4, 0.5, 0.62, 0.76, 0.9, 1];
-    let level = LEVELS.length - 1 - (opts.start == null ? 3 : opts.start), ceiling = opts.max || 1;
-    const samples = opts.skyOnly ? 0 : Math.min(4, gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES)[0] || 0);
+    let level = LEVELS.length - 1 - (opts.start == null ? 3 : opts.start);
+    const ceiling = opts.max || 1;
+    const samples = opts.skyOnly ? 0 : Math.min(4, (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) || [])[0] || 0);
 
     function sizeSky() {
       const w = Math.max(16, Math.round(W * LEVELS[level])), h = Math.max(16, Math.round(H * LEVELS[level]));
@@ -653,15 +654,29 @@ void main(){
       sizeSky();
     }
 
-    // Quality follows the frame time: step down when frames are late, try a step up when
-    // they are not, and remember a step that turned out to be too much.
-    let ema = 0, held = 0;
-    function pace(ms2) {
-      if (!(ms2 > 0) || ms2 > 400) return;
-      ema = ema ? ema + (ms2 - ema) * 0.08 : ms2; held++;
-      if (held < 40) return;
-      if (ema > 23 && level > 0) { ceiling = Math.min(ceiling, LEVELS[level - 1]); level--; held = 0; ema = 0; sizeSky(); }
-      else if (ema < 17.6 && held > 160 && level < LEVELS.length - 1 && LEVELS[level + 1] <= ceiling) { level++; held = 0; ema = 0; sizeSky(); }
+    // Quality follows the frame time: a step down when frames are late, a step up when there
+    // is room. A step up that failed is tried again later, and each time later still.
+    // When two steps down in a row buy nothing, the screen is what is slow (a phone saving
+    // power shows 30 frames a second), so the quality goes back and that pace is accepted.
+    let ema = 0, held = 0, frames = 0, late = 23, before = 0, from = 0, fruitless = 0, rose = false, blocked = 0, wait = 900;
+    function move(next) { level = next; held = 0; ema = 0; sizeSky(); }
+    function pace(gap) {
+      if (!(gap > 0) || gap > 400) return;
+      const g = Math.min(gap, 60);          // one hitch is not a slow machine
+      ema = ema ? ema + (g - ema) * 0.08 : g; held++; frames++;
+      if (held < 45) return;
+      if (ema > late && level > 0) {
+        if (before && ema > before * 0.92) fruitless++; else fruitless = 0;
+        if (fruitless >= 2) { late = ema * 1.3; before = fruitless = 0; move(from); return; }
+        if (!before) from = level;
+        before = ema;
+        if (rose) { blocked = frames + wait; wait = Math.min(wait * 2, 20000); rose = false; }
+        move(Math.max(0, level - (ema > 45 ? 2 : 1)));
+      } else {
+        before = fruitless = 0;
+        if (held > 150) rose = false;
+        if (ema < 17.6 && held > 150 && frames > blocked && level < LEVELS.length - 1 && LEVELS[level + 1] <= ceiling) { rose = true; move(level + 1); }
+      }
     }
 
     // Meshes

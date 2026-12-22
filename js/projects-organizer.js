@@ -83,9 +83,11 @@
     });
 
     // A link that names an experiment should land on it, not on the top of the page with the
-    // experiment out of sight. Read before showProject, which writes a hash of its own.
-    const linked = projectFromHash();
-    showProject(linked || currentProject(), { scroll: false });
+    // experiment out of sight. Read before showProject, which writes a hash of its own. That
+    // hash is also why a reload or a step back does not count: the browser keeps the place then.
+    const visit = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    const linked = !visit || visit.type === 'navigate' ? projectFromHash() : null;
+    showProject(linked || projectFromHash() || currentProject(), { scroll: false });
     if (linked) {
         const land = () => {
             const panel = panels.find(item => item.dataset.projectPanel === linked);

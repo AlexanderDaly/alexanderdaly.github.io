@@ -49,9 +49,11 @@
   }
   chartState();
 
-  const R = canvas && UV.renderer(canvas, { start: 3 });
+  const touchy = matchMedia('(hover: none)').matches;
+  const R = canvas && UV.renderer(canvas, { start: touchy ? 3 : 2 });
   function noWorld(reason) {
-    body.classList.add('uv-flat');
+    stage.dataset.mode = 'title'; body.classList.remove('uv-playing'); body.classList.add('uv-flat');
+    $('uv-chart').inert = false; $('uv-chart').open = true; $('uv-title').inert = false;
     $('uv-lede').textContent = reason;
     FN.status('Chart only · no WebGL 2');
   }
@@ -72,7 +74,7 @@
   let parked = null;                 // { world, angle } while holding station at a world
   let near = null, warp = null, fall = null, jumps = 0;
   const keys = new Set();
-  const mouse = { x: 0, y: 0, down: false, touch: matchMedia('(hover: none)').matches, inside: false, sx: 0, sy: 0, moved: 0 };
+  const mouse = { x: 0, y: 0, down: false, touch: touchy, inside: false, sx: 0, sy: 0, moved: 0 };
   const steer = { x: 0, y: 0 };
   const fx = { fade: 1, flash: 0, hurt: 0, split: 0, tunnel: 0, expose: 1 };
   let shake = 0, thrusting = false, fovKick = 0;
@@ -97,6 +99,7 @@
     b.type = 'button'; b.className = 'uv-tag'; b.tabIndex = -1;
     b.innerHTML = '<i></i><span></span><small></small>';
     b.children[1].textContent = w.name;
+    b.addEventListener('mousedown', event => event.preventDefault());   // a shortcut for pointers; the chart is the real control
     b.addEventListener('click', () => goTo(w.id));
     labels.appendChild(b);
     return b;
@@ -115,24 +118,26 @@
     chart(world.id); sound.arrive();
   }
 
-  const aside = () => (W > 900 ? 0.11 : 0);
+  // How far a world sits off centre, to leave room for its card: most on a phone held sideways.
+  const aside = () => (H < 520 && W > H * 1.5 ? 0.31 : W > 900 ? 0.11 : 0);
   function station(world, angle) {
     const L = norm(world.pos.map(x => -x)), side = norm([L[2], 0, -L[0]]);
     const a = 0.75 + angle, d = world.size * (world.ring ? 4.5 : 3.6) * Math.max(1, 0.8 / (W / H));
     let v = norm([L[0] * Math.cos(a) + side[0] * Math.sin(a), 0.24, L[2] * Math.cos(a) + side[2] * Math.sin(a)]);
     const at = add(world.pos, v, d), look = add(world.pos, at, -1), l = len(look);
-    return { at, yaw: Math.atan2(look[0], look[2]) - aside(), pitch: Math.asin(look[1] / l) - (W > 900 ? 0.02 : 0.10) };
+    return { at, yaw: Math.atan2(look[0], look[2]) - aside(), pitch: Math.asin(look[1] / l) - (aside() ? 0.02 : 0.10) };
   }
 
   function goTo(id) {
     const world = def.worlds.find(w => w.id === id);
-    if (!world || mode === 'defend' || mode === 'fall' || !ready) return;
+    if (!world || mode === 'defend' || mode === 'fall' || !ready) return false;
     const to = station(world, 0);
     if (mode === 'title') enter(true);
     if (W < 1700) $('uv-chart').open = false;           // the view matters more than the list
     setMode('warp'); parked = null;
     startWarp(to, () => { parked = { world, angle: 0 }; setMode('fly'); speed = 0; showCard(world); });
     FN.status('Under way to ' + world.name);
+    return true;
   }
 
   // A curve from here to there that never passes through the middle of anything hot.
@@ -141,9 +146,12 @@
     let mid = [0, 1, 2].map(k => (from[k] + to.at[k]) / 2);
     const curve = u => [0, 1, 2].map(k => (1 - u) * (1 - u) * from[k] + 2 * u * (1 - u) * mid[k] + u * u * to.at[k]);
     for (let tries = 0; tries < 14; tries++) {
-      let least = 1e9;
-      for (let i = 0; i <= 20; i++) least = Math.min(least, len(curve(i / 20)));
-      if (least > Math.min(18, len(from) - 0.5, len(to.at) - 0.5)) break;
+      let clear = true;
+      for (let i = 1; i < 30 && clear; i++) {
+        const p = curve(i / 30);
+        clear = len(p) > Math.min(18, len(from) - 0.5, len(to.at) - 0.5) && def.worlds.every(w => len(add(p, w.pos, -1)) > w.size * 1.4);
+      }
+      if (clear) break;
       mid = add(mid, [0.25, 1, 0.15], 9);
     }
     const far = len(add(to.at, from, -1));
@@ -176,7 +184,7 @@
   }
 
   function fallIn() {
-    if (!ready || mode === 'fall' || mode === 'defend') return;
+    if (!ready || mode === 'fall' || mode === 'defend') return false;
     if (mode === 'title') enter(true);
     parked = null;
     const begin = () => {
@@ -190,6 +198,7 @@
       setMode('warp');
       startWarp({ at, yaw: Math.atan2(-at[0], -at[2]), pitch: -0.25 }, begin);
     } else begin();
+    return true;
   }
 
   // Everything that changes the seed ends up here: the status bar, the console, the hole.
@@ -313,8 +322,17 @@
     say('Interceptor started. Hold and sweep across targets to lock, let go to fire.');
     gameHud(true);
   }
+  // Esc, a lost window or a hidden tab stop the clock. Locks are let go of, not fired.
+  function pauseGame(on) {
+    if (!G || mode !== 'defend' || G.pause === on) return;
+    G.pause = on; G.hold = false; G.locks.forEach(e => { e.marks = 0; }); G.locks = [];
+    keys.clear(); mouse.down = false;
+    sound.fight(!on, clamp(G.wave / 9));
+    if (on) { banner('Paused', mouse.touch ? 'Tap to go on' : 'Click or press a key to go on. Esc again quits.', Infinity); say('Paused'); } else bannerLeft = 0.01;
+    gameHud(true);
+  }
   function quitGame() {
-    G = null; sound.fight(false); mouse.down = false;
+    G = null; bannerLeft = Math.min(bannerLeft, 0.01); sound.fight(false); mouse.down = false;
     funnels.forEach(f => { f.state = 'home'; }); setFunnels(6);
     outside(); setMode('fly'); FN.status('You have the helm');
   }
@@ -359,7 +377,7 @@
       const n = G.wave / 5, core = foe('core', { hp: HP.core + n * 4, boss: true });
       core.nodes = Array.from({ length: 8 }, (_, i) => foe('node', { core, i, hp: 1 + Math.min(3, n) }));
       core.next = 3.4; G.boss = core;
-      banner('Siege platform', 'Strip the eight nodes. Then the core opens.', 3.4);
+      banner('Siege platform', 'Strip the eight nodes. Then the core opens.', 2.8);
       return;
     }
     const wide = Math.min(1, W / H / 1.25);
@@ -395,7 +413,7 @@
       if (e.kind === 'crate' && e.u > 0.52) {
         e.dead = true; unlock(e);
         burst(local(e.p), AMBER, 0.8, 8);
-        for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + e.spin; foe('missile', { from: e.p.slice(), end: [Math.cos(a) * 3, Math.sin(a) * 2, 1], T: e.T * 0.46, amp: 26, ph: a, w: 1.6 }); }
+        for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + e.ph; foe('missile', { from: e.p.slice(), end: [Math.cos(a) * 3, Math.sin(a) * 2, 1], T: e.T * 0.46, amp: 26, ph: a, w: 1.6 }); }
         return;
       }
       if (e.u >= 1) { strike(e); return; }
@@ -474,8 +492,8 @@
       G.waveT += dt;
       while (G.queue.length && G.queue[0].at <= G.waveT) spawn(G.queue.shift());
     }
-    G.foes.slice().forEach(e => { if (!e.dead && G) moveFoe(e, dt); });
-    if (!G || mode !== 'defend') return;
+    G.foes.slice().forEach(e => { if (!e.dead && mode === 'defend') moveFoe(e, dt); });
+    if (mode !== 'defend') return;          // that was the last of the hull
     G.foes = G.foes.filter(e => !e.dead);
     if (!G.quiet && !G.queue.length && !G.foes.length) {
       G.quiet = true; G.rest = 1.7;
@@ -709,12 +727,14 @@
     // World labels: nearest first, and one that would sit on another keeps only its dot.
     const show = mode === 'fly' || mode === 'warp', placed = [];
     if (show) {
-      const list = def.worlds.map((w, i) => { const p = add(w.pos, pos, -1).map(x => x * SHIP); return { w, i, s: toScreen(p), d: len(p) / SHIP }; }).sort((a, b) => a.d - b.d);
+      const spot = (at, size) => { const p = add(at, pos, -1).map(x => x * SHIP), d = len(p) / SHIP; return { s: toScreen(p), d, r: size / d / view.tan * H / 2 }; };
+      const list = def.worlds.map((w, i) => ({ w, i, ...spot(w.pos, w.size) })).sort((a, b) => a.d - b.d), solid = list.concat(spot([0, 0, 0], 2.6));
+      const hidden = o => solid.some(q => q.d < o.d && q.s.z > 0 && Math.hypot(q.s.x - o.s.x, q.s.y - o.s.y) < q.r);
       for (const o of list) {
-        const tag = tags[o.i], on = o.s.z > 0 && o.s.x > 10 && o.s.x < W - 10 && o.s.y > 70 && o.s.y < H - 50 && o.w !== near && !(warp && u01() > 0.05 && u01() < 0.95);
+        const tag = tags[o.i], on = o.s.z > 0 && o.s.x > 10 && o.s.x < W - 10 && o.s.y > 70 && o.s.y < H - 50 && o.w !== near && !(warp && u01() > 0.05 && u01() < 0.95) && !hidden(o);
         tag.classList.toggle('on', on);
         if (!on) continue;
-        const rad = Math.min(H * 0.3, o.w.size / o.d / view.tan * H / 2) + 12, y = o.s.y - rad;
+        const rad = Math.min(H * 0.3, o.r) + 12, y = o.s.y - rad;
         const wide = o.s.x < W - 120 && !placed.some(q => Math.abs(q[0] - o.s.x) < 190 && Math.abs(q[1] - y) < 26);
         if (wide) placed.push([o.s.x, y]);
         tag.classList.toggle('mini', !wide);
@@ -770,7 +790,7 @@
   // ---------------------------------------------------------------------------
   function resize() {
     const r = stage.getBoundingClientRect(); W = Math.max(2, Math.round(r.width)); H = Math.max(2, Math.round(r.height));
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5), hd = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(3.7e6 / (W * H))), hd = Math.min(window.devicePixelRatio || 1, 2);
     R.resize(Math.round(W * dpr), Math.round(H * dpr));
     hud.width = Math.round(W * hd); hud.height = Math.round(H * hd); ctx.setTransform(hd, 0, 0, hd, 0, 0);
     dirty = true;
@@ -790,7 +810,7 @@
     if (mode === 'warp' && warp) warpUpdate(dt);
     else if (mode === 'fall' && fall) fallUpdate(dt);
     else if (mode === 'fly') flyUpdate(dt);
-    else if (mode === 'defend' && G) { if (typing) dt = 0; else gameUpdate(dt); }
+    else if (mode === 'defend' && G) { if (typing || G.pause) dt = 0; else gameUpdate(dt); }
     sound.flight(mode === 'title' ? 0 : clamp(speed / 18), mode === 'fall' && fall && fall.phase === 'in' ? clamp(fall.t / fall.T) : 0);
     return dt;
   }
@@ -802,7 +822,7 @@
     if (!R.prepare()) {
       if (R.failed) { cancelAnimationFrame(raf); raf = 0; noWorld('The universe did not start on this graphics driver, but everything in it is a real page. Here is the chart.'); return; }
       ready = false;
-      if (fall) { fall.t += Math.min(0.05, gap / 1000); if (bannerLeft > 0) bannerLeft -= 0; }
+      if (fall) fall.t += Math.min(0.05, gap / 1000);
       return;
     }
     if (!ready) { ready = true; dirty = true; stage.classList.add('is-ready'); if (pending) { const p = pending; pending = null; p(); } }
@@ -815,7 +835,7 @@
   }
   function wake() { if (!raf && !document.hidden && !lost && !body.classList.contains('uv-flat')) { last = 0; raf = requestAnimationFrame(frame); } }
   function rest() { cancelAnimationFrame(raf); raf = 0; }
-  document.addEventListener('visibilitychange', () => { sound.hush(document.hidden); if (document.hidden) { rest(); keys.clear(); mouse.down = false; if (G) G.hold = false, G.locks.forEach(e => { e.marks = 0; }), G.locks = []; } else wake(); });
+  document.addEventListener('visibilitychange', () => { sound.hush(document.hidden); if (document.hidden) { pauseGame(true); keys.clear(); mouse.down = false; rest(); } else wake(); });
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; rest(); noWorld('The graphics driver let go of the universe. Reload to go back in, or use the chart.'); });
   FN.on('motion', () => { dirty = true; });
 
@@ -829,6 +849,7 @@
   };
   hud.addEventListener('pointerdown', event => {
     if (event.button || (mouse.down && event.pointerId !== mouse.id)) return;
+    pauseGame(false);
     mouse.id = event.pointerId; place(event); mouse.down = true; mouse.sx = mouse.x; mouse.sy = mouse.y; mouse.moved = 0; mouse.inside = true;
     try { hud.setPointerCapture(event.pointerId); } catch (e) { /* synthetic events */ }
     stage.focus({ preventScroll: true });
@@ -852,7 +873,8 @@
     if (event.metaKey || event.ctrlKey || event.altKey || (t.closest && t.closest('input,textarea,.console,.site-menu'))) return;
     const key = event.key.toLowerCase(), control = t.closest && t.closest('a,button,summary');
     if (control && (key === ' ' || key === 'enter')) return;
-    if (key === 'escape') { if (mode === 'defend' || mode === 'over') quitGame(); else if (mode === 'fly' || mode === 'warp') { warp = null; fovKick = 0; fx.split = 0; parked = null; setMode('title'); $('uv-go').focus({ preventScroll: true }); } return; }
+    if (G && G.pause && key !== 'escape' && key !== 'm') pauseGame(false);
+    if (key === 'escape') { if (mode === 'defend' && !G.pause) pauseGame(true); else if (mode === 'defend' || mode === 'over') quitGame(); else if (mode === 'fly' || mode === 'warp') { warp = null; fovKick = 0; fx.split = 0; parked = null; setMode('title'); $('uv-go').focus({ preventScroll: true }); } return; }
     if (mode === 'title' || mode === 'over') return;
     if (/^(arrow(up|down|left|right)| |w|a|s|d|shift)$/.test(key)) { keys.add(key); if (key !== 'shift') event.preventDefault(); dirty = true; return; }
     if (event.repeat) return;
@@ -865,7 +887,7 @@
     else if (key === 'enter' && near) $('uv-land').click();
   });
   addEventListener('keyup', event => { keys.delete(event.key.toLowerCase()); });
-  addEventListener('blur', () => { keys.clear(); mouse.boost = false; });
+  addEventListener('blur', () => { keys.clear(); mouse.boost = false; pauseGame(true); });
 
   // Sound starts only when someone asks for it, and the choice is remembered.
   function setSound(value) {
